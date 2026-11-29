@@ -146,6 +146,25 @@ final class UsageSnapshotTests: XCTestCase {
         for status in other { XCTAssertFalse(status.needsSetup, "\(status)") }
     }
 
+    func testSignInIsOfferedOnlyWhenSigningInAgainFixesIt() {
+        XCTAssertTrue(FetchStatus.needsSignIn.offersSignIn)
+        XCTAssertTrue(FetchStatus.stale(reason: "x", fix: .signIn).offersSignIn)
+        let other: [FetchStatus] = [.ok, .stale(reason: "x"), .keychainDenied, .error(message: "x"),
+                                    .rateLimited(until: Date(), wait: 60)]
+        for status in other { XCTAssertFalse(status.offersSignIn, "\(status)") }
+    }
+
+    func testStaleWithoutAFixDecodesFromStoredSnapshots() throws {
+        let stored = Data(#"{"stale":{"reason":"old"}}"#.utf8)
+        XCTAssertEqual(try JSONDecoder().decode(FetchStatus.self, from: stored), .stale(reason: "old"))
+    }
+
+    func testStaleWithASignInFixRoundTrips() throws {
+        let status = FetchStatus.stale(reason: "x", fix: .signIn)
+        let data = try JSONEncoder().encode(status)
+        XCTAssertEqual(try JSONDecoder().decode(FetchStatus.self, from: data), status)
+    }
+
     func testNamedLimitAccessors() {
         let snap = UsageSnapshot(provider: .claude, fetchedAt: Date(),
                                  limits: [limit("session", 40), limit("weekly_all", 60), limit("weekly_scoped#Fable", 95)],

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UsageCore
 
 @MainActor
 final class DesktopPanelController {
@@ -56,7 +57,8 @@ final class DesktopPanelController {
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel,
                                       onSettings: { [weak self] in self?.openSettings() },
-                                      onSetup: { [weak self] in self?.openSetup() }))
+                                      onSetup: { [weak self] in self?.openSetup() },
+                                      onSignIn: { [weak self] in self?.signIn($0) }))
         NSApp.activate()
         let horizontal = UserDefaults.standard.bool(forKey: DesktopPanelView.horizontalKey)
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: horizontal ? .minY : .minX)
@@ -84,6 +86,10 @@ final class DesktopPanelController {
         }
         settingsWindow?.makeKeyAndOrderFront(nil)
         settingsWindow?.orderFrontRegardless()
+    }
+
+    func signIn(_ provider: ProviderID) {
+        setupModel?.signIn(provider, orSetUp: { [weak self] in self?.openSetup() })
     }
 
     func openSetup() {

@@ -45,7 +45,7 @@ public struct XAIUsageProvider: UsageProvider {
         }
 
         if auth.expiresAt <= start.addingTimeInterval(Self.expiryMargin) {
-            return notSent(start, .stale(reason: Self.renewReason))
+            return notSent(start, .stale(reason: Self.renewReason, fix: .signIn))
         }
 
         var headers = [
@@ -71,7 +71,7 @@ public struct XAIUsageProvider: UsageProvider {
             UsageLog.response(.xai, response, data: data)
             switch response.statusCode {
             case 401:
-                return outcome(start, .stale(reason: Self.renewReason))
+                return outcome(start, .stale(reason: Self.renewReason, fix: .signIn))
             case 403:
                 return outcome(start, .error(message: "Grok denied access"))
             case 429:
@@ -85,7 +85,7 @@ public struct XAIUsageProvider: UsageProvider {
             let decoded = try JSONDecoder().decode(XAIBillingResponse.self, from: data)
             // An expired token gets a 200 without the percent, not a 401, so a missing percent means zero only while the token is valid.
             if decoded.config?.creditUsagePercent == nil, auth.expiresAt <= now() {
-                return outcome(start, .stale(reason: Self.renewReason))
+                return outcome(start, .stale(reason: Self.renewReason, fix: .signIn))
             }
             let limits = XAIUsageMapper.map(decoded.config, warning: warningThreshold, critical: criticalThreshold)
             guard !limits.isEmpty else { return outcome(start, .error(message: "Grok returned no usage")) }

@@ -51,12 +51,12 @@ final class OpenAIUsageProviderTests: XCTestCase {
     func testExpiredTokenMessageNamesCodex() async throws {
         let auth = CodexAuth(accessToken: "tok", accountID: nil, expiresAt: Date().addingTimeInterval(-1))
         let snap = try await provider(auth: .success(auth), client: SpyHTTPClient()).fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Codex to refresh"))
+        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
     }
 
     func test401MessageNamesCodex() async throws {
         let snap = try await provider(auth: .success(validAuth()), client: SpyHTTPClient(statusCode: 401)).fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Unauthorized — open Codex to refresh"))
+        XCTAssertEqual(snap.status, .stale(reason: "Unauthorized — open Codex to refresh", fix: .signIn))
     }
 
     func testNullRateLimitGivesOkWithNoLimits() async throws {

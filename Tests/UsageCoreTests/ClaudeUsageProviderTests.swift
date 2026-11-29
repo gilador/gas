@@ -39,13 +39,13 @@ final class ClaudeUsageProviderTests: XCTestCase {
     func testExpiredTokenMessageNamesClaudeCode() async throws {
         let token = ClaudeToken(accessToken: "t", expiresAt: Date().addingTimeInterval(-10))
         let snap = try await provider(token: .success(token), client: SpyHTTPClient()).fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Claude Code to refresh"))
+        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Claude Code to refresh", fix: .signIn))
     }
 
     func test401MessageNamesClaudeCode() async throws {
         let token = ClaudeToken(accessToken: "t", expiresAt: nil)
         let snap = try await provider(token: .success(token), client: SpyHTTPClient(statusCode: 401)).fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Unauthorized — open Claude Code to refresh"))
+        XCTAssertEqual(snap.status, .stale(reason: "Unauthorized — open Claude Code to refresh", fix: .signIn))
     }
 
     func test429WithRetryAfterIsRateLimited() async throws {
@@ -128,7 +128,7 @@ final class ClaudeUsageProviderTests: XCTestCase {
         let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired)]),
                                          httpClient: SpyHTTPClient(), baseURL: base, renewer: renewer)
         let snap = try await claude.fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Claude Code to refresh"))
+        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Claude Code to refresh", fix: .signIn))
         XCTAssertEqual(renewer.calls, 0)
     }
 

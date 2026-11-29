@@ -5,6 +5,7 @@ struct MenuContentView: View {
     @ObservedObject var viewModel: UsageViewModel
     let onSettings: () -> Void
     let onSetup: () -> Void
+    let onSignIn: (ProviderID) -> Void
     @ObservedObject private var updates = UpdateModel.shared
     @State private var hoversRefresh = false
     @AppStorage("showDesktopPanel") private var showDesktopPanel = true
@@ -31,7 +32,8 @@ struct MenuContentView: View {
                     if index > 0 { Divider() }
                     ProviderSection(snapshot: snapshot,
                                     onRetry: { Task { await viewModel.refresh(manual: true) } },
-                                    onSetup: onSetup)
+                                    onSetup: onSetup,
+                                    onSignIn: { onSignIn(snapshot.provider) })
                 }
                 if let updated = viewModel.board.latestFetchedAt {
                     TimelineView(.periodic(from: .now, by: 1)) { context in

@@ -1,8 +1,12 @@
 import Foundation
 
+public enum StaleFix: String, Codable, Sendable, Equatable {
+    case signIn
+}
+
 public enum FetchStatus: Codable, Sendable, Equatable {
     case ok
-    case stale(reason: String)
+    case stale(reason: String, fix: StaleFix? = nil)
     case needsSignIn
     case keychainDenied
     case error(message: String)
@@ -11,6 +15,13 @@ public enum FetchStatus: Codable, Sendable, Equatable {
     /// Problems the setup window can fix, as opposed to ones that pass by themselves.
     public var needsSetup: Bool {
         self == .needsSignIn || self == .keychainDenied
+    }
+
+    public var offersSignIn: Bool {
+        switch self {
+        case .needsSignIn, .stale(_, .signIn): return true
+        default: return false
+        }
     }
 }
 

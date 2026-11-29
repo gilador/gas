@@ -45,7 +45,7 @@ public struct ClaudeUsageProvider: UsageProvider {
 
         if let expiry = token.expiresAt, expiry <= now {
             guard let renewer, renewer.isEnabled else {
-                return notSent(now, .stale(reason: "Token expired — open Claude Code to refresh"))
+                return notSent(now, .stale(reason: "Token expired — open Claude Code to refresh", fix: .signIn))
             }
             switch await renewer.renew() {
             case .failed:
@@ -78,7 +78,7 @@ public struct ClaudeUsageProvider: UsageProvider {
             let (data, response) = try await httpClient.get(url, headers: headers)
             UsageLog.response(.claude, response, data: data)
             if response.statusCode == 401 {
-                return outcome(now, .stale(reason: "Unauthorized — open Claude Code to refresh"))
+                return outcome(now, .stale(reason: "Unauthorized — open Claude Code to refresh", fix: .signIn))
             }
             if response.statusCode == 429 {
                 // The server also answers a logged-out token with 429; a renewal tells the two apart.

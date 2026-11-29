@@ -14,7 +14,7 @@ private final class SteppingClock: @unchecked Sendable {
 
 final class XAIUsageProviderTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_767_600_000)
-    private let renew = FetchStatus.stale(reason: "Open Grok CLI to renew its sign-in")
+    private let renew = FetchStatus.stale(reason: "Open Grok CLI to renew its sign-in", fix: .signIn)
     private var versionURL: URL!
 
     override func setUpWithError() throws {
