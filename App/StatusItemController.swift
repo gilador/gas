@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UsageCore
 
 @MainActor
 final class StatusItemController: NSObject {
@@ -11,13 +12,16 @@ final class StatusItemController: NSObject {
     private let viewModel: UsageViewModel
     private let onSettings: () -> Void
     private let onSetup: () -> Void
+    private let onSignIn: (ProviderID) -> Void
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
 
-    init(viewModel: UsageViewModel, onSettings: @escaping () -> Void, onSetup: @escaping () -> Void) {
+    init(viewModel: UsageViewModel, onSettings: @escaping () -> Void, onSetup: @escaping () -> Void,
+         onSignIn: @escaping (ProviderID) -> Void) {
         self.viewModel = viewModel
         self.onSettings = onSettings
         self.onSetup = onSetup
+        self.onSignIn = onSignIn
         super.init()
         if UserDefaults.standard.object(forKey: Self.positionKey) == nil {
             UserDefaults.standard.set(Self.defaultPosition, forKey: Self.positionKey)
@@ -47,7 +51,8 @@ final class StatusItemController: NSObject {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(
-            rootView: MenuContentView(viewModel: viewModel, onSettings: onSettings, onSetup: onSetup))
+            rootView: MenuContentView(viewModel: viewModel, onSettings: onSettings, onSetup: onSetup,
+                                      onSignIn: onSignIn))
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         DispatchQueue.main.async {

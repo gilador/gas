@@ -61,7 +61,7 @@ public enum SetupState: Equatable {
         if !installed { return .cliMissing }
         if case .rateLimited(let until, _) = fetchStatus { return .rateLimited(until) }
         if case .error(let message) = fetchStatus { return .readError(message) }
-        if case .stale(let reason) = fetchStatus { return .readError(reason) }
+        if case .stale(let reason, _) = fetchStatus { return .readError(reason) }
         if case .keychainDenied = fetchStatus { return .readError("Keychain access denied") }
         if loggedIn == false || fetchStatus == .needsSignIn { return .notLoggedIn }
         if loggedIn == true && fetchStatus == .ok { return .ready }

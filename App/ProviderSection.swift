@@ -5,6 +5,7 @@ struct ProviderSection: View {
     let snapshot: UsageSnapshot
     var onRetry: (() -> Void)? = nil
     var onSetup: (() -> Void)? = nil
+    var onSignIn: (() -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -15,7 +16,11 @@ struct ProviderSection: View {
             .font(.caption.bold())
             .foregroundStyle(.secondary)
             content
-            if snapshot.status.needsSetup, let onSetup {
+            if snapshot.status.offersSignIn, let onSignIn {
+                Button("Sign in…", action: onSignIn)
+                    .buttonStyle(.link)
+                    .font(.caption)
+            } else if snapshot.status.needsSetup, let onSetup {
                 Button("Set up…", action: onSetup)
                     .buttonStyle(.link)
                     .font(.caption)
@@ -61,7 +66,7 @@ struct ProviderSection: View {
             }
             if statusText != nil {
                 statusLabel.font(.caption).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                if let onRetry, snapshot.status == .keychainDenied || snapshot.status == .needsSignIn {
+                if let onRetry, snapshot.status == .keychainDenied || (snapshot.status == .needsSignIn && onSignIn == nil) {
                     Button("Try again", action: onRetry)
                         .buttonStyle(.link)
                         .font(.caption)
@@ -97,7 +102,7 @@ struct ProviderSection: View {
         switch snapshot.status {
         case .ok:
             return nil
-        case .stale(let reason):
+        case .stale(let reason, _):
             return reason
         case .needsSignIn:
             return "Not logged in. \(snapshot.provider.signInHint)."

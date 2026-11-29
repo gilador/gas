@@ -31,7 +31,7 @@ public struct OpenAIUsageProvider: UsageProvider {
         }
 
         if let expiry = auth.expiresAt, expiry <= now {
-            return notSent(now, .stale(reason: "Token expired — open Codex to refresh"))
+            return notSent(now, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
         }
 
         let url = baseURL.appendingPathComponent("backend-api/wham/usage")
@@ -62,7 +62,7 @@ public struct OpenAIUsageProvider: UsageProvider {
             let (data, response) = try await httpClient.get(url, headers: headers)
             UsageLog.response(.openai, response, data: data)
             if response.statusCode == 401 {
-                return outcome(now, .stale(reason: "Unauthorized — open Codex to refresh"))
+                return outcome(now, .stale(reason: "Unauthorized — open Codex to refresh", fix: .signIn))
             }
             if response.statusCode == 429 {
                 let retryAfter = RetryAfter.seconds(from: response, now: now)

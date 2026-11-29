@@ -89,13 +89,13 @@ enum UsageProviderContract {
         XCTAssertEqual(snap.status, .needsSignIn, file: file, line: line)
     }
 
-    /// C6: expired credential ⇒ .stale and zero HTTP calls.
+    /// C6: expired credential ⇒ .stale with a sign-in fix and zero HTTP calls.
     static func c6ExpiredIsStaleWithoutNetwork(_ s: ProviderContractSubject,
                                                file: StaticString = #filePath, line: UInt = #line) async throws {
         let spy = SpyHTTPClient()
         let snap = try await s.make(.expired, spy).fetch().snapshot
-        guard case .stale = snap.status else {
-            return XCTFail("expected .stale, got \(snap.status)", file: file, line: line)
+        guard case .stale(_, .signIn) = snap.status else {
+            return XCTFail("expected .stale with a sign-in fix, got \(snap.status)", file: file, line: line)
         }
         XCTAssertTrue(spy.calls.isEmpty, file: file, line: line)
     }
@@ -109,6 +109,7 @@ enum UsageProviderContract {
 
         let status401 = try await s.make(.valid, SpyHTTPClient(statusCode: 401)).fetch().snapshot.status
         XCTAssertTrue(isStale(status401), "401", file: file, line: line)
+        XCTAssertTrue(status401.offersSignIn, "401", file: file, line: line)
         let status429 = try await s.make(.valid, SpyHTTPClient(statusCode: 429)).fetch().snapshot.status
         XCTAssertTrue(isRateLimited(status429), "429", file: file, line: line)
         let status500 = try await s.make(.valid, SpyHTTPClient(statusCode: 500)).fetch().snapshot.status

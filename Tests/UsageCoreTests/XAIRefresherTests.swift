@@ -68,7 +68,7 @@ final class XAIRefresherTests: XCTestCase {
 
         let rejectedAt = start.addingTimeInterval(300)
         let rejected = await UsageRefresher.refresh(good, providers: [xai], now: rejectedAt)
-        XCTAssertEqual(rejected.snapshot(for: .xai)?.status, .stale(reason: "Open Grok CLI to renew its sign-in"))
+        XCTAssertEqual(rejected.snapshot(for: .xai)?.status, .stale(reason: "Open Grok CLI to renew its sign-in", fix: .signIn))
         XCTAssertEqual(rejected.snapshot(for: .xai)?.limits, goodLimits)
         XCTAssertEqual(rejected.snapshot(for: .xai)?.fetchedAt, good.snapshot(for: .xai)?.fetchedAt)
         XCTAssertEqual(rejected.lastRequest(for: .xai), rejectedAt)
@@ -90,7 +90,7 @@ final class XAIRefresherTests: XCTestCase {
                                                                      accountFingerprint: "acct"))),
             httpClient: spy, versionURL: dir.appendingPathComponent("version.json"))
         let board = await UsageRefresher.refresh(previous, providers: [expired])
-        XCTAssertEqual(board.snapshot(for: .xai)?.status, .stale(reason: "Open Grok CLI to renew its sign-in"))
+        XCTAssertEqual(board.snapshot(for: .xai)?.status, .stale(reason: "Open Grok CLI to renew its sign-in", fix: .signIn))
         XCTAssertEqual(board.snapshot(for: .xai)?.limits.map(\.percentUsed), [30])
         XCTAssertTrue(spy.calls.isEmpty)
     }

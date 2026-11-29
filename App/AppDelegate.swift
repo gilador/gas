@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.panelController.openSettings()
         } onSetup: { [weak self] in
             self?.panelController.openSetup()
+        } onSignIn: { [weak self] provider in
+            self?.panelController.signIn(provider)
         }
         Task {
             guard !UserDefaults.standard.bool(forKey: "setupShown") else { return }

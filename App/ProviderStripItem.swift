@@ -258,7 +258,7 @@ struct ProviderStripItem: View {
     private var statusText: String? {
         switch snapshot.status {
         case .ok: return nil
-        case .stale(let reason): return reason
+        case .stale(let reason, _): return reason
         case .needsSignIn: return "Not logged in. \(snapshot.provider.signInHint)."
         case .keychainDenied: return "Keychain access denied — grant access."
         case .error(let message): return message

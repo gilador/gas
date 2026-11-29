@@ -8,6 +8,7 @@ final class SetupModel: ObservableObject {
 
     private let viewModel: UsageViewModel
     private var flows: [ProviderID: SetupFlow] = [:]
+    private let signIns = SignInWatcher()
 
     init(viewModel: UsageViewModel) {
         self.viewModel = viewModel
@@ -55,6 +56,31 @@ final class SetupModel: ObservableObject {
 
     func cancel() {
         for flow in flows.values { flow.cancel() }
+    }
+
+    func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
+        guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
+        let runner = AppSetupRunner(viewModel: viewModel)
+        Task {
+            guard let executable = await runner.locate(tool) else {
+                UsageLog.note("signin \(tool.rawValue) cli missing")
+                setUp()
+                return
+            }
+            guard await SignInTerminal.open(tool, executable: executable) else {
+                UsageLog.note("signin \(tool.rawValue) open failed")
+                setUp()
+                return
+            }
+            UsageLog.note("signin \(tool.rawValue) opened")
+            let marker = SignInTerminal.marker(for: tool)
+            signIns.watch(tool, isDone: { FileManager.default.fileExists(atPath: marker.path) },
+                          check: { await runner.checkLogin(tool, executable: executable) },
+                          onSignedIn: {
+                try? FileManager.default.removeItem(at: marker)
+                _ = await runner.refresh(provider)
+            })
+        }
     }
 }
 
