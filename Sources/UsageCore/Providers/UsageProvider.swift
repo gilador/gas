@@ -20,6 +20,8 @@ public protocol UsageProvider: Sendable {
     var minimumInterval: TimeInterval { get }
     /// Debounce for manual (user-triggered) refreshes.
     var manualMinimumInterval: TimeInterval { get }
+    /// The floor while a limit is close to empty; nil when the provider is never sampled faster.
+    var fastMinimumInterval: TimeInterval? { get }
     func fetch() async throws -> FetchOutcome
     /// The account of the current credential, so signing in to another account can end a rate-limit wait; nil when unknown.
     func credentialFingerprint() -> String?
@@ -29,5 +31,6 @@ public extension UsageProvider {
     /// Just under the 5-minute tick, so timer jitter does not skip every second call.
     var minimumInterval: TimeInterval { 5 * 60 - 30 }
     var manualMinimumInterval: TimeInterval { 60 }
+    var fastMinimumInterval: TimeInterval? { 110 }
     func credentialFingerprint() -> String? { nil }
 }

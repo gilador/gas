@@ -25,13 +25,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } onSignIn: { [weak self] provider in
             self?.panelController.signIn(provider)
         }
+        let defaults = UserDefaults.standard
+        let freshInstall = !defaults.bool(forKey: "setupShown")
         Task {
-            guard !UserDefaults.standard.bool(forKey: "setupShown") else { return }
-            await viewModel.refresh()
-            await setupModel.inspect()
-            UserDefaults.standard.set(true, forKey: "setupShown")
-            if setupModel.needsAttention { panelController.openSetup() }
+            var openedSetup = false
+            if freshInstall {
+                await viewModel.refresh()
+                await setupModel.inspect()
+                defaults.set(true, forKey: "setupShown")
+                if setupModel.needsAttention {
+                    panelController.openSetup()
+                    openedSetup = true
+                } else {
+                    defaults.set(WhatsNew.revision, forKey: WhatsNew.seenKey)
+                }
+            }
+            guard !openedSetup else { return }
+            let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
+            if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: freshInstall) {
+                WhatsNewModel.shared.markUnseen()
+            }
         }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["GAS_DEBUG_WHATSNEW"] != nil { WhatsNewModel.shared.markUnseen() }
+        #endif
         viewModel.alerts.onFirstAlert = { [weak self] in self?.panelController.showForAlert() }
         viewModel.alerts.onAllAlertsEnded = { [weak self] in self?.panelController.hideAfterAlertIfUnpinned() }
         viewModel.alerts.onCritical = { [weak viewModel, weak self] crossings in

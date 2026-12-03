@@ -25,6 +25,16 @@ public enum ResetTime {
         return joined + " left"
     }
 
+    /// "in 5d 21h", "in 3h 12m", "in 12m", or "now".
+    public static func countdown(until reset: Date, now: Date) -> String {
+        guard reset > now else { return "now" }
+        let total = Int((reset.timeIntervalSince(now) / 60).rounded(.up))
+        let days = total / 1440, hours = total % 1440 / 60, minutes = total % 60
+        if days > 0 { return hours > 0 ? "in \(days)d \(hours)h" : "in \(days)d" }
+        if hours > 0 { return minutes > 0 ? "in \(hours)h \(minutes)m" : "in \(hours)h" }
+        return "in \(minutes)m"
+    }
+
     private static func clock(_ date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let hour = parts.hour ?? 0

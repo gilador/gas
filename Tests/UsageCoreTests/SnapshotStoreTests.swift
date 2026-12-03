@@ -130,3 +130,31 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertEqual(store.load()?.snapshot(for: .claude), current)
     }
 }
+
+extension SnapshotStoreTests {
+    func testHistoryRoundTrip() throws {
+        let store = SnapshotStore(containerURL: try tempDir())
+        var history = UsageHistory()
+        history.record(UsageSnapshot(provider: .claude, fetchedAt: Date(timeIntervalSince1970: 500),
+                                     limits: [limit("session", 42)], status: .ok),
+                       now: Date(timeIntervalSince1970: 500))
+        try store.saveHistory(history)
+        XCTAssertEqual(store.loadHistory(), history)
+    }
+
+    func testMissingHistoryLoadsEmpty() throws {
+        XCTAssertEqual(SnapshotStore(containerURL: try tempDir()).loadHistory(), UsageHistory())
+    }
+
+    func testCorruptHistoryLoadsEmpty() throws {
+        let dir = try tempDir()
+        try "not json".data(using: .utf8)!.write(to: dir.appendingPathComponent("usage_history.json"))
+        XCTAssertEqual(SnapshotStore(containerURL: dir).loadHistory(), UsageHistory())
+    }
+
+    func testHistoryDoesNotTouchTheBoard() throws {
+        let store = SnapshotStore(containerURL: try tempDir())
+        try store.saveHistory(UsageHistory())
+        XCTAssertNil(store.load())
+    }
+}

@@ -12,9 +12,12 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 
 - **Menu bar label:** the percent for each provider, at a glance.
 - **Menu:** each limit with its percent and reset time, and the time of the next refresh.
-- **Floating panel:** a small glass strip that stays on top, shown by default. Drag it by the handle that shows when you point at it; the curved arrow next to the handle switches between a vertical and a horizontal layout. In Settings → Display, Separate bars splits each provider's bar into separate session and weekly bars; a plan with only a weekly limit shows one bar.
+- **Floating panel:** a small glass strip that stays on top, shown by default. Drag it by the handle that shows when you point at it; the curved arrow next to the handle switches between a vertical and a horizontal layout. In Settings → Display, Double bars splits each provider's bar into separate session and weekly bars; a plan with only a weekly limit shows one bar.
 - **Alerts:** a warning and a critical level (65% and 85% by default) that you can change.
+- **Pace forecast:** when a limit will run out before it resets, its row shows "empty in 2h 10m" at your current pace. Under 30 minutes, gas warns with a fuel pump symbol in the menu bar and on the panel. You can turn it off in Settings → Display.
 - **Remaining or Used:** show the percent left (the default), or the percent used.
+- **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
+- **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
 - **First-time setup:** if Claude Code, Codex CLI or Grok CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
 - **Copy diagnostics:** Settings → Troubleshooting copies a report with no tokens in it.
@@ -49,7 +52,7 @@ Either way, gas is not notarized, so macOS asks you to confirm it the first time
 | Sign-in it reads | Claude Code's Keychain entry, through `/usr/bin/security` | `~/.codex/auth.json` (or `$CODEX_HOME`) | `~/.grok/auth.json` (read-only) |
 | Usage endpoint | `api.anthropic.com/api/oauth/usage` | `chatgpt.com/backend-api/wham/usage` | `cli-chat-proxy.grok.com/v1/billing` |
 
-- gas refreshes every 5 minutes. A manual refresh is possible once a minute.
+- gas refreshes every 5 minutes. A manual refresh is possible once a minute. A provider that is about to run out is refreshed every 2 minutes, so the warning comes in time (Claude and OpenAI only).
 - gas only **reads** the sign-ins. It never changes them.
 - When the Claude token expires, gas runs `claude -p` one time, which is one short Haiku reply, so that Claude Code renews its own token. gas tries this at most once an hour. You can turn it off in Settings → Providers.
 - The Grok sign-in lasts about 6 hours, and only using the Grok CLI renews it. When it expires, gas keeps the last values and shows "Open Grok CLI to renew its sign-in". gas never runs Grok to read usage. gas shows the Grok CLI's weekly limit, the same number as `/usage` in the Grok CLI. grok.com's Usage & Billing page has a separate weekly meter with its own reset, so the two can differ.

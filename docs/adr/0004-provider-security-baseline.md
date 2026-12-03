@@ -18,7 +18,7 @@ Every provider, current and future, meets this baseline, and the shared code enf
 
 1. **Credentials stay out of logs and diagnostics.** Log lines hold gas's own text and numbers only: provider, HTTP status, a status category gas maps itself, Retry-After seconds and sizes. No server error text, bodies, headers or request descriptions. `UsageLog` redacts anything token-shaped as a backstop.
 2. **Credentials are read-only and minimal.** A provider reads only the fields it needs from another tool's store and never writes, refreshes or repairs it (see AGENTS.md).
-3. **Every provider has a request floor.** At least 4.5 minutes between requests by default, and a 60 s debounce for manual refresh. Every request that reached the server counts, whatever its result.
+3. **Every provider has a request floor.** At least 4.5 minutes between requests by default, and a 60 s debounce for manual refresh. Every request that reached the server counts, whatever its result. One exception, for a provider close to empty, is in [ADR 0008](0008-fast-sampling-near-empty.md).
 4. **Rate-limit waits belong to the account.** A wait ends early only when the account changes, never on a token renewal. gas honors the server's Retry-After (seconds or date, up to 24 hours). Without one, it backs off from 15 minutes to 2 hours.
 5. **Network calls are narrow.** A fixed HTTPS host and path in code, no endpoint taken from files, the environment or responses, and normal certificate checks.
 6. **Tests prove it.** Each provider's tests include synthetic secret markers in error responses, and check they never reach the log or diagnostics.

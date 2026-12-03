@@ -2,12 +2,13 @@ import Foundation
 
 public enum UsageRefresher {
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
-                               now: Date = Date(), manual: Bool = false) async -> UsageBoard {
+                               now: Date = Date(), manual: Bool = false,
+                               urgent: Set<ProviderID> = []) async -> UsageBoard {
         let dueProviders = providers.filter { provider in
             if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
                 return accountChanged(provider, since: board)
             }
-            return nextRequestDate(board, provider: provider, now: now, manual: manual) <= now
+            return nextRequestDate(board, provider: provider, now: now, manual: manual, urgent: urgent) <= now
         }
 
         let fetched = await withTaskGroup(of: FetchOutcome.self, returning: [FetchOutcome].self) { group in
@@ -52,9 +53,17 @@ public enum UsageRefresher {
     }
 
     public static func nextRequestDate(_ board: UsageBoard, provider: any UsageProvider,
-                                       now: Date = Date(), manual: Bool = false) -> Date {
+                                       now: Date = Date(), manual: Bool = false,
+                                       urgent: Set<ProviderID> = []) -> Date {
         var next = now
-        let interval = manual ? provider.manualMinimumInterval : provider.minimumInterval
+        let interval: TimeInterval
+        if manual {
+            interval = provider.manualMinimumInterval
+        } else if urgent.contains(provider.id) {
+            interval = provider.fastMinimumInterval ?? provider.minimumInterval
+        } else {
+            interval = provider.minimumInterval
+        }
         if let last = board.lastRequest(for: provider.id) {
             next = max(next, last.addingTimeInterval(interval))
         }
@@ -65,8 +74,9 @@ public enum UsageRefresher {
     }
 
     public static func nextRefreshDate(_ board: UsageBoard, providers: [any UsageProvider],
-                                       now: Date = Date(), manual: Bool = false) -> Date? {
-        providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual) }.min()
+                                       now: Date = Date(), manual: Bool = false,
+                                       urgent: Set<ProviderID> = []) -> Date? {
+        providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual, urgent: urgent) }.min()
     }
 
     private static func accountChanged(_ provider: any UsageProvider, since board: UsageBoard) -> Bool {

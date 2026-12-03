@@ -63,7 +63,7 @@ public enum ThresholdEvaluator {
     }
 
     /// Providers report the same reset time with up to a few seconds of jitter between fetches.
-    private static func isSameWindow(_ fired: Double?, _ window: Double) -> Bool {
+    static func isSameWindow(_ fired: Double?, _ window: Double) -> Bool {
         guard let fired else { return false }
         return abs(fired - window) < 120
     }

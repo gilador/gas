@@ -5,9 +5,11 @@ import UsageCore
 struct ProviderStripItem: View {
     let snapshot: UsageSnapshot
     var alert: AlertCenter.ActiveAlert? = nil
+    var lowFuel = false
     var horizontal = false
     var extended = false
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
+    @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
 
     private static let barSize = CGSize(width: 8, height: 84)
@@ -62,13 +64,19 @@ struct ProviderStripItem: View {
         ProviderIcon(provider: snapshot.provider, size: 14)
             .overlay(alignment: .topTrailing) {
                 if let alert {
+                    let fuel = alert.lowFuel && !alert.critical
                     TimelineView(.periodic(from: alert.start, by: AlertBlink.period)) { context in
-                        Image(systemName: "exclamationmark.triangle.fill")
+                        Image(systemName: fuel ? "fuelpump.fill" : "exclamationmark.triangle.fill")
                             .font(.system(size: 9, weight: .bold))
-                            .foregroundStyle(alert.critical ? .red : .yellow)
+                            .foregroundStyle(fuel ? .orange : alert.critical ? .red : .yellow)
                             .opacity(AlertBlink.isOn(elapsed: context.date.timeIntervalSince(alert.start)) ? 1 : 0)
                     }
                     .offset(x: 8, y: -6)
+                } else if lowFuel {
+                    Image(systemName: "fuelpump.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.orange)
+                        .offset(x: 8, y: -6)
                 }
             }
     }
@@ -246,7 +254,7 @@ struct ProviderStripItem: View {
         var lines = snapshot.limits.map { limit -> String in
             var line = "\(limit.label) · \(mode.percent(for: limit))% \(mode == .used ? "used" : "left")"
             if let reset = limit.resetsAt {
-                line += " · resets \(ResetTime.text(for: reset, now: .now))"
+                line += " · resets \(showResetCountdown ? ResetTime.countdown(until: reset, now: .now) : ResetTime.text(for: reset, now: .now))"
             }
             return line
         }

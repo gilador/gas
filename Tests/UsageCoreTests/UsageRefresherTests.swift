@@ -335,4 +335,65 @@ final class UsageRefresherTests: XCTestCase {
         XCTAssertEqual(board.snapshot(for: .claude)?.limits, [limit(40)])
         XCTAssertEqual(board.snapshot(for: .claude)?.status, .needsSignIn)
     }
+
+    private func requestedClaude(secondsAgo: TimeInterval, status: FetchStatus = .ok) -> UsageBoard {
+        var board = UsageBoard(snapshots: [snap(.claude, limits: [limit(90)], fetchedAt: 100, status: status)])
+        board.markRequested(.claude, at: now.addingTimeInterval(-secondsAgo))
+        return board
+    }
+    private func normalClaude() -> CountingUsageProvider {
+        CountingUsageProvider(id: .claude, result: .success(snap(.claude, limits: [limit(92)])), minimumInterval: 270)
+    }
+
+    func testUrgentProviderIsFetchedAfterTheFastFloor() async {
+        let claude = normalClaude()
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 115), providers: [claude], now: now, urgent: [.claude])
+        XCTAssertEqual(claude.calls, 1)
+    }
+
+    func testUrgentProviderInsideTheFastFloorIsSkipped() async {
+        let claude = normalClaude()
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 100), providers: [claude], now: now, urgent: [.claude])
+        XCTAssertEqual(claude.calls, 0)
+    }
+
+    func testProviderThatIsNotUrgentKeepsItsFloor() async {
+        let claude = normalClaude()
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 115), providers: [claude], now: now, urgent: [.openai])
+        XCTAssertEqual(claude.calls, 0)
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 115), providers: [claude], now: now)
+        XCTAssertEqual(claude.calls, 0)
+    }
+
+    func testUrgentProviderWaitsOutARateLimit() async {
+        let claude = normalClaude()
+        let board = requestedClaude(secondsAgo: 115, status: .rateLimited(until: now.addingTimeInterval(60), wait: 900))
+        _ = await UsageRefresher.refresh(board, providers: [claude], now: now, urgent: [.claude])
+        XCTAssertEqual(claude.calls, 0)
+        XCTAssertEqual(UsageRefresher.nextRequestDate(board, provider: claude, now: now, urgent: [.claude]),
+                       now.addingTimeInterval(60))
+    }
+
+    func testManualRefreshOfAnUrgentProviderKeepsTheDebounce() async {
+        let claude = normalClaude()
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 30), providers: [claude], now: now,
+                                         manual: true, urgent: [.claude])
+        XCTAssertEqual(claude.calls, 0)
+        _ = await UsageRefresher.refresh(requestedClaude(secondsAgo: 61), providers: [claude], now: now,
+                                         manual: true, urgent: [.claude])
+        XCTAssertEqual(claude.calls, 1)
+    }
+
+    func testNextDatesFollowTheFastFloor() {
+        let claude = normalClaude()
+        let board = requestedClaude(secondsAgo: 0)
+        XCTAssertEqual(UsageRefresher.nextRequestDate(board, provider: claude, now: now, urgent: [.claude]),
+                       now.addingTimeInterval(110))
+        XCTAssertEqual(UsageRefresher.nextRequestDate(board, provider: claude, now: now),
+                       now.addingTimeInterval(270))
+        XCTAssertEqual(UsageRefresher.nextRefreshDate(board, providers: [claude], now: now, urgent: [.claude]),
+                       now.addingTimeInterval(110))
+        XCTAssertEqual(UsageRefresher.nextRefreshDate(board, providers: [claude], now: now),
+                       now.addingTimeInterval(270))
+    }
 }

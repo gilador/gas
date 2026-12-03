@@ -7,9 +7,11 @@ import UsageCore
 @MainActor
 final class UsageViewModel: ObservableObject {
     static let appGroupID = "group.com.gilad.agentusage"
+    static let urgentTick: TimeInterval = 120
 
     @Published var board: UsageBoard
     @Published private(set) var nextTick: Date = Date()
+    @Published private(set) var history: UsageHistory
 
     let alerts = AlertCenter()
 
@@ -18,6 +20,8 @@ final class UsageViewModel: ObservableObject {
     let notifications: NotificationManager
     private let thresholds = ThresholdMonitor()
     private var timer: Timer?
+    private var tickInterval = RefreshIntervals.seconds
+    private var urgent: Set<ProviderID> = []
     private let pathMonitor = NWPathMonitor()
     private var wasConnected = true
     private var recoveryTask: Task<Void, Never>?
@@ -41,6 +45,7 @@ final class UsageViewModel: ObservableObject {
         self.store = SnapshotStore(containerURL: StorageLocation.containerURL(appGroupID: Self.appGroupID))
         self.notifications = NotificationManager()
         self.board = store.load() ?? UsageBoard()
+        self.history = store.loadHistory()
         notifications.requestAuthorization()
         start()
         startNetworkMonitoring()
@@ -70,7 +75,8 @@ final class UsageViewModel: ObservableObject {
                 pending.removeAll { !ProviderSettings.isEnabled($0.id) }
                 recoveringProviders = Set(pending.map(\.id))
                 let now = Date()
-                guard let next = UsageRefresher.nextRefreshDate(board, providers: pending, now: now) else { break }
+                guard let next = UsageRefresher.nextRefreshDate(board, providers: pending, now: now,
+                                                                urgent: activeUrgent) else { break }
                 let delay = next.timeIntervalSince(now)
                 if delay > 0 {
                     do {
@@ -78,7 +84,9 @@ final class UsageViewModel: ObservableObject {
                     } catch { return }
                     continue
                 }
-                pending.removeAll { UsageRefresher.nextRequestDate(self.board, provider: $0, now: now) <= now }
+                pending.removeAll {
+                    UsageRefresher.nextRequestDate(self.board, provider: $0, now: now, urgent: self.activeUrgent) <= now
+                }
                 await refresh()
             }
             guard !Task.isCancelled else { return }
@@ -88,26 +96,78 @@ final class UsageViewModel: ObservableObject {
     }
 
     func start() {
-        Task { await refresh() }
+        Task {
+            await refresh()
+            #if DEBUG
+            raiseDebugLowFuel()
+            #endif
+        }
         scheduleTimer()
     }
 
     private func scheduleTimer() {
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: RefreshIntervals.seconds, repeats: true) { [weak self] _ in
+        let interval = urgent.isEmpty ? RefreshIntervals.seconds : Self.urgentTick
+        tickInterval = interval
+        timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
             Task { @MainActor in
-                self?.nextTick = Date().addingTimeInterval(RefreshIntervals.seconds)
+                self?.nextTick = Date().addingTimeInterval(interval)
                 await self?.refresh()
             }
         }
         if let timer { RunLoop.main.add(timer, forMode: .common) }
-        nextTick = Date().addingTimeInterval(RefreshIntervals.seconds)
+        nextTick = Date().addingTimeInterval(interval)
     }
 
     func nextRefresh(for provider: ProviderID) -> Date {
         guard let registered = registry.providers.first(where: { $0.id == provider }) else { return nextTick }
-        let eligible = UsageRefresher.nextRequestDate(board, provider: registered)
-        return recoveringProviders.contains(provider) ? eligible : max(nextTick, eligible)
+        let eligible = UsageRefresher.nextRequestDate(board, provider: registered, urgent: activeUrgent)
+        if recoveringProviders.contains(provider) { return eligible }
+        guard eligible > nextTick else { return nextTick }
+        // The timer only fetches on its ticks, so a provider waiting past one tick goes on a later one.
+        let ticks = (eligible.timeIntervalSince(nextTick) / tickInterval).rounded(.up)
+        return nextTick.addingTimeInterval(ticks * tickInterval)
+    }
+
+    func emptyAt(_ provider: ProviderID, _ limit: UsageLimit, now: Date) -> Date? {
+        guard TimeToEmptySettings.isEnabled() else { return nil }
+        #if DEBUG
+        if Self.debugForecast { return debugEmptyAt(provider, limit.id, now: now) }
+        #endif
+        guard let snapshot = board.snapshot(for: provider), snapshot.status == .ok else { return nil }
+        return UsageForecast.emptyAt(limit: limit, samples: history.samples(for: provider, limitID: limit.id), now: now)
+    }
+
+    func lowFuelTime(_ provider: ProviderID, now: Date) -> Date? {
+        guard TimeToEmptySettings.isEnabled() else { return nil }
+        #if DEBUG
+        if Self.debugForecast { return provider == .openai ? now.addingTimeInterval(25 * 60) : nil }
+        #endif
+        guard let snapshot = board.snapshot(for: provider) else { return nil }
+        return UsageForecast.lowFuelTime(for: snapshot, history: history, now: now)
+    }
+
+    private var activeUrgent: Set<ProviderID> {
+        TimeToEmptySettings.isEnabled() ? urgent : []
+    }
+
+    private func updateUrgent(now: Date) {
+        var next: Set<ProviderID> = []
+        if TimeToEmptySettings.isEnabled() {
+            for provider in registry.providers where provider.fastMinimumInterval != nil && ProviderSettings.isEnabled(provider.id) {
+                if let snapshot = board.snapshot(for: provider.id),
+                   UsageForecast.isUrgent(snapshot, history: history, now: now) {
+                    next.insert(provider.id)
+                }
+            }
+        }
+        for provider in next.subtracting(urgent).sorted(by: { $0.rawValue < $1.rawValue }) {
+            UsageLog.note("sampling \(provider.rawValue) fast=on")
+        }
+        for provider in urgent.subtracting(next).sorted(by: { $0.rawValue < $1.rawValue }) {
+            UsageLog.note("sampling \(provider.rawValue) fast=off")
+        }
+        urgent = next
     }
 
     func manualDebounceEnd(now: Date = Date()) -> Date? {
@@ -138,17 +198,47 @@ final class UsageViewModel: ObservableObject {
     func refresh(manual: Bool = false) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
-            let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) }, manual: manual)
+            let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
+                                                       manual: manual, urgent: activeUrgent)
             board = updated
             try? store.save(updated)
+            let now = Date()
+            var recorded = history
+            for snapshot in updated.snapshots { recorded.record(snapshot, now: now) }
+            history = recorded
+            try? store.saveHistory(recorded)
             let crossings = thresholds.crossings(in: updated)
             notifications.post(crossings)
-            alerts.raise(crossings, criticalIf: thresholds.isCritical)
+            alerts.raise(crossings, criticalIf: thresholds.isCritical, at: now)
+            let lowFuel = thresholds.lowFuelWarnings(in: updated, history: recorded, now: now)
+            notifications.post(lowFuel: lowFuel, now: now)
+            alerts.raise(lowFuel: lowFuel, at: now)
             WidgetCenter.shared.reloadAllTimelines()
-            if manual { scheduleTimer() }
+            let wasUrgent = !urgent.isEmpty
+            updateUrgent(now: now)
+            if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
             inFlight = nil
         }
         inFlight = task
         await task.value
     }
+
+    #if DEBUG
+    private static let debugForecast = ProcessInfo.processInfo.environment["GAS_DEBUG_FORECAST"] != nil
+
+    private func debugEmptyAt(_ provider: ProviderID, _ limitID: String, now: Date) -> Date? {
+        if provider == .claude && limitID == "session" { return now.addingTimeInterval(130 * 60) }
+        if provider == .openai && limitID == board.snapshot(for: .openai)?.headlineLimit?.id { return now.addingTimeInterval(25 * 60) }
+        return nil
+    }
+
+    private func raiseDebugLowFuel() {
+        guard Self.debugForecast, TimeToEmptySettings.isEnabled(),
+              let limit = board.snapshot(for: .openai)?.headlineLimit else { return }
+        let now = Date()
+        let warning = LowFuelWarning(provider: .openai, limit: limit, emptyAt: now.addingTimeInterval(25 * 60))
+        notifications.post(lowFuel: [warning], now: now)
+        alerts.raise(lowFuel: [warning], at: now)
+    }
+    #endif
 }

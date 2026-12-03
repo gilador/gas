@@ -6,6 +6,7 @@ struct ProviderSection: View {
     var onRetry: (() -> Void)? = nil
     var onSetup: (() -> Void)? = nil
     var onSignIn: (() -> Void)? = nil
+    var emptyAt: (UsageLimit) -> Date? = { _ in nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -47,7 +48,7 @@ struct ProviderSection: View {
     }
 
     private var rows: some View {
-        ForEach(snapshot.limits) { LimitRow(limit: $0) }
+        ForEach(snapshot.limits) { LimitRow(limit: $0, emptyAt: snapshot.status == .ok ? emptyAt($0) : nil) }
     }
 
     private static let skeletonLabels = ["Session (5h)", "Weekly"]

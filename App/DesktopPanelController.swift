@@ -13,6 +13,7 @@ final class DesktopPanelController {
     private var topRight: NSPoint?
     private var settingsWindow: NSWindow?
     private var setupWindow: NSWindow?
+    private var whatsNewWindow: NSWindow?
     private var setupCloseObserver: NSObjectProtocol?
     private var menuPopover: NSPopover?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
@@ -74,7 +75,8 @@ final class DesktopPanelController {
         NSApp.activate(ignoringOtherApps: true)
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: PreferencesView(viewModel: viewModel,
-                                                                       onSetup: { [weak self] in self?.openSetup() }))
+                                                                       onSetup: { [weak self] in self?.openSetup() },
+                                                                       onWhatsNew: { [weak self] in self?.openWhatsNew() }))
             hosting.sizingOptions = []
             let window = NSWindow(contentViewController: hosting)
             window.title = "Settings"
@@ -116,6 +118,24 @@ final class DesktopPanelController {
         setupWindow?.makeKeyAndOrderFront(nil)
         setupWindow?.orderFrontRegardless()
         Task { await setupModel.inspect() }
+    }
+
+    func openWhatsNew() {
+        NSApp.activate(ignoringOtherApps: true)
+        if whatsNewWindow == nil {
+            let hosting = NSHostingController(rootView: WhatsNewView(onDone: { [weak self] in
+                self?.whatsNewWindow?.close()
+            }))
+            let window = NSWindow(contentViewController: hosting)
+            window.title = "What's New"
+            window.styleMask = [.titled, .closable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            whatsNewWindow = window
+        }
+        WhatsNewModel.shared.markSeen()
+        whatsNewWindow?.makeKeyAndOrderFront(nil)
+        whatsNewWindow?.orderFrontRegardless()
     }
 
     private func makePanel(viewModel: UsageViewModel) -> NSPanel {
