@@ -11,6 +11,7 @@ struct DesktopPanelView: View {
     @ObservedObject var alerts: AlertCenter
     @ObservedObject var pointer: PointerTracker
     @ObservedObject private var updates = UpdateModel.shared
+    @ObservedObject private var whatsNew = WhatsNewModel.shared
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
     @AppStorage(horizontalKey) private var horizontal = false
     @AppStorage(extendedKey) private var extended = false
@@ -37,7 +38,7 @@ struct DesktopPanelView: View {
             // A few points of slack keep a still click a tap that opens the menu.
             .gesture(drag(minimumDistance: 3))
             .overlay(alignment: .topLeading) {
-                if updates.showsDot {
+                if updates.showsDot || whatsNew.hasUnseen {
                     Circle().fill(Color.accentColor).frame(width: 6, height: 6).padding(5)
                 }
             }
@@ -103,8 +104,9 @@ struct DesktopPanelView: View {
                     Rectangle().fill(.white.opacity(0.15))
                         .frame(width: horizontal ? 1 : (extended ? 54 : 26), height: horizontal ? 26 : 1)
                 }
-                ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider], horizontal: horizontal,
-                                  extended: extended)
+                ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
+                                  lowFuel: viewModel.lowFuelTime(snapshot.provider, now: Date()) != nil,
+                                  horizontal: horizontal, extended: extended)
             }
         }
     }

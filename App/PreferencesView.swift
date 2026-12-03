@@ -6,6 +6,7 @@ import UsageCore
 struct PreferencesView: View {
     @ObservedObject var viewModel: UsageViewModel
     let onSetup: () -> Void
+    let onWhatsNew: () -> Void
     @Environment(\.dismiss) private var dismiss
 
     @AppStorage("warningThreshold") private var warningThreshold = 65.0
@@ -23,6 +24,8 @@ struct PreferencesView: View {
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
     @ObservedObject private var updates = UpdateModel.shared
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
+    @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
+    @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
 
     var body: some View {
         Form {
@@ -57,7 +60,9 @@ struct PreferencesView: View {
                 Toggle("Show remaining", isOn: Binding(
                     get: { UsageDisplayMode.current(usageDisplayRaw) == .remaining },
                     set: { usageDisplayRaw = ($0 ? UsageDisplayMode.remaining : .used).rawValue }))
-                Toggle("Separate bars", isOn: $panelExtended)
+                Toggle("Show time left until reset", isOn: $showResetCountdown)
+                Toggle("Show pace forecast", isOn: $showTimeToEmpty)
+                Toggle("Double bars", isOn: $panelExtended)
                     .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
             }
@@ -129,6 +134,8 @@ struct PreferencesView: View {
                         Text("gilador/gas on GitHub")
                     }
                 }
+                Button("What's new", action: onWhatsNew)
+                    .buttonStyle(.link)
                 Text(versionText)
                     .font(.caption)
                     .foregroundStyle(.secondary)

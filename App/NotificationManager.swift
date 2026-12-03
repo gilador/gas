@@ -84,6 +84,25 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         }
     }
 
+    func post(lowFuel warnings: [LowFuelWarning], now: Date = Date()) {
+        guard let center else { return }
+        for warning in warnings {
+            let minutes = max(1, Int((warning.emptyAt.timeIntervalSince(now) / 60).rounded()))
+            let content = UNMutableNotificationContent()
+            content.title = "\(warning.provider.displayName) · \(warning.limit.label)"
+            content.body = "About \(minutes) min left at this pace."
+            content.sound = .default
+            content.threadIdentifier = warning.provider.rawValue
+            let request = UNNotificationRequest(identifier: "\(warning.provider.rawValue)#\(warning.limit.id)#lowfuel",
+                                                content: content, trigger: nil)
+            center.add(request) { [weak self] error in
+                if let error {
+                    self?.log.error("post failed: \(error.localizedDescription, privacy: .public)")
+                }
+            }
+        }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {

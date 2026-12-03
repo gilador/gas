@@ -3,6 +3,7 @@ import Foundation
 public struct XAIUsageProvider: UsageProvider {
     public let id: ProviderID = .xai
     public let manualMinimumInterval: TimeInterval = 5 * 60 - 30
+    public let fastMinimumInterval: TimeInterval? = nil
 
     static let renewReason = "Open Grok CLI to renew its sign-in"
     static let expiryMargin: TimeInterval = 60

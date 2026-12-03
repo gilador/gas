@@ -94,4 +94,15 @@ final class XAIRefresherTests: XCTestCase {
         XCTAssertEqual(board.snapshot(for: .xai)?.limits.map(\.percentUsed), [30])
         XCTAssertTrue(spy.calls.isEmpty)
     }
+
+    func testXAIIsNeverSampledFast() async throws {
+        try signIn(key: "SECRET-MARKER-1", userID: "user-placeholder-1")
+        let client = SequenceHTTPClient(statuses: [200, 200], data: try Fixtures.data("xai_billing_response"))
+        let xai = provider(client)
+        XCTAssertNil(xai.fastMinimumInterval)
+        let start = Date()
+        let first = await UsageRefresher.refresh(UsageBoard(), providers: [xai], now: start, urgent: [.xai])
+        _ = await UsageRefresher.refresh(first, providers: [xai], now: start.addingTimeInterval(115), urgent: [.xai])
+        XCTAssertEqual(client.authorizations.count, 1)
+    }
 }

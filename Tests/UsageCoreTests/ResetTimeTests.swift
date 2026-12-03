@@ -84,4 +84,41 @@ final class ResetTimeTests: XCTestCase {
         XCTAssertEqual(remaining(-60), "Resetting now")
         XCTAssertEqual(remaining(0), "Resetting now")
     }
+
+    private func countdown(_ seconds: TimeInterval) -> String {
+        ResetTime.countdown(until: now.addingTimeInterval(seconds), now: now)
+    }
+
+    func testCountdownDaysAndHours() {
+        XCTAssertEqual(countdown(5 * 86400 + 21 * 3600 + 6 * 60), "in 5d 21h")
+        XCTAssertEqual(countdown(5 * 86400 + 21 * 3600), "in 5d 21h")
+    }
+
+    func testCountdownOmitsZeroHoursInDays() {
+        XCTAssertEqual(countdown(5 * 86400), "in 5d")
+        XCTAssertEqual(countdown(86400), "in 1d")
+    }
+
+    func testCountdownHoursAndMinutes() {
+        XCTAssertEqual(countdown(3 * 3600 + 12 * 60), "in 3h 12m")
+        XCTAssertEqual(countdown(86400 - 60), "in 23h 59m")
+    }
+
+    func testCountdownOmitsZeroMinutesInHours() {
+        XCTAssertEqual(countdown(3 * 3600), "in 3h")
+    }
+
+    func testCountdownMinutesOnly() {
+        XCTAssertEqual(countdown(12 * 60), "in 12m")
+        XCTAssertEqual(countdown(34), "in 1m")
+    }
+
+    func testCountdownRoundsUpAcrossBoundaries() {
+        XCTAssertEqual(countdown(3599), "in 1h")
+    }
+
+    func testCountdownPastIsNow() {
+        XCTAssertEqual(countdown(0), "now")
+        XCTAssertEqual(countdown(-60), "now")
+    }
 }

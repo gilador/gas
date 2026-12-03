@@ -33,6 +33,17 @@ final class ThresholdMonitor {
         return crossings
     }
 
+    func lowFuelWarnings(in board: UsageBoard, history: UsageHistory, now: Date) -> [LowFuelWarning] {
+        guard TimeToEmptySettings.isEnabled() else { return [] }
+        var state = loadState()
+        var warnings: [LowFuelWarning] = []
+        for snapshot in board.snapshots where ProviderSettings.isEnabled(snapshot.provider) {
+            warnings += LowFuelEvaluator.evaluate(snapshot, history: history, state: &state, now: now)
+        }
+        saveState(state)
+        return warnings
+    }
+
     private func loadState() -> NotificationState {
         guard let data = defaults.data(forKey: stateKey),
               let state = try? JSONDecoder().decode(NotificationState.self, from: data) else {
