@@ -16,3 +16,5 @@ build-release.stale/
 .claude/skills/*
 !.claude/skills/release/
 STATUS.md
+
+marketing/video/out/
