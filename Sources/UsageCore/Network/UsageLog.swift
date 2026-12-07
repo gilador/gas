@@ -38,7 +38,7 @@ public enum UsageLog {
         record("\(provider.rawValue) network error \(error.code.rawValue)")
     }
 
-    static func category(_ status: Int) -> String {
+    public static func category(_ status: Int) -> String {
         switch status {
         case 200..<300: return "ok"
         case 401: return "unauthorized"
