@@ -15,7 +15,7 @@ final class AnalyticsService {
     private var counters: AnalyticsCounters
     var notificationsAllowed: () -> Bool = { false }
 
-    private enum Key {
+    enum Key {
         static let disabled = "analyticsDisabled"
         static let details = "analyticsDetailsEnabled"
         static let installID = "analyticsInstallID"

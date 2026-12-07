@@ -35,6 +35,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 WhatsNewModel.shared.markUnseen()
             }
         }
+        #if DEBUG
+        let debugPrivacy = ProcessInfo.processInfo.environment["GAS_DEBUG_PRIVACY"] != nil
+        #else
+        let debugPrivacy = false
+        #endif
         Task {
             if freshInstall {
                 await viewModel.refresh()
@@ -48,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 }
                 return
             }
-            if PrivacyNotice.needsShowing {
+            if PrivacyNotice.needsShowing || debugPrivacy {
                 panelController.openPrivacy(onClose: showWhatsNew)
             } else {
                 showWhatsNew()
@@ -56,7 +61,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["GAS_DEBUG_WHATSNEW"] != nil { WhatsNewModel.shared.markUnseen() }
-        if ProcessInfo.processInfo.environment["GAS_DEBUG_PRIVACY"] != nil { panelController.openPrivacy() }
         #endif
         viewModel.alerts.onFirstAlert = { [weak self] in self?.panelController.showForAlert() }
         viewModel.alerts.onAllAlertsEnded = { [weak self] in self?.panelController.hideAfterAlertIfUnpinned() }

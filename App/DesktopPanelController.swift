@@ -131,10 +131,8 @@ final class DesktopPanelController {
             privacyWindow.orderFrontRegardless()
             return
         }
-        var saved = false
-        let hosting = NSHostingController(rootView: PrivacyNoticeView(onDone: { [weak self] checkIn, details in
-            saved = true
-            PrivacyNotice.save(checkIn: checkIn, details: details)
+        let model = PrivacyNoticeModel()
+        let hosting = NSHostingController(rootView: PrivacyNoticeView(model: model, onDone: { [weak self] in
             self?.privacyWindow?.close()
         }))
         let window = NSWindow(contentViewController: hosting)
@@ -147,7 +145,7 @@ final class DesktopPanelController {
             forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated {
                 if let observer { NotificationCenter.default.removeObserver(observer) }
-                if !saved { PrivacyNotice.save(checkIn: true, details: false) }
+                model.save()
                 self?.privacyWindow = nil
                 onClose()
             }

@@ -26,8 +26,8 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
-    @AppStorage("analyticsDisabled") private var analyticsDisabled = false
-    @AppStorage("analyticsDetailsEnabled") private var analyticsDetails = false
+    @AppStorage(AnalyticsService.Key.disabled) private var analyticsDisabled = false
+    @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
 
     var body: some View {
         Form {
