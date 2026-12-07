@@ -42,6 +42,10 @@ public enum AnalyticsDecision {
         return value != "0"
     }
 
+    public static func collectsDetails(disabled: Bool, detailsEnabled: Bool, doNotTrack: String?) -> Bool {
+        !disabled && detailsEnabled && !Self.doNotTrack(doNotTrack)
+    }
+
     public static func plan(_ gate: AnalyticsGate, now: Date) -> AnalyticsPlan {
         guard gate.hasKey, !gate.disabled, !doNotTrack(gate.doNotTrack) else { return .skip }
         guard let seen = gate.noticeSeenRevision, seen >= gate.noticeRevision else { return .skip }

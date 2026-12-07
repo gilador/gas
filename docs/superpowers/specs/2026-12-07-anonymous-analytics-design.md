@@ -116,6 +116,7 @@ Every event also carries:
 - **`provider_error_categories`** counts gas's own categories: the HTTP mapping `UsageLog.category` already does (made `public` for reuse), plus `network` for transport failures and `keychain` for `keychainDenied`. Counted in the app from the snapshots `UsageViewModel` receives, so `UsageCore` providers are unchanged.
 - **`low_fuel_warnings`** counts the warnings `ThresholdMonitor.lowFuelWarnings` posts.
 - **Window:** "the last day" means since the last successful send. Counters reset only after a successful send, so counts from a failed send carry into the next one.
+- **Collection:** counters only grow while check-in and details are on and `DO_NOT_TRACK` is unset. Turning details off clears them, like turning check-in off.
 - **Opt-in timing:** turning on details does not send at once. Details go with the next due heartbeat.
 - **Off switch:** `analyticsDisabled` and the details switch are read at every check, so a running timer stops sending at once. Turning analytics off clears the counters but keeps the install ID and last-send time, so turning it back on doesn't count as a new install.
 - **Targets:** the client lives in `UsageCore` but only the app target calls it. The widget never does.

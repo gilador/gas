@@ -68,4 +68,12 @@ final class AnalyticsDecisionTests: XCTestCase {
         XCTAssertEqual(AnalyticsDecision.plan(gate(detailsEnabled: true), now: now), .activeAndDetails)
         XCTAssertEqual(AnalyticsDecision.plan(gate(detailsEnabled: false), now: now), .activeOnly)
     }
+
+    func testCollectsDetailsOnlyWhenCheckInAndDetailsAreOnWithoutDoNotTrack() {
+        XCTAssertTrue(AnalyticsDecision.collectsDetails(disabled: false, detailsEnabled: true, doNotTrack: nil))
+        XCTAssertTrue(AnalyticsDecision.collectsDetails(disabled: false, detailsEnabled: true, doNotTrack: "0"))
+        XCTAssertFalse(AnalyticsDecision.collectsDetails(disabled: false, detailsEnabled: false, doNotTrack: nil))
+        XCTAssertFalse(AnalyticsDecision.collectsDetails(disabled: true, detailsEnabled: true, doNotTrack: nil))
+        XCTAssertFalse(AnalyticsDecision.collectsDetails(disabled: false, detailsEnabled: true, doNotTrack: "1"))
+    }
 }

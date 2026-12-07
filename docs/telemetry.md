@@ -33,7 +33,7 @@ At most one send a day, at launch or at an hourly check. Nothing is sent until y
 | `display_mode` | the display mode setting |
 | `language` | the first preferred language in macOS settings (gas has no language setting of its own) |
 
-Counts cover the time since the last successful send.
+Counts cover the time since the last successful send. gas only counts while the details are on: nothing is counted while they are off or `DO_NOT_TRACK` is set, and turning them off clears the counts.
 
 ### Added to every event
 

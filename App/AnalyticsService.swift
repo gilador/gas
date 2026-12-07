@@ -30,6 +30,7 @@ final class AnalyticsService {
 
     func start() {
         guard timer == nil else { return }
+        consentChanged()
         Task { await checkNow() }
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
             Task { @MainActor in await AnalyticsService.shared.checkNow() }
@@ -61,23 +62,13 @@ final class AnalyticsService {
         guard !checking else { return }
         checking = true
         defer { checking = false }
-        if defaults.bool(forKey: Key.disabled) {
-            reset()
-            return
-        }
+        consentChanged()
         let key = Bundle.main.object(forInfoDictionaryKey: "GASAnalyticsKey") as? String ?? ""
         let now = Date()
-        let gate = AnalyticsGate(
-            hasKey: !key.isEmpty,
-            disabled: false,
-            doNotTrack: ProcessInfo.processInfo.environment["DO_NOT_TRACK"],
-            noticeSeenRevision: defaults.object(forKey: Key.noticeSeen) as? Int,
-            noticeRevision: PrivacyNotice.revision,
-            detailsEnabled: defaults.bool(forKey: Key.details),
-            lastSend: defaults.object(forKey: Key.lastSend) as? Date)
-        let plan = AnalyticsDecision.plan(gate, now: now)
-        guard plan != .skip else { return }
-        let notifications = plan == .activeAndDetails ? await notificationsAllowed() : false
+        let current = plan(key: key, now: now)
+        guard current != .skip else { return }
+        let notifications = current == .activeAndDetails ? await notificationsAllowed() : false
+        let withDetails = current == .activeAndDetails
         let body: Data
         do {
             body = try AnalyticsPayload.batch(
@@ -85,7 +76,7 @@ final class AnalyticsService {
                 installID: installID(),
                 appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
                 osVersion: ProcessInfo.processInfo.operatingSystemVersion,
-                details: plan == .activeAndDetails ? details(notifications: notifications) : nil,
+                details: withDetails ? details(notifications: notifications) : nil,
                 now: now)
         } catch {
             return
@@ -93,19 +84,45 @@ final class AnalyticsService {
         let sent = counters
         guard await client.send(body) else { return }
         defaults.set(now, forKey: Key.lastSend)
+        guard withDetails else { return }
         counters = counters.subtracting(sent)
         defaults.set(counters.encoded(), forKey: Key.counters)
     }
 
+    private func plan(key: String, now: Date) -> AnalyticsPlan {
+        AnalyticsDecision.plan(AnalyticsGate(
+            hasKey: !key.isEmpty,
+            disabled: defaults.bool(forKey: Key.disabled),
+            doNotTrack: ProcessInfo.processInfo.environment["DO_NOT_TRACK"],
+            noticeSeenRevision: defaults.object(forKey: Key.noticeSeen) as? Int,
+            noticeRevision: PrivacyNotice.revision,
+            detailsEnabled: defaults.bool(forKey: Key.details),
+            lastSend: defaults.object(forKey: Key.lastSend) as? Date), now: now)
+    }
+
+    private var collectsDetails: Bool {
+        AnalyticsDecision.collectsDetails(
+            disabled: defaults.bool(forKey: Key.disabled),
+            detailsEnabled: defaults.bool(forKey: Key.details),
+            doNotTrack: ProcessInfo.processInfo.environment["DO_NOT_TRACK"])
+    }
+
     private func mutate(_ change: (inout AnalyticsCounters) -> Void) {
-        guard !defaults.bool(forKey: Key.disabled) else { return }
+        guard collectsDetails else {
+            consentChanged()
+            return
+        }
         change(&counters)
         defaults.set(counters.encoded(), forKey: Key.counters)
     }
 
-    func analyticsTurnedOff() { reset() }
+    func consentChanged() {
+        guard !collectsDetails else { return }
+        reset()
+    }
 
     private func reset() {
+        guard counters != AnalyticsCounters() else { return }
         counters = AnalyticsCounters()
         defaults.set(counters.encoded(), forKey: Key.counters)
     }

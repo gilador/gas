@@ -15,7 +15,7 @@ enum PrivacyNotice {
         defaults.set(!checkIn, forKey: AnalyticsService.Key.disabled)
         defaults.set(details, forKey: AnalyticsService.Key.details)
         defaults.set(revision, forKey: AnalyticsService.Key.noticeSeen)
-        if !checkIn { AnalyticsService.shared.analyticsTurnedOff() }
+        AnalyticsService.shared.consentChanged()
         Task { await AnalyticsService.shared.checkNow() }
     }
 }

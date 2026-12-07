@@ -126,9 +126,14 @@ struct PreferencesView: View {
                     get: { !analyticsDisabled },
                     set: { on in
                         analyticsDisabled = !on
-                        if !on { AnalyticsService.shared.analyticsTurnedOff() }
+                        AnalyticsService.shared.consentChanged()
                     }))
-                Toggle("Share anonymous usage details", isOn: $analyticsDetails)
+                Toggle("Share anonymous usage details", isOn: Binding(
+                    get: { analyticsDetails },
+                    set: { on in
+                        analyticsDetails = on
+                        AnalyticsService.shared.consentChanged()
+                    }))
                     .disabled(analyticsDisabled)
                 Link("What gas sends", destination: PrivacyNotice.telemetryURL)
             }
