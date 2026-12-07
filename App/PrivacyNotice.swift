@@ -1,3 +1,4 @@
+import Combine
 import SwiftUI
 import UsageCore
 
@@ -24,10 +25,29 @@ enum PrivacyNotice {
 final class PrivacyNoticeModel: ObservableObject {
     @Published var checkIn: Bool
     @Published var details: Bool
+    private var stored: (checkIn: Bool, details: Bool)
+    private var observation: AnyCancellable?
 
     init(defaults: UserDefaults = .standard) {
-        checkIn = !defaults.bool(forKey: AnalyticsService.Key.disabled)
-        details = defaults.bool(forKey: AnalyticsService.Key.details)
+        stored = Self.read(defaults)
+        checkIn = stored.checkIn
+        details = stored.details
+        observation = NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification, object: defaults)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.sync(Self.read(defaults)) }
+            }
+    }
+
+    private static func read(_ defaults: UserDefaults) -> (checkIn: Bool, details: Bool) {
+        (!defaults.bool(forKey: AnalyticsService.Key.disabled), defaults.bool(forKey: AnalyticsService.Key.details))
+    }
+
+    // Only adopt values that changed in the store, so unsaved clicks in the popup stay.
+    private func sync(_ latest: (checkIn: Bool, details: Bool)) {
+        if latest.checkIn != stored.checkIn { checkIn = latest.checkIn }
+        if latest.details != stored.details { details = latest.details }
+        stored = latest
     }
 
     func save() { PrivacyNotice.save(checkIn: checkIn, details: details && checkIn) }
