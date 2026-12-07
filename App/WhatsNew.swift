@@ -7,15 +7,13 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 1
+    static let revision = 2
     static let seenKey = "whatsNewSeenRevision"
 
     static let items = [
-        WhatsNewItem(symbol: "fuelpump", title: "Pace forecast",
-                     detail: "See when a limit will run out at your current pace."),
-        WhatsNewItem(symbol: "exclamationmark.triangle", title: "Low fuel warning",
-                     detail: "A fuel pump appears when less than 30 minutes are left."),
-        WhatsNewItem(symbol: "clock", title: "Time left until reset",
-                     detail: "The reset line now counts down. Switch back to the date in Settings → Display."),
+        WhatsNewItem(symbol: "bubble.left.and.exclamationmark.bubble.right", title: "Feedback from Settings",
+                     detail: "Report a problem or suggest a feature, straight to GitHub."),
+        WhatsNewItem(symbol: "chart.bar", title: "Anonymous check-in",
+                     detail: "Choose what gas shares in Settings → Privacy."),
     ]
 }

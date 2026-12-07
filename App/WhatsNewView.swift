@@ -1,4 +1,6 @@
 import SwiftUI
+import AppKit
+import UsageCore
 
 struct WhatsNewView: View {
     var embedded = false
@@ -24,6 +26,10 @@ struct WhatsNewView: View {
                 }
             }
             HStack {
+                Button("★ Star on GitHub") {
+                    NSWorkspace.shared.open(FeedbackLinks.repo)
+                    AnalyticsService.shared.recordFeedback(.star)
+                }
                 Spacer()
                 Button("Got it", action: onDone)
                     .keyboardShortcut(.defaultAction)

@@ -147,6 +147,12 @@ struct PreferencesView: View {
                         Text("gilador/gas on GitHub")
                     }
                 }
+                Button("Report a problem") { openFeedback(.bug) }
+                    .buttonStyle(.link)
+                Button("Suggest a feature") { openFeedback(.feature) }
+                    .buttonStyle(.link)
+                Button("★ Star on GitHub") { openFeedback(.star) }
+                    .buttonStyle(.link)
                 Button("What's new", action: onWhatsNew)
                     .buttonStyle(.link)
                 Text(versionText)
@@ -163,6 +169,17 @@ struct PreferencesView: View {
         }
         .padding(20)
         .formStyle(.grouped)
+    }
+
+    private func openFeedback(_ kind: FeedbackKind) {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let os = AnalyticsPayload.osString(ProcessInfo.processInfo.operatingSystemVersion)
+        switch kind {
+        case .bug: NSWorkspace.shared.open(FeedbackLinks.bug(appVersion: version, os: os))
+        case .feature: NSWorkspace.shared.open(FeedbackLinks.feature(appVersion: version, os: os))
+        case .star: NSWorkspace.shared.open(FeedbackLinks.repo)
+        }
+        AnalyticsService.shared.recordFeedback(kind)
     }
 
     private var versionText: String {
