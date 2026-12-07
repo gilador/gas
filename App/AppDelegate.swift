@@ -29,27 +29,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let defaults = UserDefaults.standard
         let freshInstall = !defaults.bool(forKey: "setupShown")
+        let showWhatsNew = {
+            let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
+            if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: false) {
+                WhatsNewModel.shared.markUnseen()
+            }
+        }
         Task {
-            var openedSetup = false
             if freshInstall {
                 await viewModel.refresh()
                 await setupModel.inspect()
                 defaults.set(true, forKey: "setupShown")
                 if setupModel.needsAttention {
                     panelController.openSetup()
-                    openedSetup = true
                 } else {
                     defaults.set(WhatsNew.revision, forKey: WhatsNew.seenKey)
+                    panelController.openPrivacy()
                 }
+                return
             }
-            guard !openedSetup else { return }
-            let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
-            if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: freshInstall) {
-                WhatsNewModel.shared.markUnseen()
+            if PrivacyNotice.needsShowing {
+                panelController.openPrivacy(onClose: showWhatsNew)
+            } else {
+                showWhatsNew()
             }
         }
         #if DEBUG
         if ProcessInfo.processInfo.environment["GAS_DEBUG_WHATSNEW"] != nil { WhatsNewModel.shared.markUnseen() }
+        if ProcessInfo.processInfo.environment["GAS_DEBUG_PRIVACY"] != nil { panelController.openPrivacy() }
         #endif
         viewModel.alerts.onFirstAlert = { [weak self] in self?.panelController.showForAlert() }
         viewModel.alerts.onAllAlertsEnded = { [weak self] in self?.panelController.hideAfterAlertIfUnpinned() }

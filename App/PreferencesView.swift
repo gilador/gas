@@ -26,6 +26,8 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
+    @AppStorage("analyticsDisabled") private var analyticsDisabled = false
+    @AppStorage("analyticsDetailsEnabled") private var analyticsDetails = false
 
     var body: some View {
         Form {
@@ -118,6 +120,17 @@ struct PreferencesView: View {
                         try? (enabled ? SMAppService.mainApp.register()
                                       : SMAppService.mainApp.unregister())
                     }
+            }
+            Section("Privacy") {
+                Toggle("Send an anonymous daily check-in", isOn: Binding(
+                    get: { !analyticsDisabled },
+                    set: { on in
+                        analyticsDisabled = !on
+                        if !on { AnalyticsService.shared.analyticsTurnedOff() }
+                    }))
+                Toggle("Share anonymous usage details", isOn: $analyticsDetails)
+                    .disabled(analyticsDisabled)
+                Link("What gas sends", destination: PrivacyNotice.telemetryURL)
             }
             Section("Troubleshooting") {
                 Button(copiedDiagnostics ? "Copied — paste it into a message" : "Copy diagnostics", action: copyDiagnostics)

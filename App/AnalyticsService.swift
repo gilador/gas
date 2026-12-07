@@ -7,7 +7,6 @@ enum FeedbackKind { case bug, feature, star }
 @MainActor
 final class AnalyticsService {
     static let shared = AnalyticsService()
-    static let requiredNoticeRevision = 1
 
     private let defaults = UserDefaults.standard
     private let client = AnalyticsClient(transport: URLSessionAnalyticsTransport())
@@ -73,7 +72,7 @@ final class AnalyticsService {
             disabled: false,
             doNotTrack: ProcessInfo.processInfo.environment["DO_NOT_TRACK"],
             noticeSeenRevision: defaults.object(forKey: Key.noticeSeen) as? Int,
-            noticeRevision: Self.requiredNoticeRevision,
+            noticeRevision: PrivacyNotice.revision,
             detailsEnabled: defaults.bool(forKey: Key.details),
             lastSend: defaults.object(forKey: Key.lastSend) as? Date)
         let plan = AnalyticsDecision.plan(gate, now: now)
@@ -102,6 +101,8 @@ final class AnalyticsService {
         change(&counters)
         defaults.set(counters.encoded(), forKey: Key.counters)
     }
+
+    func analyticsTurnedOff() { reset() }
 
     private func reset() {
         counters = AnalyticsCounters()
