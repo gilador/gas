@@ -100,7 +100,7 @@ final class AnalyticsFailureTests: XCTestCase {
         XCTAssertEqual(first.snapshot(for: .claude)?.fetchedAt, good.fetchedAt)
         var counters = AnalyticsCounters()
         counters.record(first, since: previous)
-        XCTAssertEqual(counters.signedOut, [.claude])
+        XCTAssertEqual(counters.signedOut, [.claude: 1])
 
         let second = await UsageRefresher.refresh(first, providers: [expired])
         var again = AnalyticsCounters()

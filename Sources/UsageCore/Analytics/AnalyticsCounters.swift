@@ -6,7 +6,7 @@ public struct AnalyticsCounters: Codable, Equatable {
     public var feedbackBugClicks = 0
     public var feedbackFeatureClicks = 0
     public var starClicks = 0
-    public var signedOut: Set<ProviderID> = []
+    public var signedOut: [ProviderID: Int] = [:]
     public var errors: [ProviderID: [String: Int]] = [:]
 
     static let errorCategories: Set<String> = [
@@ -16,7 +16,7 @@ public struct AnalyticsCounters: Codable, Equatable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case menuOpens, lowFuelWarnings, feedbackBugClicks, feedbackFeatureClicks, starClicks, signedOut, errors
+        case menuOpens, lowFuelWarnings, feedbackBugClicks, feedbackFeatureClicks, starClicks, signedOutCounts, errors
     }
 
     public init(from decoder: Decoder) throws {
@@ -26,8 +26,10 @@ public struct AnalyticsCounters: Codable, Equatable {
         feedbackBugClicks = try c.decodeIfPresent(Int.self, forKey: .feedbackBugClicks) ?? 0
         feedbackFeatureClicks = try c.decodeIfPresent(Int.self, forKey: .feedbackFeatureClicks) ?? 0
         starClicks = try c.decodeIfPresent(Int.self, forKey: .starClicks) ?? 0
-        let out = try c.decodeIfPresent([String].self, forKey: .signedOut) ?? []
-        signedOut = Set(out.compactMap(ProviderID.init(rawValue:)))
+        let out = try c.decodeIfPresent([String: Int].self, forKey: .signedOutCounts) ?? [:]
+        signedOut = Dictionary(uniqueKeysWithValues: out.compactMap { key, count in
+            ProviderID(rawValue: key).map { ($0, count) }
+        })
         let errs = try c.decodeIfPresent([String: [String: Int]].self, forKey: .errors) ?? [:]
         errors = Dictionary(uniqueKeysWithValues: errs.compactMap { key, value in
             ProviderID(rawValue: key).map { ($0, value.filter { Self.errorCategories.contains($0.key) }) }
@@ -41,8 +43,12 @@ public struct AnalyticsCounters: Codable, Equatable {
         try c.encode(feedbackBugClicks, forKey: .feedbackBugClicks)
         try c.encode(feedbackFeatureClicks, forKey: .feedbackFeatureClicks)
         try c.encode(starClicks, forKey: .starClicks)
-        try c.encode(signedOut.map(\.rawValue).sorted(), forKey: .signedOut)
+        try c.encode(Dictionary(uniqueKeysWithValues: signedOut.map { ($0.key.rawValue, $0.value) }), forKey: .signedOutCounts)
         try c.encode(Dictionary(uniqueKeysWithValues: errors.map { ($0.key.rawValue, $0.value) }), forKey: .errors)
+    }
+
+    public var signedOutProviders: [ProviderID] {
+        ProviderID.displayOrder.filter { (signedOut[$0] ?? 0) > 0 }
     }
 
     public mutating func record(_ updated: UsageBoard, since previous: UsageBoard) {
@@ -60,12 +66,12 @@ public struct AnalyticsCounters: Codable, Equatable {
         case .ok:
             return
         case .needsSignIn:
-            signedOut.insert(provider)
+            signedOut[provider, default: 0] += 1
         case .keychainDenied:
-            signedOut.insert(provider)
+            signedOut[provider, default: 0] += 1
             bump("keychain", provider)
         case .stale(_, let fix):
-            if fix == .signIn { signedOut.insert(provider) }
+            if fix == .signIn { signedOut[provider, default: 0] += 1 }
             if failure == .network { bump("network", provider) }
         case .error:
             let category: String
@@ -91,7 +97,10 @@ public struct AnalyticsCounters: Codable, Equatable {
         rest.feedbackBugClicks = max(0, feedbackBugClicks - sent.feedbackBugClicks)
         rest.feedbackFeatureClicks = max(0, feedbackFeatureClicks - sent.feedbackFeatureClicks)
         rest.starClicks = max(0, starClicks - sent.starClicks)
-        rest.signedOut = signedOut.subtracting(sent.signedOut)
+        rest.signedOut = signedOut.reduce(into: [:]) { left, entry in
+            let remaining = entry.value - (sent.signedOut[entry.key] ?? 0)
+            if remaining > 0 { left[entry.key] = remaining }
+        }
         var errors: [ProviderID: [String: Int]] = [:]
         for (provider, counts) in self.errors {
             var left: [String: Int] = [:]

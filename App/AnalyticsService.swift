@@ -126,7 +126,7 @@ final class AnalyticsService {
             .flatMap { Locale(identifier: $0).language.languageCode?.identifier } ?? "unknown"
         return AnalyticsDetails(
             providersEnabled: ProviderSettings.enabled(defaults: defaults),
-            providersSignedOut: ProviderID.displayOrder.filter { counters.signedOut.contains($0) },
+            providersSignedOut: counters.signedOutProviders,
             errorCategories: counters.errors,
             menuOpens: counters.menuOpens,
             lowFuelWarnings: counters.lowFuelWarnings,

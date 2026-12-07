@@ -5,21 +5,21 @@ final class AnalyticsCountersTests: XCTestCase {
     func testNeedsSignInMarksSignedOut() {
         var c = AnalyticsCounters()
         c.record(status: .needsSignIn, failure: nil, for: .claude)
-        XCTAssertEqual(c.signedOut, [.claude])
+        XCTAssertEqual(c.signedOut, [.claude: 1])
         XCTAssertTrue(c.errors.isEmpty)
     }
 
     func testKeychainDeniedMarksSignedOutAndCountsKeychain() {
         var c = AnalyticsCounters()
         c.record(status: .keychainDenied, failure: nil, for: .claude)
-        XCTAssertEqual(c.signedOut, [.claude])
+        XCTAssertEqual(c.signedOut, [.claude: 1])
         XCTAssertEqual(c.errors[.claude]?["keychain"], 1)
     }
 
     func testStaleSignInMarksSignedOut() {
         var c = AnalyticsCounters()
         c.record(status: .stale(reason: "x", fix: .signIn), failure: nil, for: .claude)
-        XCTAssertEqual(c.signedOut, [.claude])
+        XCTAssertEqual(c.signedOut, [.claude: 1])
         XCTAssertTrue(c.errors.isEmpty)
     }
 
@@ -92,17 +92,46 @@ final class AnalyticsCountersTests: XCTestCase {
         var current = AnalyticsCounters()
         current.menuOpens = 5
         current.starClicks = 1
-        current.signedOut = [.claude, .openai]
+        current.signedOut = [.claude: 1, .openai: 1]
         current.errors = [.claude: ["network": 3, "other": 1], .openai: ["network": 1]]
         var sent = AnalyticsCounters()
         sent.menuOpens = 3
         sent.starClicks = 4
-        sent.signedOut = [.claude]
+        sent.signedOut = [.claude: 1]
         sent.errors = [.claude: ["network": 3], .openai: ["network": 1]]
         let rest = current.subtracting(sent)
         XCTAssertEqual(rest.menuOpens, 2)
         XCTAssertEqual(rest.starClicks, 0)
-        XCTAssertEqual(rest.signedOut, [.openai])
+        XCTAssertEqual(rest.signedOut, [.openai: 1])
         XCTAssertEqual(rest.errors, [.claude: ["other": 1]])
+    }
+
+    func testSignOutAfterSnapshotSurvivesSubtraction() {
+        var c = AnalyticsCounters()
+        c.record(status: .needsSignIn, failure: nil, for: .claude)
+        let sent = c
+        c.record(status: .needsSignIn, failure: nil, for: .claude)
+        let rest = c.subtracting(sent)
+        XCTAssertEqual(rest.signedOut, [.claude: 1])
+        XCTAssertEqual(rest.signedOutProviders, [.claude])
+    }
+
+    func testSignedOutProvidersFollowDisplayOrderAndSkipZero() {
+        var c = AnalyticsCounters()
+        c.signedOut = [.openai: 2, .claude: 1, .xai: 0]
+        XCTAssertEqual(c.signedOutProviders, ProviderID.displayOrder.filter { [.claude, .openai].contains($0) })
+    }
+
+    func testSignedOutCountsRoundTrip() {
+        var c = AnalyticsCounters()
+        c.signedOut = [.claude: 2, .openai: 1]
+        XCTAssertEqual(AnalyticsCounters.decode(c.encoded()), c)
+    }
+
+    func testDecodeDropsOldSignedOutList() {
+        let json = #"{"menuOpens":2,"signedOut":["claude"]}"#
+        let c = AnalyticsCounters.decode(Data(json.utf8))
+        XCTAssertEqual(c.menuOpens, 2)
+        XCTAssertTrue(c.signedOut.isEmpty)
     }
 }
