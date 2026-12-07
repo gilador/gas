@@ -33,8 +33,8 @@ GitHub shows stars and release downloads, but downloads include in-app updates a
 
 | Level | Default | How to turn off | What is sent |
 |---|---|---|---|
-| Heartbeat | On | Settings switch, `defaults write com.gilad.agentusage analyticsDisabled -bool true`, or `DO_NOT_TRACK=1` in gas's environment | `app_active` |
-| Details | Off (opt-in) | Settings switch | `app_details` |
+| Heartbeat | On | Settings switch, `defaults write com.gilad.agentusage analyticsDisabled -bool true`, or `DO_NOT_TRACK=1` in gas's environment | `gas_active` |
+| Details | Off (opt-in) | Settings switch | `gas_details` |
 
 Both switches can be changed at any moment and take effect at the next check. Turning off the heartbeat stops both levels, and the details switch is disabled while it is off.
 
@@ -42,13 +42,13 @@ No send happens until the user has answered or closed the privacy popup (below).
 
 ### Events
 
-At most one send a day, holding `app_active` and, if opted in, `app_details`. No other events.
+At most one send a day, holding `gas_active` and, if opted in, `gas_details`. No other events.
 
-`app_active` properties:
+`gas_active` properties:
 - `app_version` (for example `1.0.37`)
 - `os_version`, major and minor only (for example `15.2`)
 
-`app_details` properties, all gas's own values:
+`gas_details` properties, all gas's own values:
 - `providers_enabled`: list of provider ids (`claude`, `openai`, `xai`)
 - `providers_signed_out`: provider ids whose sign-in was missing or rejected in the last day
 - `provider_error_categories`: counts by provider and by gas's own status category (as `UsageLog.category` maps it) for the last day, for example `{"openai": {"rate_limited": 2}}`
@@ -62,6 +62,7 @@ At most one send a day, holding `app_active` and, if opted in, `app_details`. No
 No usage percentages, limits, reset times or plan names.
 
 Every event also carries:
+- `app: "gas"`.
 - `distinct_id`: a random UUID made on first send, stored in UserDefaults (`analyticsInstallID`). It is not derived from any hardware or account value.
 - `$process_person_profile: false`, so PostHog keeps no person profiles.
 - `$geoip_disable: true`.
@@ -70,7 +71,7 @@ Every event also carries:
 
 - `POST https://eu.i.posthog.com/batch/`, fixed in code, normal certificate checks, as ADR 0004 point 5 requires.
 - Request body only: no cookies, and the session uses an ephemeral configuration.
-- The PostHog project is separate from other projects, in the EU region, with "Discard client IP data" turned on.
+- The PostHog project is shared with the owner's other app (the free tier allows one project), in the EU region, with "Discard client IP data" turned on for the whole project. Every gas event carries `app: "gas"` and a `gas_` event-name prefix, so dashboards filter on it.
 - Timing: check at launch and then every hour. Send when the last successful send is 24 hours or more ago. On failure, wait for the next hourly check. Never retry faster.
 - Errors are logged as gas's own text only (status code and category), never the response body.
 

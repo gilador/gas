@@ -13,12 +13,13 @@
 ## Global Constraints
 
 - Endpoint is the constant `https://eu.i.posthog.com/batch/`. It is never read from files, the environment or responses.
-- Events are only `app_active` and `app_details`, and at most one send happens per 24 hours.
+- Events are only `gas_active` and `gas_details`, and at most one send happens per 24 hours.
 - Every event has these fields:
+  - `app: "gas"` in its properties
   - `distinct_id`: a random UUID string kept in UserDefaults under `analyticsInstallID`
   - `$process_person_profile: false`
   - `$geoip_disable: true`
-- `app_active` properties are exactly `app_version` and `os_version`, where `os_version` is major.minor only.
+- `gas_active` properties are exactly `app_version` and `os_version`, where `os_version` is major.minor only.
 - Never send:
   - names, hostnames, user names or paths
   - IP addresses, account, org or plan IDs
@@ -81,8 +82,8 @@
   - `public static func osString(_ v: OperatingSystemVersion) -> String`, which returns `"15.2"`.
 
 - [ ] **Step 1: Write failing tests**
-  - `testActiveOnlyHasExactKeys`: decode the body. The batch has 1 item with `event == "app_active"`. Its `properties` keys are exactly `["app_version", "os_version", "$process_person_profile", "$geoip_disable"]`, with `os_version == "15.2"` for input `15.2.1`.
-  - `testDetailsAddsSecondEventWithExactKeys`: the batch has 2 items, the second is `app_details`, and its property keys equal the snake_case set from the spec, plus `feedback_bug_clicks`, `feedback_feature_clicks`, `star_clicks` and the two `$` keys. Provider lists encode as raw values such as `["claude","openai"]`.
+  - `testActiveOnlyHasExactKeys`: decode the body. The batch has 1 item with `event == "gas_active"`. Its `properties` keys are exactly `["app", "app_version", "os_version", "$process_person_profile", "$geoip_disable"]`, with `os_version == "15.2"` for input `15.2.1`.
+  - `testDetailsAddsSecondEventWithExactKeys`: the batch has 2 items, the second is `gas_details`, and its property keys equal the snake_case set from the spec, plus `feedback_bug_clicks`, `feedback_feature_clicks`, `star_clicks`, `app` and the two `$` keys. Provider lists encode as raw values such as `["claude","openai"]`.
   - `testNoDetailsWhenNil`: a `nil` details value gives exactly 1 event.
   - `testBodyHasNoMachineOrUserValues`: build a full details payload and assert the body string contains none of `ProcessInfo.processInfo.hostName`, `NSUserName()`, `NSFullUserName()` or `NSHomeDirectory()`.
 - [ ] **Step 2: Run** `swift test --filter AnalyticsEventTests`. Expected: FAIL, because the types are not defined.
@@ -307,7 +308,7 @@
   - both events with every property and an example payload
   - what is never sent, copied from the spec's anti-goals
   - the three off switches
-  - the PostHog settings: EU, IP discarded, no person profiles
+  - the PostHog settings: EU, IP discarded for the whole project, no person profiles, and gas events tagged `app: "gas"` in a project shared with another app
   - that source builds send nothing
 - [ ] **Step 4: Add the README Privacy section.** Two or three sentences that link to `docs/telemetry.md` and to Settings → Privacy.
 - [ ] **Step 5: Run** `swift test` and the app build. Expected: all pass, `BUILD SUCCEEDED`.

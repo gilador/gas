@@ -13,7 +13,7 @@ The owner wants more GitHub stars. Sending people to GitHub to report a problem 
 - They open in the default browser. gas sends nothing: the user reviews and submits on GitHub.
 - Pre-filled fields hold only the gas version and the macOS version (major.minor). No diagnostics, hostnames, paths or account data.
 - `.github/ISSUE_TEMPLATE/bug_report.yml` and `feature_request.yml` give structured forms. The bug form asks for the provider, what happened and what was expected, and warns not to paste tokens or diagnostics with secrets. `config.yml` keeps blank issues allowed.
-- If the user opted in to analytics details, `app_details` counts clicks on each button (`feedback_bug_clicks`, `feedback_feature_clicks`, `star_clicks`), so the owner can see whether the buttons lead to stars.
+- If the user opted in to analytics details, `gas_details` counts clicks on each button (`feedback_bug_clicks`, `feedback_feature_clicks`, `star_clicks`), so the owner can see whether the buttons lead to stars.
 
 ## Approaches
 
