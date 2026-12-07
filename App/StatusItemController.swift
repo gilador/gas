@@ -53,6 +53,7 @@ final class StatusItemController: NSObject {
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel, onSettings: onSettings, onSetup: onSetup,
                                       onSignIn: onSignIn))
+        AnalyticsService.shared.recordMenuOpen()
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         DispatchQueue.main.async {

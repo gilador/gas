@@ -198,9 +198,13 @@ final class UsageViewModel: ObservableObject {
     func refresh(manual: Bool = false) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
+            let previous = board
             let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
                                                        manual: manual, urgent: activeUrgent)
             board = updated
+            for snapshot in updated.snapshots where previous.snapshot(for: snapshot.provider)?.fetchedAt != snapshot.fetchedAt {
+                AnalyticsService.shared.record(status: snapshot.status, httpStatus: nil, for: snapshot.provider)
+            }
             try? store.save(updated)
             let now = Date()
             var recorded = history
@@ -211,6 +215,7 @@ final class UsageViewModel: ObservableObject {
             notifications.post(crossings)
             alerts.raise(crossings, criticalIf: thresholds.isCritical, at: now)
             let lowFuel = thresholds.lowFuelWarnings(in: updated, history: recorded, now: now)
+            AnalyticsService.shared.recordLowFuel(lowFuel.count)
             notifications.post(lowFuel: lowFuel, now: now)
             alerts.raise(lowFuel: lowFuel, at: now)
             WidgetCenter.shared.reloadAllTimelines()
