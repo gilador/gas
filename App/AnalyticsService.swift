@@ -12,6 +12,7 @@ final class AnalyticsService {
     private let defaults = UserDefaults.standard
     private let client = AnalyticsClient(transport: URLSessionAnalyticsTransport())
     private var timer: Timer?
+    private var checking = false
     private var counters: AnalyticsCounters
     var notificationsAllowed: () -> Bool = { false }
 
@@ -58,6 +59,9 @@ final class AnalyticsService {
     }
 
     func checkNow() async {
+        guard !checking else { return }
+        checking = true
+        defer { checking = false }
         if defaults.bool(forKey: Key.disabled) {
             reset()
             return
@@ -86,9 +90,11 @@ final class AnalyticsService {
         } catch {
             return
         }
+        let sent = counters
         guard await client.send(body) else { return }
         defaults.set(now, forKey: Key.lastSend)
-        reset()
+        counters = counters.subtracting(sent)
+        defaults.set(counters.encoded(), forKey: Key.counters)
     }
 
     private func mutate(_ change: (inout AnalyticsCounters) -> Void) {

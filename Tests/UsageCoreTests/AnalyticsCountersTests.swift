@@ -80,4 +80,22 @@ final class AnalyticsCountersTests: XCTestCase {
         let c = AnalyticsCounters.decode(Data(json.utf8))
         XCTAssertEqual(c.errors[.claude], ["server_error": 2])
     }
+
+    func testSubtractingRemovesSentAmountsOnly() {
+        var current = AnalyticsCounters()
+        current.menuOpens = 5
+        current.starClicks = 1
+        current.signedOut = [.claude, .openai]
+        current.errors = [.claude: ["network": 3, "other": 1], .openai: ["network": 1]]
+        var sent = AnalyticsCounters()
+        sent.menuOpens = 3
+        sent.starClicks = 4
+        sent.signedOut = [.claude]
+        sent.errors = [.claude: ["network": 3], .openai: ["network": 1]]
+        let rest = current.subtracting(sent)
+        XCTAssertEqual(rest.menuOpens, 2)
+        XCTAssertEqual(rest.starClicks, 0)
+        XCTAssertEqual(rest.signedOut, [.openai])
+        XCTAssertEqual(rest.errors, [.claude: ["other": 1]])
+    }
 }

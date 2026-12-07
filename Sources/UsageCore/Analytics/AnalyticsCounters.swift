@@ -68,6 +68,27 @@ public struct AnalyticsCounters: Codable, Equatable {
         errors[provider, default: [:]][key, default: 0] += 1
     }
 
+    public func subtracting(_ sent: AnalyticsCounters) -> AnalyticsCounters {
+        var rest = self
+        rest.menuOpens = max(0, menuOpens - sent.menuOpens)
+        rest.lowFuelWarnings = max(0, lowFuelWarnings - sent.lowFuelWarnings)
+        rest.feedbackBugClicks = max(0, feedbackBugClicks - sent.feedbackBugClicks)
+        rest.feedbackFeatureClicks = max(0, feedbackFeatureClicks - sent.feedbackFeatureClicks)
+        rest.starClicks = max(0, starClicks - sent.starClicks)
+        rest.signedOut = signedOut.subtracting(sent.signedOut)
+        var errors: [ProviderID: [String: Int]] = [:]
+        for (provider, counts) in self.errors {
+            var left: [String: Int] = [:]
+            for (category, count) in counts {
+                let remaining = count - (sent.errors[provider]?[category] ?? 0)
+                if remaining > 0 { left[category] = remaining }
+            }
+            if !left.isEmpty { errors[provider] = left }
+        }
+        rest.errors = errors
+        return rest
+    }
+
     public static func decode(_ data: Data?) -> AnalyticsCounters {
         guard let data, let value = try? JSONDecoder().decode(AnalyticsCounters.self, from: data) else {
             return AnalyticsCounters()

@@ -202,7 +202,8 @@ final class UsageViewModel: ObservableObject {
             let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
                                                        manual: manual, urgent: activeUrgent)
             board = updated
-            for snapshot in updated.snapshots where previous.snapshot(for: snapshot.provider)?.fetchedAt != snapshot.fetchedAt {
+            for snapshot in updated.snapshots where previous.snapshot(for: snapshot.provider)?.fetchedAt != snapshot.fetchedAt
+                || previous.lastRequest(for: snapshot.provider) != updated.lastRequest(for: snapshot.provider) {
                 AnalyticsService.shared.record(status: snapshot.status, httpStatus: nil, for: snapshot.provider)
             }
             try? store.save(updated)
