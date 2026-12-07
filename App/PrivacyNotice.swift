@@ -3,11 +3,10 @@ import UsageCore
 
 enum PrivacyNotice {
     static let revision = 1
-    static let seenKey = "privacyNoticeSeenRevision"
     static let telemetryURL = URL(string: "https://github.com/gilador/gas/blob/main/docs/telemetry.md")!
 
     static var needsShowing: Bool {
-        PrivacyNoticeDecision.shouldShow(lastSeen: UserDefaults.standard.object(forKey: seenKey) as? Int, latest: revision)
+        PrivacyNoticeDecision.shouldShow(lastSeen: UserDefaults.standard.object(forKey: AnalyticsService.Key.noticeSeen) as? Int, latest: revision)
     }
 
     @MainActor
@@ -15,7 +14,7 @@ enum PrivacyNotice {
         let defaults = UserDefaults.standard
         defaults.set(!checkIn, forKey: AnalyticsService.Key.disabled)
         defaults.set(details, forKey: AnalyticsService.Key.details)
-        defaults.set(revision, forKey: seenKey)
+        defaults.set(revision, forKey: AnalyticsService.Key.noticeSeen)
         if !checkIn { AnalyticsService.shared.analyticsTurnedOff() }
         Task { await AnalyticsService.shared.checkNow() }
     }
