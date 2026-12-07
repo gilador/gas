@@ -31,7 +31,7 @@ At most one send a day, at launch or at an hourly check. Nothing is sent until y
 | `star_clicks` | clicks on the star button |
 | `floating_panel`, `forecast`, `reset_countdown`, `double_bars`, `horizontal_panel`, `launch_at_login`, `auto_update`, `renew_claude_token`, `notifications` | whether each setting is on (true or false) |
 | `display_mode` | the display mode setting |
-| `language` | the language setting |
+| `language` | the first preferred language in macOS settings (gas has no language setting of its own) |
 
 Counts cover the time since the last successful send.
 
@@ -40,7 +40,7 @@ Counts cover the time since the last successful send.
 | Property | Value |
 |---|---|
 | `app` | `"gas"` |
-| `distinct_id` | a random ID made on first launch. It is not derived from your Mac, name or account. |
+| `distinct_id` | a random ID made at the first send. It is not derived from your Mac, name or account. |
 | `$process_person_profile` | `false`, so PostHog builds no person profile |
 | `$geoip_disable` | `true`, so no location is looked up |
 
@@ -71,7 +71,7 @@ Names, emails, hostnames, usernames, file paths, IP addresses (see below), accou
 
 - Settings → Privacy: switch off the daily check-in (this also stops the details), or only the details.
 - `defaults write com.gilad.agentusage analyticsDisabled -bool true`
-- Start gas with `DO_NOT_TRACK=1` in its environment.
+- Start gas with `DO_NOT_TRACK=1` in its environment. A shell profile does not reach gas when it starts from Finder or at login; run `launchctl setenv DO_NOT_TRACK 1`, then quit and reopen gas.
 
 Changes apply at the next check. Turning analytics off clears the counters.
 
