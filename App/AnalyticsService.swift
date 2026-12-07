@@ -13,6 +13,7 @@ final class AnalyticsService {
     private var timer: Timer?
     private var checking = false
     private var counters: AnalyticsCounters
+    private var generation = 0
     var notificationsAllowed: @MainActor () async -> Bool = { false }
 
     enum Key {
@@ -65,10 +66,13 @@ final class AnalyticsService {
         consentChanged()
         let key = Bundle.main.object(forInfoDictionaryKey: "GASAnalyticsKey") as? String ?? ""
         let now = Date()
+        let first = plan(key: key, now: now)
+        guard first != .skip else { return }
+        let notifications = first == .activeAndDetails ? await notificationsAllowed() : false
+        consentChanged()
         let current = plan(key: key, now: now)
         guard current != .skip else { return }
-        let notifications = current == .activeAndDetails ? await notificationsAllowed() : false
-        let withDetails = current == .activeAndDetails
+        let withDetails = first == .activeAndDetails && current == .activeAndDetails
         let body: Data
         do {
             body = try AnalyticsPayload.batch(
@@ -82,9 +86,10 @@ final class AnalyticsService {
             return
         }
         let sent = counters
+        let sentGeneration = generation
         guard await client.send(body) else { return }
         defaults.set(now, forKey: Key.lastSend)
-        guard withDetails else { return }
+        guard withDetails, generation == sentGeneration else { return }
         counters = counters.subtracting(sent)
         defaults.set(counters.encoded(), forKey: Key.counters)
     }
@@ -122,6 +127,7 @@ final class AnalyticsService {
     }
 
     private func reset() {
+        generation += 1
         guard counters != AnalyticsCounters() else { return }
         counters = AnalyticsCounters()
         defaults.set(counters.encoded(), forKey: Key.counters)
