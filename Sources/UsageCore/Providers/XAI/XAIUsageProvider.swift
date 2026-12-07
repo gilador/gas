@@ -59,7 +59,7 @@ public struct XAIUsageProvider: UsageProvider {
 
         let result = await request(headers: headers, auth: auth, start: start)
         return FetchOutcome(snapshot: result.snapshot, requestSent: result.requestSent,
-                            credentialFingerprint: auth.accountFingerprint)
+                            credentialFingerprint: auth.accountFingerprint, failure: result.failure)
     }
 
     public func credentialFingerprint() -> String? {
@@ -74,14 +74,14 @@ public struct XAIUsageProvider: UsageProvider {
             case 401:
                 return outcome(start, .stale(reason: Self.renewReason, fix: .signIn))
             case 403:
-                return outcome(start, .error(message: "Grok denied access"))
+                return outcome(start, .error(message: "Grok denied access"), failure: .http(403))
             case 429:
                 let retryAfter = RetryAfter.seconds(from: response, now: start)
                 return outcome(start, .rateLimited(until: start.addingTimeInterval(retryAfter), wait: retryAfter))
             case 200..<300:
                 break
             default:
-                return outcome(start, .error(message: "HTTP \(response.statusCode)"))
+                return outcome(start, .error(message: "HTTP \(response.statusCode)"), failure: .http(response.statusCode))
             }
             let decoded = try JSONDecoder().decode(XAIBillingResponse.self, from: data)
             // An expired token gets a 200 without the percent, not a 401, so a missing percent means zero only while the token is valid.
@@ -95,7 +95,7 @@ public struct XAIUsageProvider: UsageProvider {
         } catch let error as URLError {
             UsageLog.networkError(.xai, error)
             return outcome(start, .stale(reason: "Network unavailable — retrying"),
-                           requestSent: error.code != .notConnectedToInternet)
+                           requestSent: error.code != .notConnectedToInternet, failure: .network)
         } catch is DecodingError {
             return outcome(start, .error(message: "Couldn't read usage data"))
         } catch {
@@ -117,8 +117,9 @@ public struct XAIUsageProvider: UsageProvider {
         outcome(start, status, requestSent: false)
     }
 
-    private func outcome(_ start: Date, _ status: FetchStatus, requestSent: Bool = true) -> FetchOutcome {
+    private func outcome(_ start: Date, _ status: FetchStatus, requestSent: Bool = true,
+                         failure: FetchFailure? = nil) -> FetchOutcome {
         FetchOutcome(snapshot: UsageSnapshot(provider: .xai, fetchedAt: start, limits: [], status: status),
-                     requestSent: requestSent)
+                     requestSent: requestSent, failure: failure)
     }
 }

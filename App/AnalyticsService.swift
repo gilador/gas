@@ -13,7 +13,7 @@ final class AnalyticsService {
     private var timer: Timer?
     private var checking = false
     private var counters: AnalyticsCounters
-    var notificationsAllowed: () -> Bool = { false }
+    var notificationsAllowed: @MainActor () async -> Bool = { false }
 
     enum Key {
         static let disabled = "analyticsDisabled"
@@ -38,8 +38,8 @@ final class AnalyticsService {
 
     func recordMenuOpen() { mutate { $0.menuOpens += 1 } }
 
-    func record(status: FetchStatus, httpStatus: Int?, for provider: ProviderID) {
-        mutate { $0.record(status: status, httpStatus: httpStatus, for: provider) }
+    func record(_ updated: UsageBoard, since previous: UsageBoard) {
+        mutate { $0.record(updated, since: previous) }
     }
 
     func recordLowFuel(_ count: Int) {
@@ -77,6 +77,7 @@ final class AnalyticsService {
             lastSend: defaults.object(forKey: Key.lastSend) as? Date)
         let plan = AnalyticsDecision.plan(gate, now: now)
         guard plan != .skip else { return }
+        let notifications = plan == .activeAndDetails ? await notificationsAllowed() : false
         let body: Data
         do {
             body = try AnalyticsPayload.batch(
@@ -84,7 +85,7 @@ final class AnalyticsService {
                 installID: installID(),
                 appVersion: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
                 osVersion: ProcessInfo.processInfo.operatingSystemVersion,
-                details: plan == .activeAndDetails ? details() : nil,
+                details: plan == .activeAndDetails ? details(notifications: notifications) : nil,
                 now: now)
         } catch {
             return
@@ -120,7 +121,7 @@ final class AnalyticsService {
         defaults.object(forKey: key) as? Bool ?? value
     }
 
-    private func details() -> AnalyticsDetails {
+    private func details(notifications: Bool) -> AnalyticsDetails {
         let language = Locale.preferredLanguages.first
             .flatMap { Locale(identifier: $0).language.languageCode?.identifier } ?? "unknown"
         return AnalyticsDetails(
@@ -140,7 +141,7 @@ final class AnalyticsService {
             launchAtLogin: SMAppService.mainApp.status == .enabled,
             autoUpdate: flag(UpdateModel.autoCheckKey, default: true),
             renewClaudeToken: ProviderSettings.renewsClaudeToken(defaults: defaults),
-            notifications: notificationsAllowed(),
+            notifications: notifications,
             displayMode: UsageDisplayMode.current(defaults.string(forKey: UsageDisplayMode.key) ?? "").rawValue,
             language: language)
     }

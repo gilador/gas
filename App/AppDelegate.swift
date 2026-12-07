@@ -15,7 +15,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewModel = UsageViewModel()
         self.viewModel = viewModel
         UpdateModel.shared.start()
-        AnalyticsService.shared.notificationsAllowed = { [weak viewModel] in viewModel?.notifications.permission == .allowed }
+        AnalyticsService.shared.notificationsAllowed = { [weak viewModel] in
+            guard let notifications = viewModel?.notifications else { return false }
+            await notifications.refreshPermission()
+            return notifications.permission == .allowed
+        }
         AnalyticsService.shared.start()
         panelController.viewModel = viewModel
         let setupModel = SetupModel(viewModel: viewModel)

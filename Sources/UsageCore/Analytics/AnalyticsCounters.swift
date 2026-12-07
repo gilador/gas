@@ -45,7 +45,17 @@ public struct AnalyticsCounters: Codable, Equatable {
         try c.encode(Dictionary(uniqueKeysWithValues: errors.map { ($0.key.rawValue, $0.value) }), forKey: .errors)
     }
 
-    public mutating func record(status: FetchStatus, httpStatus: Int?, for provider: ProviderID) {
+    public mutating func record(_ updated: UsageBoard, since previous: UsageBoard) {
+        for snapshot in updated.snapshots {
+            let before = previous.snapshot(for: snapshot.provider)
+            guard before?.fetchedAt != snapshot.fetchedAt || before?.status != snapshot.status
+                || previous.lastRequest(for: snapshot.provider) != updated.lastRequest(for: snapshot.provider)
+            else { continue }
+            record(status: snapshot.status, failure: updated.failure(for: snapshot.provider), for: snapshot.provider)
+        }
+    }
+
+    public mutating func record(status: FetchStatus, failure: FetchFailure?, for provider: ProviderID) {
         switch status {
         case .ok:
             return
@@ -56,8 +66,14 @@ public struct AnalyticsCounters: Codable, Equatable {
             bump("keychain", provider)
         case .stale(_, let fix):
             if fix == .signIn { signedOut.insert(provider) }
+            if failure == .network { bump("network", provider) }
         case .error:
-            let category = httpStatus.map(UsageLog.category) ?? "network"
+            let category: String
+            switch failure {
+            case .http(let code): category = UsageLog.category(code)
+            case .network: category = "network"
+            case nil: category = "other"
+            }
             bump(Self.errorCategories.contains(category) ? category : "other", provider)
         case .rateLimited:
             bump("rate_limited", provider)

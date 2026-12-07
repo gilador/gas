@@ -15,6 +15,7 @@ public struct UsageBoard: Codable, Sendable, Equatable {
     private var lastRequests: [String: Date]
     /// In memory only: the account whose request got the last 429, per provider.
     private var rateLimitedCredentials: [String: String] = [:]
+    private var failures: [String: FetchFailure] = [:]
 
     public init(snapshots: [UsageSnapshot] = []) {
         self.snapshots = []
@@ -50,6 +51,11 @@ public struct UsageBoard: Codable, Sendable, Equatable {
     public func rateLimitedCredential(for provider: ProviderID) -> String? { rateLimitedCredentials[provider.rawValue] }
     public mutating func setRateLimitedCredential(_ fingerprint: String?, for provider: ProviderID) {
         rateLimitedCredentials[provider.rawValue] = fingerprint
+    }
+
+    public func failure(for provider: ProviderID) -> FetchFailure? { failures[provider.rawValue] }
+    public mutating func setFailure(_ failure: FetchFailure?, for provider: ProviderID) {
+        failures[provider.rawValue] = failure
     }
 
     public var tightestLimits: [ProviderLimit] {
