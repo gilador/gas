@@ -62,4 +62,22 @@ final class AnalyticsCountersTests: XCTestCase {
         c.record(status: .keychainDenied, httpStatus: nil, for: .claude)
         XCTAssertEqual(AnalyticsCounters.decode(c.encoded()), c)
     }
+
+    func testErrorWith2xxStatusCountsOther() {
+        var c = AnalyticsCounters()
+        c.record(status: .error(message: "m"), httpStatus: 200, for: .claude)
+        XCTAssertEqual(c.errors[.claude], ["other": 1])
+    }
+
+    func testStaleWithoutFixCountsNothing() {
+        var c = AnalyticsCounters()
+        c.record(status: .stale(reason: "x", fix: nil), httpStatus: nil, for: .claude)
+        XCTAssertEqual(c, AnalyticsCounters())
+    }
+
+    func testDecodeDropsUnknownErrorCategories() {
+        let json = #"{"errors":{"claude":{"server_error":2,"INJECTED":5,"ok":1}}}"#
+        let c = AnalyticsCounters.decode(Data(json.utf8))
+        XCTAssertEqual(c.errors[.claude], ["server_error": 2])
+    }
 }

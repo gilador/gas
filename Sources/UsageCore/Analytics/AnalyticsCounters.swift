@@ -9,6 +9,10 @@ public struct AnalyticsCounters: Codable, Equatable {
     public var signedOut: Set<ProviderID> = []
     public var errors: [ProviderID: [String: Int]] = [:]
 
+    static let errorCategories: Set<String> = [
+        "unauthorized", "forbidden", "rate_limited", "client_error", "server_error", "other", "network", "keychain"
+    ]
+
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
@@ -26,7 +30,7 @@ public struct AnalyticsCounters: Codable, Equatable {
         signedOut = Set(out.compactMap(ProviderID.init(rawValue:)))
         let errs = try c.decodeIfPresent([String: [String: Int]].self, forKey: .errors) ?? [:]
         errors = Dictionary(uniqueKeysWithValues: errs.compactMap { key, value in
-            ProviderID(rawValue: key).map { ($0, value) }
+            ProviderID(rawValue: key).map { ($0, value.filter { Self.errorCategories.contains($0.key) }) }
         })
     }
 
@@ -53,7 +57,8 @@ public struct AnalyticsCounters: Codable, Equatable {
         case .stale(_, let fix):
             if fix == .signIn { signedOut.insert(provider) }
         case .error:
-            bump(httpStatus.map(UsageLog.category) ?? "network", provider)
+            let category = httpStatus.map(UsageLog.category) ?? "network"
+            bump(Self.errorCategories.contains(category) ? category : "other", provider)
         case .rateLimited:
             bump("rate_limited", provider)
         }
