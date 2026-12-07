@@ -15,6 +15,10 @@ APP="$DERIVED/Build/Products/Release/AgentUsageApp.app"
 [ -d "$APP" ] || { echo "build failed: $APP missing" >&2; exit 1; }
 mkdir -p "$STAGE"
 ditto "$APP" "$STAGE/gas.app"
+KEY="${GAS_POSTHOG_KEY:-$(cat "${GAS_POSTHOG_KEY_FILE:-scripts/posthog-key.local}" 2>/dev/null || true)}"
+KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
+[ -n "$KEY" ] || { echo "PostHog key missing: set GAS_POSTHOG_KEY or scripts/posthog-key.local" >&2; exit 1; }
+/usr/libexec/PlistBuddy -c "Add :GASAnalyticsKey string $KEY" "$STAGE/gas.app/Contents/Info.plist"
 IDENTITY="${SIGN_IDENTITY:-$(cat scripts/sign-identity.local 2>/dev/null || true)}"
 IDENTITY="${IDENTITY:--}"
 if [ "$IDENTITY" = "-" ]; then
