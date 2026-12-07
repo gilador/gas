@@ -3,14 +3,6 @@ description: An idea for something gas could do.
 title: "[Feature] "
 labels: [enhancement]
 body:
-  - type: input
-    id: version
-    attributes:
-      label: gas version
-  - type: input
-    id: os
-    attributes:
-      label: macOS version
   - type: textarea
     id: what
     attributes:
@@ -21,4 +13,8 @@ body:
     id: why
     attributes:
       label: Why?
-      description: The moment you wished it existed.
+      description: The moment you wished it existed. This helps get the details right.
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Anything you tried or seen elsewhere?

@@ -6,35 +6,56 @@ body:
   - type: markdown
     attributes:
       value: Don't paste tokens, auth files or diagnostics that contain secrets.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings
+        2. ...
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or a screen recording
+      description: Drag images or a video here. The menu bar and the floating panel are the most useful.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics
+      description: In gas, open Settings → Troubleshooting → Copy diagnostics, and paste it here. It holds no tokens.
+      render: text
   - type: input
     id: version
     attributes:
       label: gas version
       description: Settings → Updates shows it.
+      placeholder: "1.0.33"
     validations:
       required: true
   - type: input
     id: os
     attributes:
       label: macOS version
+      placeholder: "26.1"
     validations:
       required: true
   - type: dropdown
-    id: provider
+    id: providers
     attributes:
-      label: Provider
+      label: Which providers are affected?
+      multiple: true
       options:
         - Claude
-        - OpenAI
-        - Grok
-        - Other
-  - type: textarea
-    id: what
+        - OpenAI (Codex)
+        - xAI (Grok)
+        - Not provider-specific
+  - type: markdown
     attributes:
-      label: What happened?
-    validations:
-      required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: What did you expect?
+      value: Please don't paste tokens or the contents of credential files.
