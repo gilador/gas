@@ -15,6 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let viewModel = UsageViewModel()
         self.viewModel = viewModel
         UpdateModel.shared.start()
+        AnalyticsService.shared.notificationsAllowed = { [weak viewModel] in
+            guard let notifications = viewModel?.notifications else { return false }
+            await notifications.refreshPermission()
+            return notifications.permission == .allowed
+        }
+        AnalyticsService.shared.start()
         panelController.viewModel = viewModel
         let setupModel = SetupModel(viewModel: viewModel)
         panelController.setupModel = setupModel
@@ -27,23 +33,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let defaults = UserDefaults.standard
         let freshInstall = !defaults.bool(forKey: "setupShown")
+        let showWhatsNew = {
+            let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
+            if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: false) {
+                WhatsNewModel.shared.markUnseen()
+            }
+        }
+        #if DEBUG
+        let debugPrivacy = ProcessInfo.processInfo.environment["GAS_DEBUG_PRIVACY"] != nil
+        #else
+        let debugPrivacy = false
+        #endif
         Task {
-            var openedSetup = false
             if freshInstall {
                 await viewModel.refresh()
                 await setupModel.inspect()
                 defaults.set(true, forKey: "setupShown")
                 if setupModel.needsAttention {
                     panelController.openSetup()
-                    openedSetup = true
                 } else {
                     defaults.set(WhatsNew.revision, forKey: WhatsNew.seenKey)
+                    panelController.openPrivacy()
                 }
+                return
             }
-            guard !openedSetup else { return }
-            let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
-            if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: freshInstall) {
-                WhatsNewModel.shared.markUnseen()
+            if PrivacyNotice.needsShowing || debugPrivacy {
+                panelController.openPrivacy(onClose: showWhatsNew)
+            } else {
+                showWhatsNew()
             }
         }
         #if DEBUG

@@ -9,3 +9,10 @@ public enum WhatsNewDecision {
         return lastSeen < latest
     }
 }
+
+public enum PrivacyNoticeDecision {
+    public static func shouldShow(lastSeen: Int?, latest: Int) -> Bool {
+        guard let lastSeen else { return true }
+        return lastSeen < latest
+    }
+}

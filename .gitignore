@@ -18,3 +18,4 @@ build-release.stale/
 STATUS.md
 
 marketing/
+scripts/posthog-key.local

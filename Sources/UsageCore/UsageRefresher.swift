@@ -47,6 +47,7 @@ public enum UsageRefresher {
                 normalized = snapshot
                 updated.setRateLimitedCredential(nil, for: snapshot.provider)
             }
+            updated.setFailure(outcome.failure, for: snapshot.provider)
             updated.replace(normalized.mergingLastGood(previous: previous, requestSent: outcome.requestSent))
         }
         return updated

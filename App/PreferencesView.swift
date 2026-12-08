@@ -26,6 +26,8 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
+    @AppStorage(AnalyticsService.Key.disabled) private var analyticsDisabled = false
+    @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
 
     var body: some View {
         Form {
@@ -119,6 +121,22 @@ struct PreferencesView: View {
                                       : SMAppService.mainApp.unregister())
                     }
             }
+            Section("Privacy") {
+                Toggle("Send an anonymous daily check-in", isOn: Binding(
+                    get: { !analyticsDisabled },
+                    set: { on in
+                        analyticsDisabled = !on
+                        AnalyticsService.shared.consentChanged()
+                    }))
+                Toggle("Share anonymous usage details", isOn: Binding(
+                    get: { analyticsDetails },
+                    set: { on in
+                        analyticsDetails = on
+                        AnalyticsService.shared.consentChanged()
+                    }))
+                    .disabled(analyticsDisabled)
+                Link("What gas sends", destination: PrivacyNotice.telemetryURL)
+            }
             Section("Troubleshooting") {
                 Button(copiedDiagnostics ? "Copied — paste it into a message" : "Copy diagnostics", action: copyDiagnostics)
             }
@@ -134,6 +152,12 @@ struct PreferencesView: View {
                         Text("gilador/gas on GitHub")
                     }
                 }
+                Button("Report a problem") { openFeedback(.bug) }
+                    .buttonStyle(.link)
+                Button("Suggest a feature") { openFeedback(.feature) }
+                    .buttonStyle(.link)
+                Button("★ Star on GitHub") { openFeedback(.star) }
+                    .buttonStyle(.link)
                 Button("What's new", action: onWhatsNew)
                     .buttonStyle(.link)
                 Text(versionText)
@@ -150,6 +174,17 @@ struct PreferencesView: View {
         }
         .padding(20)
         .formStyle(.grouped)
+    }
+
+    private func openFeedback(_ kind: FeedbackKind) {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?"
+        let os = AnalyticsPayload.osString(ProcessInfo.processInfo.operatingSystemVersion)
+        switch kind {
+        case .bug: NSWorkspace.shared.open(FeedbackLinks.bug(appVersion: version, os: os))
+        case .feature: NSWorkspace.shared.open(FeedbackLinks.feature(appVersion: version, os: os))
+        case .star: NSWorkspace.shared.open(FeedbackLinks.repo)
+        }
+        AnalyticsService.shared.recordFeedback(kind)
     }
 
     private var versionText: String {

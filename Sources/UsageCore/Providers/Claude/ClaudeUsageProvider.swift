@@ -101,7 +101,7 @@ public struct ClaudeUsageProvider: UsageProvider {
                 return outcome(now, .rateLimited(until: now.addingTimeInterval(retryAfter), wait: retryAfter))
             }
             guard (200..<300).contains(response.statusCode) else {
-                return outcome(now, .error(message: "HTTP \(response.statusCode)"))
+                return outcome(now, .error(message: "HTTP \(response.statusCode)"), failure: .http(response.statusCode))
             }
             let decoded = try JSONDecoder().decode(ClaudeUsageResponse.self, from: data)
             let limits = ClaudeUsageMapper.map(decoded.limits,
@@ -112,7 +112,7 @@ public struct ClaudeUsageProvider: UsageProvider {
         } catch let error as URLError {
             UsageLog.networkError(.claude, error)
             return outcome(now, .stale(reason: "Network unavailable — retrying"),
-                           requestSent: error.code != .notConnectedToInternet)
+                           requestSent: error.code != .notConnectedToInternet, failure: .network)
         } catch is DecodingError {
             return outcome(now, .error(message: "Couldn't read usage data"))
         } catch {
@@ -128,9 +128,10 @@ public struct ClaudeUsageProvider: UsageProvider {
         outcome(now, status, requestSent: false)
     }
 
-    private func outcome(_ now: Date, _ status: FetchStatus, requestSent: Bool = true) -> FetchOutcome {
+    private func outcome(_ now: Date, _ status: FetchStatus, requestSent: Bool = true,
+                         failure: FetchFailure? = nil) -> FetchOutcome {
         FetchOutcome(snapshot: UsageSnapshot(provider: .claude, fetchedAt: now, limits: [], status: status),
-                     requestSent: requestSent)
+                     requestSent: requestSent, failure: failure)
     }
 }
 

@@ -1,16 +1,24 @@
 import Foundation
 
+public enum FetchFailure: Sendable, Equatable {
+    case http(Int)
+    case network
+}
+
 public struct FetchOutcome: Sendable, Equatable {
     public let snapshot: UsageSnapshot
     /// True when a request reached the network, so it counts toward the provider's limits.
     public let requestSent: Bool
     /// The account behind the credential that was sent; nil when the credential names none.
     public let credentialFingerprint: String?
+    public let failure: FetchFailure?
 
-    public init(snapshot: UsageSnapshot, requestSent: Bool, credentialFingerprint: String? = nil) {
+    public init(snapshot: UsageSnapshot, requestSent: Bool, credentialFingerprint: String? = nil,
+                failure: FetchFailure? = nil) {
         self.snapshot = snapshot
         self.requestSent = requestSent
         self.credentialFingerprint = credentialFingerprint
+        self.failure = failure
     }
 }
 

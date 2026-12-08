@@ -38,6 +38,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 Releases are public: every installed gas offers a new release as an update. Only **repo admins** release, and always the same way.
 
 - Release only with `scripts/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
+- A release needs the PostHog key in `scripts/posthog-key.local` or `GAS_POSTHOG_KEY`. The build stops without it.
 - A release must contain at least one new commit after the latest release. The script stops when there is none.
 - The script releases `origin/main` only, from a clean working tree. Never release from another branch or with local changes.
 - Steps: dry run → tell the owner the version and the commit and wait for a yes → release → check that the GitHub API reports the new version with 3 assets (pkg, dmg, `.sha256`).

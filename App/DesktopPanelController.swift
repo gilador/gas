@@ -14,6 +14,7 @@ final class DesktopPanelController {
     private var settingsWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
+    private var privacyWindow: NSWindow?
     private var setupCloseObserver: NSObjectProtocol?
     private var menuPopover: NSPopover?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
@@ -109,8 +110,11 @@ final class DesktopPanelController {
             window.setContentSize(NSSize(width: 500, height: SetupView.height(rows: SetupView.shownProviders().count)))
             window.center()
             setupCloseObserver = NotificationCenter.default.addObserver(
-                forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak setupModel] _ in
-                MainActor.assumeIsolated { setupModel?.cancel() }
+                forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self, weak setupModel] _ in
+                MainActor.assumeIsolated {
+                    setupModel?.cancel()
+                    if PrivacyNotice.needsShowing { self?.openPrivacy() }
+                }
             }
             setupWindow = window
         }
@@ -118,6 +122,37 @@ final class DesktopPanelController {
         setupWindow?.makeKeyAndOrderFront(nil)
         setupWindow?.orderFrontRegardless()
         Task { await setupModel.inspect() }
+    }
+
+    func openPrivacy(onClose: @escaping () -> Void = {}) {
+        NSApp.activate(ignoringOtherApps: true)
+        if let privacyWindow {
+            privacyWindow.makeKeyAndOrderFront(nil)
+            privacyWindow.orderFrontRegardless()
+            return
+        }
+        let model = PrivacyNoticeModel()
+        let hosting = NSHostingController(rootView: PrivacyNoticeView(model: model, onDone: { [weak self] in
+            self?.privacyWindow?.close()
+        }))
+        let window = NSWindow(contentViewController: hosting)
+        window.title = "Help improve gas"
+        window.styleMask = [.titled, .closable]
+        window.isReleasedWhenClosed = false
+        window.center()
+        var observer: NSObjectProtocol?
+        observer = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                if let observer { NotificationCenter.default.removeObserver(observer) }
+                model.save()
+                self?.privacyWindow = nil
+                onClose()
+            }
+        }
+        privacyWindow = window
+        window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
     }
 
     func openWhatsNew() {

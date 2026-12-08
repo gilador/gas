@@ -45,7 +45,7 @@ public struct OpenAIUsageProvider: UsageProvider {
 
         let result = await request(url, headers: headers, now: now)
         return FetchOutcome(snapshot: result.snapshot, requestSent: result.requestSent,
-                            credentialFingerprint: Self.account(of: auth))
+                            credentialFingerprint: Self.account(of: auth), failure: result.failure)
     }
 
     public func credentialFingerprint() -> String? {
@@ -69,7 +69,7 @@ public struct OpenAIUsageProvider: UsageProvider {
                 return outcome(now, .rateLimited(until: now.addingTimeInterval(retryAfter), wait: retryAfter))
             }
             guard (200..<300).contains(response.statusCode) else {
-                return outcome(now, .error(message: "HTTP \(response.statusCode)"))
+                return outcome(now, .error(message: "HTTP \(response.statusCode)"), failure: .http(response.statusCode))
             }
             let decoded = try JSONDecoder().decode(OpenAIUsageResponse.self, from: data)
             let limits = OpenAIUsageMapper.map(decoded.rateLimit,
@@ -80,7 +80,7 @@ public struct OpenAIUsageProvider: UsageProvider {
         } catch let error as URLError {
             UsageLog.networkError(.openai, error)
             return outcome(now, .stale(reason: "Network unavailable — retrying"),
-                           requestSent: error.code != .notConnectedToInternet)
+                           requestSent: error.code != .notConnectedToInternet, failure: .network)
         } catch is DecodingError {
             return outcome(now, .error(message: "Couldn't read usage data"))
         } catch {
@@ -92,8 +92,9 @@ public struct OpenAIUsageProvider: UsageProvider {
         outcome(now, status, requestSent: false)
     }
 
-    private func outcome(_ now: Date, _ status: FetchStatus, requestSent: Bool = true) -> FetchOutcome {
+    private func outcome(_ now: Date, _ status: FetchStatus, requestSent: Bool = true,
+                         failure: FetchFailure? = nil) -> FetchOutcome {
         FetchOutcome(snapshot: UsageSnapshot(provider: .openai, fetchedAt: now, limits: [], status: status),
-                     requestSent: requestSent)
+                     requestSent: requestSent, failure: failure)
     }
 }

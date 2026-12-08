@@ -15,6 +15,15 @@ done
 
 fail() { echo "release.sh: $*" >&2; exit 1; }
 
+# Same normalization as build-release.sh, so a key it would reject stops us before any git change.
+POSTHOG_KEY="${GAS_POSTHOG_KEY:-$(cat "${GAS_POSTHOG_KEY_FILE:-scripts/posthog-key.local}" 2>/dev/null || true)}"
+POSTHOG_KEY="$(printf '%s' "$POSTHOG_KEY" | tr -d '[:space:]')"
+if [ -z "$POSTHOG_KEY" ]; then
+  echo "PostHog key missing: set GAS_POSTHOG_KEY or scripts/posthog-key.local" >&2
+  exit 1
+fi
+unset POSTHOG_KEY
+
 REPO="${GAS_REPO:-gilador/gas}"
 command -v gh >/dev/null 2>&1 || fail "gh not found. Install it: brew install gh"
 PERMISSION=$(gh repo view "$REPO" --json viewerPermission --jq .viewerPermission 2>/dev/null || true)
