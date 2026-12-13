@@ -14,10 +14,11 @@ struct ProviderStripItem: View {
 
     private static let barSize = CGSize(width: 8, height: 84)
     private static let barGap: CGFloat = 2
-    /// The compact bar draws 14 pt wide, because its weekly tick widens the stack; separate bars match it.
-    private static let separateBarWidth: CGFloat = 14
+    private static let separateBarWidth: CGFloat = barSize.width
     /// Shorter by the h/w letter row and its spacing, so both layouts are the same height.
     private static let separateBarHeight: CGFloat = barSize.height - 8
+    /// Tall enough for 11 pt percent labels and the rotated scoped pointer in horizontal double-bar rows.
+    private static let horizontalRowHeight: CGFloat = barSize.width + 6
 
     var body: some View {
         Group {
@@ -120,14 +121,20 @@ struct ProviderStripItem: View {
     }
 
     /// The shorter fill goes in front so both layers stay visible, whichever window each one is.
+    /// Gemini's 5h window stays near 100% even when weekly is nearly empty, so only its binding fill is drawn on the compact strip.
     private var layers: (back: UsageLimit?, front: UsageLimit?) {
+        if snapshot.provider == .gemini {
+            return (nil, headline)
+        }
         let pair = [session, weekly].compactMap { $0 }
         let sorted = (pair.isEmpty ? [headline].compactMap { $0 } : pair)
             .sorted { mode.fraction(for: $0) > mode.fraction(for: $1) }
         return sorted.count > 1 ? (sorted[0], sorted[1]) : (nil, sorted.first)
     }
 
-    private var scoped: UsageLimit? { snapshot.scopedLimit }
+    private var scoped: UsageLimit? {
+        snapshot.provider == .gemini ? nil : snapshot.scopedLimit
+    }
 
     private var percentText: String {
         headline.map { "\(mode.percent(for: $0))%" } ?? "—"
@@ -136,17 +143,21 @@ struct ProviderStripItem: View {
     private var bar: some View {
         let (back, front) = layers
         return ZStack(alignment: .bottom) {
-            Capsule().fill(.white.opacity(0.15))
-            if let back {
-                Capsule()
-                    .fill(LimitPalette.backLayerColor(for: back))
-                    .frame(height: Self.barSize.height * mode.fraction(for: back))
+            ZStack(alignment: .bottom) {
+                Capsule().fill(.white.opacity(0.15))
+                if let back {
+                    Capsule()
+                        .fill(LimitPalette.backLayerColor(for: back))
+                        .frame(height: Self.barSize.height * mode.fraction(for: back))
+                }
+                if let front {
+                    Capsule()
+                        .fill(LimitPalette.frontLayerColor(for: front))
+                        .frame(height: Self.barSize.height * mode.fraction(for: front))
+                }
             }
-            if let front {
-                Capsule()
-                    .fill(LimitPalette.frontLayerColor(for: front))
-                    .frame(height: Self.barSize.height * mode.fraction(for: front))
-            }
+            .frame(width: Self.barSize.width, height: Self.barSize.height)
+            .clipShape(Capsule())
             if let weekly {
                 Color.clear
                     .frame(width: Self.barSize.width + 6, height: 10)
@@ -171,13 +182,16 @@ struct ProviderStripItem: View {
 
     private func singleBar(_ limit: UsageLimit?) -> some View {
         ZStack(alignment: .bottom) {
-            Capsule().fill(.white.opacity(0.15))
-                .frame(width: Self.separateBarWidth)
-            if let limit {
-                Capsule()
-                    .fill(LimitPalette.frontLayerColor(for: limit))
-                    .frame(width: Self.separateBarWidth, height: Self.separateBarHeight * mode.fraction(for: limit))
+            ZStack(alignment: .bottom) {
+                Capsule().fill(.white.opacity(0.15))
+                if let limit {
+                    Capsule()
+                        .fill(LimitPalette.frontLayerColor(for: limit))
+                        .frame(height: Self.separateBarHeight * mode.fraction(for: limit))
+                }
             }
+            .frame(width: Self.separateBarWidth, height: Self.separateBarHeight)
+            .clipShape(Capsule())
             if let scoped, let limit, limit.id == weekly?.id {
                 Color.clear
                     .frame(width: 10, height: 10)
@@ -209,26 +223,33 @@ struct ProviderStripItem: View {
 
     /// Turned per bar rather than as a pair, so the letters stay upright.
     private var horizontalDoubleBar: some View {
-        VStack(spacing: Self.barGap) {
+        VStack(alignment: .leading, spacing: Self.barGap) {
             ForEach(Array(doubleBarSlots.enumerated()), id: \.offset) { _, limit in
                 HStack(spacing: 3) {
-                    barLetter(limit)
+                    barLetter(limit, horizontal: true)
                     singleBar(limit)
                         .rotationEffect(.degrees(90))
-                        .frame(width: Self.separateBarHeight, height: Self.separateBarWidth)
+                        .frame(width: Self.separateBarHeight, height: Self.horizontalRowHeight)
                     percentLabel(limitPercent(limit))
                         .fixedSize()
-                        .frame(height: Self.separateBarWidth)
+                        .frame(height: Self.horizontalRowHeight)
                 }
             }
         }
     }
 
-    private func barLetter(_ limit: UsageLimit?) -> some View {
-        Text(limit?.id == "session" ? "h" : limit?.id == "weekly_all" ? "w" : "")
+    private func barLetter(_ limit: UsageLimit?, horizontal: Bool = false) -> some View {
+        let letter: String
+        switch limit?.id {
+        case "session": letter = "h"
+        case "weekly_all": letter = "w"
+        case let id? where id.hasPrefix("daily"): letter = "d"
+        default: letter = ""
+        }
+        return Text(letter)
             .font(.system(size: 9, weight: .medium))
             .foregroundStyle(.secondary)
-            .frame(width: Self.separateBarWidth, height: Self.barSize.width)
+            .frame(width: horizontal ? 9 : Self.separateBarWidth, height: Self.barSize.width)
     }
 
     /// The vertical bar turned 90° clockwise, so both layouts show exactly the same bar.

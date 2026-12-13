@@ -59,6 +59,10 @@ public final class GrokHTTPClient: UsageHTTPClient {
         }
         return (data, http)
     }
+
+    public func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        throw GrokHTTPClientError.disallowedURL
+    }
 }
 
 private final class RedirectRefusal: NSObject, URLSessionTaskDelegate, Sendable {

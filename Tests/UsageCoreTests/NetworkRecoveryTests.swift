@@ -19,6 +19,10 @@ final class NetworkRecoveryTests: XCTestCase {
             return XAIUsageProvider(authReader: StubGrokAuthReader(result: .success(
                 GrokAuth(accessToken: "synthetic", expiresAt: .distantFuture, accountFingerprint: "account"))),
                 httpClient: client, versionURL: URL(fileURLWithPath: "/nonexistent/gas-test-version.json"))
+        case .gemini:
+            return GeminiUsageProvider(authReader: StubGeminiAuthReader(result: .success(
+                GeminiAuth(accessToken: "synthetic", expiresAt: .distantFuture, accountFingerprint: "account"))),
+                httpClient: client, projectID: nil)
         }
     }
 
@@ -28,6 +32,7 @@ final class NetworkRecoveryTests: XCTestCase {
         case .claude: fixture = "usage_response"
         case .openai: fixture = "openai_usage_response"
         case .xai: fixture = "xai_billing_response"
+        case .gemini: fixture = "gemini_quota_response"
         }
         return SpyHTTPClient(data: try Fixtures.data(fixture))
     }
@@ -106,5 +111,9 @@ private actor RateLimitedThenOfflineClient: UsageHTTPClient {
         if calls > 1 { throw URLError(.notConnectedToInternet) }
         return (Data(), HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil,
                                        headerFields: ["Retry-After": "850"])!)
+    }
+
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        try await get(url, headers: headers)
     }
 }

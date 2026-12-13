@@ -8,6 +8,7 @@ final class ProviderRegistryTests: XCTestCase {
             tokenReader: StubTokenReader(result: .failure(TokenReaderError.notFound)),
             codexAuthReader: StubCodexAuthReader(result: .failure(TokenReaderError.notFound)),
             grokAuthReader: StubGrokAuthReader(result: .failure(GrokAuthError.notFound)),
+            geminiAuthReader: StubGeminiAuthReader(result: .failure(GeminiAuthError.notFound)),
             httpClient: SpyHTTPClient(),
             claudeBaseURL: URL(string: "https://api.anthropic.com")!,
             openAIBaseURL: URL(string: "https://chatgpt.com")!)

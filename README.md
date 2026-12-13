@@ -1,12 +1,12 @@
 # gas
 
-A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / ChatGPT)** and **Grok** plan you have used: the 5-hour session limit, the weekly limit, and per-model weekly limits.
+A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / ChatGPT)**, **Grok**, and **Gemini** plan you have used: the 5-hour session limit, the weekly limit, per-model weekly limits, and Gemini's 24-hour model-tier quotas.
 
 <p align="center">
   <img src="docs/images/menu-and-panel.png" alt="The gas menu bar label, its menu, and the floating panel with Claude, OpenAI and Grok" width="439">
 </p>
 
-> Unofficial. gas is not affiliated with Anthropic, OpenAI or xAI. It reads endpoints that are not documented, so a provider change can stop it until gas is updated.
+> Unofficial. gas is not affiliated with Anthropic, OpenAI, xAI or Google. It reads endpoints that are not documented, so a provider change can stop it until gas is updated.
 
 ## Features
 
@@ -18,7 +18,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Remaining or Used:** show the percent left (the default), or the percent used.
 - **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
-- **First-time setup:** if Claude Code, Codex CLI or Grok CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
+- **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Gemini CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
 - **Copy diagnostics:** Settings → Troubleshooting copies a report with no tokens in it.
 
@@ -28,6 +28,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - For Claude: [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription.
 - For OpenAI: [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT.
 - For Grok: the [Grok CLI](https://x.ai/cli), signed in. Grok is off by default; turn it on in Settings → Providers.
+- For Gemini: Antigravity CLI (`agy`) or [Gemini CLI](https://github.com/google-gemini/gemini-cli), signed in with Google (OAuth). Gemini is off by default; turn it on in Settings → Providers.
 
 ## Install
 
@@ -47,15 +48,16 @@ Either way, gas is not notarized, so macOS asks you to confirm it the first time
 
 ## How it works
 
-| | Claude | OpenAI | Grok |
-|---|---|---|---|
-| Sign-in it reads | Claude Code's Keychain entry, through `/usr/bin/security` | `~/.codex/auth.json` (or `$CODEX_HOME`) | `~/.grok/auth.json` (read-only) |
-| Usage endpoint | `api.anthropic.com/api/oauth/usage` | `chatgpt.com/backend-api/wham/usage` | `cli-chat-proxy.grok.com/v1/billing` |
+| | Claude | OpenAI | Grok | Gemini |
+|---|---|---|---|---|
+| Sign-in it reads | Claude Code's Keychain entry, through `/usr/bin/security` | `~/.codex/auth.json` (or `$CODEX_HOME`) | `~/.grok/auth.json` (read-only) | Antigravity (`agy`) Keychain (`gemini`/`antigravity`) or `~/.gemini/antigravity-cli/antigravity-oauth-token`, falling back to `~/.gemini/oauth_creds.json` (read-only) |
+| Usage endpoint | `api.anthropic.com/api/oauth/usage` | `chatgpt.com/backend-api/wham/usage` | `cli-chat-proxy.grok.com/v1/billing` | `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` (for `agy`) or `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` |
 
 - gas refreshes every 5 minutes. A manual refresh is possible once a minute. A provider that is about to run out is refreshed every 2 minutes, so the warning comes in time (Claude and OpenAI only).
 - gas only **reads** the sign-ins. It never changes them.
 - When the Claude token expires, gas runs `claude -p` one time, which is one short Haiku reply, so that Claude Code renews its own token. gas tries this at most once an hour. You can turn it off in Settings → Providers.
 - The Grok sign-in lasts about 6 hours, and only using the Grok CLI renews it. When it expires, gas keeps the last values and shows "Open Grok CLI to renew its sign-in". gas never runs Grok to read usage. gas shows the Grok CLI's weekly limit, the same number as `/usage` in the Grok CLI. grok.com's Usage & Billing page has a separate weekly meter with its own reset, so the two can differ.
+- The Gemini sign-in expires after about an hour, and only using `agy` or Gemini CLI renews it. When it expires, gas keeps the last values and shows "Open agy to renew its sign-in" (or "Open Gemini CLI to renew its sign-in"). gas never runs `agy` or Gemini CLI to read usage: with `agy` it shows the 5-hour session, weekly, and per-group limits; with Gemini CLI it shows the 24-hour Pro, Flash, and Flash Lite quota pools.
 - After a rate limit (HTTP 429), gas waits for the time the server gives. If Claude Code turns out to be signed out, gas shows "Not logged in. Run /login in Claude Code."
 
 ## Privacy

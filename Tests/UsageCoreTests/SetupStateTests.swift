@@ -45,15 +45,24 @@ final class SetupStateTests: XCTestCase {
     func testGrokToolIsTheGrokCLIForXAI() {
         XCTAssertEqual(CLITool.grok.provider, .xai)
         XCTAssertEqual(CLITool.grok.displayName, "Grok CLI")
-        XCTAssertEqual(CLITool.grok.installerURL.absoluteString, "https://x.ai/cli/install.sh")
+        XCTAssertEqual(CLITool.grok.installerURL?.absoluteString, "https://x.ai/cli/install.sh")
         XCTAssertEqual(CLITool.grok.installerShell, "/bin/bash")
         XCTAssertEqual(CLITool.grok.loginArguments, ["login"])
     }
 
-    func testOnlyGrokChecksItsLoginWithoutRunningTheCLI() {
+    func testGeminiToolIsTheGeminiCLIForGemini() {
+        XCTAssertEqual(CLITool.gemini.provider, .gemini)
+        XCTAssertEqual(CLITool.gemini.displayName, "Gemini CLI")
+        XCTAssertNil(CLITool.gemini.installerURL)
+        XCTAssertTrue(CLITool.gemini.installCommand.contains("gemini-cli"))
+        XCTAssertEqual(CLITool.gemini.loginArguments, [])
+    }
+
+    func testGrokAndGeminiCheckLoginWithoutRunningTheCLI() {
         XCTAssertEqual(CLITool.claude.loginCheck, .command(["auth", "status"]))
         XCTAssertEqual(CLITool.codex.loginCheck, .command(["login", "status"]))
         XCTAssertEqual(CLITool.grok.loginCheck, .grokSignIn)
+        XCTAssertEqual(CLITool.gemini.loginCheck, .geminiSignIn)
     }
 
     func testGrokLocatesItsOwnBinary() async {
@@ -63,6 +72,39 @@ final class SetupStateTests: XCTestCase {
             return nil
         })
         XCTAssertEqual(found?.path, expected)
+    }
+
+    func testGeminiLocatesItsOwnBinary() async {
+        let expected = "/opt/homebrew/bin/gemini"
+        let found = await CLITool.gemini.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
+            XCTFail("Known path should avoid shell lookup")
+            return nil
+        })
+        XCTAssertEqual(found?.path, expected)
+    }
+
+    func testGeminiPrefersAgyOverGeminiWhenBothExist() async {
+        let agy = "/opt/homebrew/bin/agy"
+        let gemini = "/opt/homebrew/bin/gemini"
+        let found = await CLITool.gemini.locate(home: "/tmp/home",
+                                                isExecutable: { $0 == agy || $0 == gemini },
+                                                shellLookup: { _ in
+            XCTFail("Known path should avoid shell lookup")
+            return nil
+        })
+        XCTAssertEqual(found?.path, agy)
+    }
+
+    func testGeminiShellLookupTriesAgyBeforeGemini() async {
+        var queried: [String] = []
+        let found = await CLITool.gemini.locate(home: "/tmp/home",
+                                                isExecutable: { $0 == "/custom/bin/gemini" },
+                                                shellLookup: { name in
+            queried.append(name)
+            return name == "gemini" ? "/custom/bin/gemini\n" : nil
+        })
+        XCTAssertEqual(queried, ["agy", "gemini"])
+        XCTAssertEqual(found?.path, "/custom/bin/gemini")
     }
 
     func testGrokLoginStatusComesFromTheSignInEntryAndItsExpiry() {
@@ -80,6 +122,27 @@ final class SetupStateTests: XCTestCase {
         XCTAssertEqual(status(.failure(GrokAuthError.unreadable)), .unknown)
         XCTAssertEqual(status(.failure(GrokAuthError.malformed)), .unknown)
         XCTAssertEqual(status(.failure(GrokAuthError.ambiguous)), .unknown)
+    }
+
+    func testGeminiLoginStatusComesFromTheSignInEntryAndItsExpiry() {
+        let now = Date(timeIntervalSince1970: 1_000_000)
+        func status(_ result: Result<GeminiAuth, Error>) -> LoginStatus {
+            CLITool.geminiLoginStatus(reader: StubGeminiAuthReader(result: result), now: now)
+        }
+        func auth(expiresIn seconds: TimeInterval?) -> GeminiAuth {
+            GeminiAuth(accessToken: "fake-token",
+                       expiresAt: seconds.map { now.addingTimeInterval($0) },
+                       accountFingerprint: "fp")
+        }
+        XCTAssertEqual(status(.success(auth(expiresIn: 3600))), .loggedIn)
+        XCTAssertEqual(status(.success(auth(expiresIn: nil))), .loggedIn)
+        XCTAssertEqual(status(.success(auth(expiresIn: 0))), .loggedOut)
+        XCTAssertEqual(status(.success(auth(expiresIn: -60))), .loggedOut)
+        XCTAssertEqual(status(.failure(GeminiAuthError.notFound)), .loggedOut)
+        XCTAssertEqual(status(.failure(GeminiAuthError.accessDenied)), .unknown)
+        XCTAssertEqual(status(.failure(GeminiAuthError.unreadable)), .unknown)
+        XCTAssertEqual(status(.failure(GeminiAuthError.malformed)), .unknown)
+        XCTAssertEqual(status(.failure(GeminiAuthError.unsupportedAuthType)), .unknown)
     }
 
     func testLocateUsesKnownPathsBeforeShellAndFallsBackToLoginShell() async {

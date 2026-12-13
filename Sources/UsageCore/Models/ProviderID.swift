@@ -2,16 +2,18 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
     case claude
     case xai
     case openai
+    case gemini
 
-    public static let displayOrder: [ProviderID] = [.claude, .openai, .xai]
+    public static let displayOrder: [ProviderID] = [.claude, .openai, .xai, .gemini]
 
-    public var isEnabledByDefault: Bool { self != .xai }
+    public var isEnabledByDefault: Bool { self == .claude || self == .openai }
 
     public var displayName: String {
         switch self {
         case .claude: return "Claude"
         case .openai: return "OpenAI"
         case .xai: return "xAI"
+        case .gemini: return "Gemini"
         }
     }
 
@@ -20,6 +22,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "◐"
         case .openai: return "⬡"
         case .xai: return "✕"
+        case .gemini: return "✦"
         }
     }
 
@@ -28,6 +31,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Run /login in Claude Code"
         case .openai: return "Run codex login in Terminal"
         case .xai: return "Run grok login in Terminal"
+        case .gemini: return "Run gemini in Terminal to sign in"
         }
     }
 
@@ -36,6 +40,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Claude Code"
         case .openai: return "Codex CLI"
         case .xai: return "Grok CLI"
+        case .gemini: return "Gemini CLI"
         }
     }
 }

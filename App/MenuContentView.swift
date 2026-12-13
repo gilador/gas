@@ -14,10 +14,11 @@ struct MenuContentView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
 
     var body: some View {
-        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, showTimeToEmpty)
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, geminiEnabled, showTimeToEmpty)
         VStack(alignment: .leading, spacing: 8) {
             Text("g · a · s")
                 .font(.caption.bold())

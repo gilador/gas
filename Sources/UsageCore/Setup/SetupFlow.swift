@@ -124,7 +124,7 @@ public final class SetupFlow {
     public func tryAgain() async {
         guard !busy else { return }
         if case .installFailed = state { await setUp(); return }
-        if state == .binaryNotFound { await setUp(); return }
+        if state == .binaryNotFound || state == .cancelled { await setUp(); return }
         busy = true
         cancelled = false
         defer { busy = false }
@@ -150,9 +150,10 @@ public final class SetupFlow {
     }
 
     public func cancel() {
+        let wasBusy = busy
         cancelled = true
         stopLogin()
-        state = .cancelled
+        if wasBusy { state = .cancelled }
     }
 
     private func stopLogin() {

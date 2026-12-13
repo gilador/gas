@@ -3,10 +3,14 @@ import Foundation
 public enum SignInScript {
     public static func text(for tool: CLITool, executable: String, marker: String) -> String {
         let command = ([executable] + tool.loginArguments).map(quoted).joined(separator: " ")
+        let binURL = URL(fileURLWithPath: executable)
+        let binDir = binURL.deletingLastPathComponent().path
+        let label = tool == .gemini && binURL.lastPathComponent == "agy" ? "Antigravity CLI" : tool.displayName
+        let pathLine = tool == .gemini ? "export PATH=\(quoted(binDir)):/opt/homebrew/bin:/usr/local/bin:\"$PATH\"\n" : ""
         return """
         #!/bin/zsh
         clear
-        echo \(quoted("Signing in to \(tool.displayName)…"))
+        \(pathLine)echo \(quoted("Signing in to \(label)…"))
         \(command) && : > \(quoted(marker))
         echo \(quoted("You can close this window."))
 

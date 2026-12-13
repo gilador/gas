@@ -33,7 +33,14 @@ final class DesktopPanelController {
         guard let panel else { return }
         panel.level = .floating   // re-assert always-on-top each time it's shown
         panel.layoutIfNeeded()
+        if let content = panel.contentView {
+            let fitting = content.fittingSize
+            if fitting.width > 0, fitting.height > 0 {
+                panel.setContentSize(fitting)
+            }
+        }
         positionPanel(panel)
+        topRight = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
         panel.orderFrontRegardless()
     }
 
@@ -194,7 +201,8 @@ final class DesktopPanelController {
                                                                   onDragStart: { [weak self] in self?.beginDrag(after: $0) },
                                                                   onDragMove: { [weak self] in self?.continueDrag() }))
         host.tracker = pointer
-        host.sizingOptions = [.preferredContentSize]
+        // Borderless NSPanel only tracks SwiftUI content size with bounds sizing options.
+        host.sizingOptions = [.minSize, .intrinsicContentSize, .maxSize]
         panel.acceptsMouseMovedEvents = true
         panel.contentView = host
 

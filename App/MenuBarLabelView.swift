@@ -10,12 +10,13 @@ struct MenuBarLabelView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
     private var fontSize: Double { MenuBarSize.fontSize(menuBarFontSize) }
 
     var body: some View {
-        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, showTimeToEmpty)
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, geminiEnabled, showTimeToEmpty)
         TimelineView(.everyMinute) { context in
             HStack(spacing: 2) {
                 ForEach(Array(ProviderSettings.enabled().enumerated()), id: \.element) { index, provider in

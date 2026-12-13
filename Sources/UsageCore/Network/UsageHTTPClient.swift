@@ -2,6 +2,7 @@ import Foundation
 
 public protocol UsageHTTPClient: Sendable {
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse)
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse)
 }
 
 public struct URLSessionHTTPClient: UsageHTTPClient {
@@ -12,8 +13,18 @@ public struct URLSessionHTTPClient: UsageHTTPClient {
     }
 
     public func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        try await send(url, method: "GET", headers: headers, body: nil)
+    }
+
+    public func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        try await send(url, method: "POST", headers: headers, body: body)
+    }
+
+    private func send(_ url: URL, method: String, headers: [String: String],
+                      body: Data?) async throws -> (Data, HTTPURLResponse) {
         var request = URLRequest(url: url)
-        request.httpMethod = "GET"
+        request.httpMethod = method
+        request.httpBody = body
         for (key, value) in headers {
             request.setValue(value, forHTTPHeaderField: key)
         }

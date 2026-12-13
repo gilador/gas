@@ -5,9 +5,17 @@ struct SetupView: View {
     @ObservedObject var model: SetupModel
     let onDone: () -> Void
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
 
-    static func shownProviders(xaiEnabled: Bool = ProviderSettings.isEnabled(.xai)) -> [ProviderID] {
-        ProviderID.displayOrder.filter { $0 != .xai || xaiEnabled }
+    static func shownProviders(xaiEnabled: Bool = ProviderSettings.isEnabled(.xai),
+                               geminiEnabled: Bool = ProviderSettings.isEnabled(.gemini)) -> [ProviderID] {
+        ProviderID.displayOrder.filter {
+            switch $0 {
+            case .xai: return xaiEnabled
+            case .gemini: return geminiEnabled
+            default: return true
+            }
+        }
     }
 
     static func height(rows: Int) -> CGFloat { 160 + 90 * CGFloat(rows) }
@@ -18,7 +26,7 @@ struct SetupView: View {
                 .font(.title2.bold())
             Text("Connect the tools gas uses to read your usage.")
                 .foregroundStyle(.secondary)
-            ForEach(Self.shownProviders(xaiEnabled: xaiEnabled), id: \.self) { provider in
+            ForEach(Self.shownProviders(xaiEnabled: xaiEnabled, geminiEnabled: geminiEnabled), id: \.self) { provider in
                 if provider != .claude { Divider() }
                 row(provider)
             }
@@ -91,6 +99,7 @@ struct SetupView: View {
         case .claude: return "Anthropic's"
         case .openai: return "OpenAI's"
         case .xai: return "xAI's"
+        case .gemini: return "Google's"
         }
     }
 
@@ -99,15 +108,25 @@ struct SetupView: View {
         case .ready: return "Ready"
         case .cliMissing:
             let tool = CLITool.allCases.first { $0.provider == provider }?.displayName ?? provider.clientName
+            if provider == .gemini {
+                return "\(tool) is not installed. Set up installs it with Homebrew or npm and opens the sign-in flow."
+            }
             return "\(tool) is not installed. Set up downloads \(installerSource(provider)) official installer and opens the sign-in page."
         case .notLoggedIn:
+            if provider == .gemini {
+                return "Not logged in. Sign in opens agy or Gemini CLI in Terminal so you can sign in with Google."
+            }
             return "Not logged in. Sign in opens the sign-in page in your browser."
         case .rateLimited(let until):
             return "Server busy — next try at \(until.formatted(date: .omitted, time: .shortened))"
         case .readError(let reason): return "Can't read usage: \(reason)"
         case .turnedOff: return "Not used"
         case .installing: return "Installing…"
-        case .waitingForSignIn: return "Waiting for sign-in in your browser…"
+        case .waitingForSignIn:
+            if provider == .gemini {
+                return "Waiting for sign-in in Terminal and your browser…"
+            }
+            return "Waiting for sign-in in your browser…"
         case .readingUsage: return "Reading usage…"
         case .installFailed(let reason): return "Install failed: \(reason)"
         case .binaryNotFound: return "Installed, but gas can't find it"

@@ -117,4 +117,28 @@ final class SetupFlowTests: XCTestCase {
         await flow.inspect(enabled: true, fetchStatus: .ok)
         XCTAssertEqual(flow.state, .ready)
     }
+
+    func testCancelOnIdleFlowKeepsExistingState() async {
+        let runner = FakeRunner()
+        runner.checks = [.loggedOut]
+        let flow = SetupFlow(tool: .gemini, runner: runner)
+        await flow.inspect(enabled: true, fetchStatus: .needsSignIn)
+        XCTAssertEqual(flow.state, .notLoggedIn)
+        flow.cancel()
+        XCTAssertEqual(flow.state, .notLoggedIn)
+    }
+
+    func testTryAgainAfterCancelRestartsSetup() async {
+        let runner = FakeRunner()
+        runner.checks = [.loggedOut, .loggedOut, .loggedOut, .loggedIn]
+        let flow = SetupFlow(tool: .gemini, runner: runner, pollLimit: 10)
+        runner.onSleep = { flow.cancel() }
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .cancelled)
+
+        runner.onSleep = nil
+        await flow.tryAgain()
+        XCTAssertEqual(flow.state, .ready)
+        XCTAssertEqual(runner.loginCalls, 2)
+    }
 }

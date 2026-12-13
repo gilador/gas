@@ -19,6 +19,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var copiedDiagnostics = false
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
@@ -77,7 +78,7 @@ struct PreferencesView: View {
                         }
                     }
                     .disabled(isOnlyEnabled(provider))
-                    .help(provider == .xai ? "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage." : "")
+                    .help(providerHelp(for: provider))
                 }
                 Toggle("Renew Claude token automatically", isOn: $renewClaudeToken)
                     .disabled(!claudeEnabled)
@@ -214,11 +215,20 @@ struct PreferencesView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { copiedDiagnostics = false }
     }
 
+    private func providerHelp(for provider: ProviderID) -> String {
+        switch provider {
+        case .xai: return "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage."
+        case .gemini: return "Reads Antigravity (agy) or Gemini CLI sign-in to show your Gemini usage."
+        default: return ""
+        }
+    }
+
     private func binding(for provider: ProviderID) -> Binding<Bool> {
         switch provider {
         case .claude: return Binding(get: { claudeEnabled }, set: { claudeEnabled = $0; providersChanged(to: $0) })
         case .openai: return Binding(get: { openaiEnabled }, set: { openaiEnabled = $0; providersChanged(to: $0) })
         case .xai: return Binding(get: { xaiEnabled }, set: { xaiEnabled = $0; providersChanged(to: $0) })
+        case .gemini: return Binding(get: { geminiEnabled }, set: { geminiEnabled = $0; providersChanged(to: $0) })
         }
     }
 

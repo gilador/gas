@@ -18,6 +18,11 @@ final class StubHTTPClient: UsageHTTPClient, @unchecked Sendable {
                                    httpVersion: nil, headerFields: nil)!
         return (data, resp)
     }
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        let resp = HTTPURLResponse(url: url, statusCode: statusCode,
+                                   httpVersion: nil, headerFields: nil)!
+        return (data, resp)
+    }
 }
 
 /// An HTTP client that always throws the given error (e.g. a URLError for offline).
@@ -26,13 +31,21 @@ struct ThrowingHTTPClient: UsageHTTPClient, @unchecked Sendable {
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
         throw error
     }
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        throw error
+    }
 }
 
 struct StubError: Error {}
 
 /// Records every request; returns the configured body and status.
 final class SpyHTTPClient: UsageHTTPClient, @unchecked Sendable {
-    struct Call { let url: URL; let headers: [String: String] }
+    struct Call {
+        let url: URL
+        let headers: [String: String]
+        let method: String
+        let body: Data?
+    }
     private let lock = NSLock()
     private var _calls: [Call] = []
     var calls: [Call] { lock.lock(); defer { lock.unlock() }; return _calls }
@@ -49,7 +62,12 @@ final class SpyHTTPClient: UsageHTTPClient, @unchecked Sendable {
         _calls.append(call)
     }
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
-        record(Call(url: url, headers: headers))
+        record(Call(url: url, headers: headers, method: "GET", body: nil))
+        let resp = HTTPURLResponse(url: url, statusCode: statusCode, httpVersion: nil, headerFields: responseHeaders)!
+        return (data, resp)
+    }
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        record(Call(url: url, headers: headers, method: "POST", body: body))
         let resp = HTTPURLResponse(url: url, statusCode: statusCode, httpVersion: nil, headerFields: responseHeaders)!
         return (data, resp)
     }
@@ -142,6 +160,12 @@ final class SequenceHTTPClient: UsageHTTPClient, @unchecked Sendable {
         self.data = data
     }
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        respond(url, headers: headers)
+    }
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        respond(url, headers: headers)
+    }
+    private func respond(_ url: URL, headers: [String: String]) -> (Data, HTTPURLResponse) {
         lock.lock()
         _authorizations.append(headers["Authorization"])
         let status = statuses.count > 1 ? statuses.removeFirst() : statuses[0]
@@ -153,4 +177,41 @@ final class SequenceHTTPClient: UsageHTTPClient, @unchecked Sendable {
 struct StubGrokAuthReader: GrokAuthReader, @unchecked Sendable {
     let result: Result<GrokAuth, Error>
     func readGrokAuth() throws -> GrokAuth { try result.get() }
+}
+
+struct StubGeminiAuthReader: GeminiAuthReader, @unchecked Sendable {
+    let result: Result<GeminiAuth, Error>
+    func readGeminiAuth() throws -> GeminiAuth { try result.get() }
+}
+
+final class RoutingHTTPClient: UsageHTTPClient, @unchecked Sendable {
+    struct Call {
+        let url: URL
+        let headers: [String: String]
+        let method: String
+        let body: Data?
+    }
+    private let lock = NSLock()
+    private var _calls: [Call] = []
+    private let handler: @Sendable (Call) throws -> (Data, Int, [String: String])
+    var calls: [Call] { lock.lock(); defer { lock.unlock() }; return _calls }
+
+    init(handler: @escaping @Sendable (Call) throws -> (Data, Int, [String: String])) {
+        self.handler = handler
+    }
+
+    func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        try dispatch(Call(url: url, headers: headers, method: "GET", body: nil))
+    }
+
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        try dispatch(Call(url: url, headers: headers, method: "POST", body: body))
+    }
+
+    private func dispatch(_ call: Call) throws -> (Data, HTTPURLResponse) {
+        lock.lock(); _calls.append(call); lock.unlock()
+        let (data, status, responseHeaders) = try handler(call)
+        let response = HTTPURLResponse(url: call.url, statusCode: status, httpVersion: nil, headerFields: responseHeaders)!
+        return (data, response)
+    }
 }

@@ -18,6 +18,7 @@ struct DesktopPanelView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @State private var edgeFrame: CGRect = .zero
     let onTap: () -> Void
     let onDragStart: (CGSize) -> Void
@@ -25,7 +26,7 @@ struct DesktopPanelView: View {
     @State private var dragging = false
 
     var body: some View {
-        let _ = (claudeEnabled, openaiEnabled, xaiEnabled)
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, geminiEnabled)
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
         layout { content }
             .contentShape(Rectangle())

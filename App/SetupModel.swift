@@ -8,6 +8,7 @@ final class SetupModel: ObservableObject {
 
     private let viewModel: UsageViewModel
     private var flows: [ProviderID: SetupFlow] = [:]
+    private var tasks: [ProviderID: Task<Void, Never>] = [:]
     private let signIns = SignInWatcher()
 
     init(viewModel: UsageViewModel) {
@@ -33,14 +34,24 @@ final class SetupModel: ObservableObject {
     }
 
     func setUp(_ provider: ProviderID) {
-        Task { await flows[provider]?.setUp() }
+        tasks[provider]?.cancel()
+        tasks[provider] = Task {
+            await flows[provider]?.setUp()
+            if !Task.isCancelled { tasks[provider] = nil }
+        }
     }
 
     func tryAgain(_ provider: ProviderID) {
-        Task { await flows[provider]?.tryAgain() }
+        tasks[provider]?.cancel()
+        tasks[provider] = Task {
+            await flows[provider]?.tryAgain()
+            if !Task.isCancelled { tasks[provider] = nil }
+        }
     }
 
     func dontUse(_ provider: ProviderID) {
+        tasks[provider]?.cancel()
+        tasks[provider] = nil
         ProviderSettings.setEnabled(false, for: provider)
         flows[provider]?.turnOff()
     }
@@ -55,6 +66,8 @@ final class SetupModel: ObservableObject {
     }
 
     func cancel() {
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
         for flow in flows.values { flow.cancel() }
     }
 
@@ -96,25 +109,36 @@ private final class AppLoginProcess: SetupRunningLogin {
 }
 
 @MainActor
+private final class TerminalLoginHandle: SetupRunningLogin {
+    func terminate() {}
+}
+
+@MainActor
 private struct AppSetupRunner: SetupRunner {
     let viewModel: UsageViewModel
 
     func locate(_ tool: CLITool) async -> URL? { await tool.locate() }
 
     func install(_ tool: CLITool) async -> ProcessOutput {
-        let command = "set -o pipefail; /usr/bin/curl -fsSL \(tool.installerURL.absoluteString) | \(tool.installerShell)"
+        let flag = tool.installerURL == nil ? "-lc" : "-c"
         return await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                       arguments: ["-c", command], timeout: 300, captureOutput: true)
+                                       arguments: [flag, tool.installCommand], timeout: 300, captureOutput: true)
     }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {
-        ProcessRunner.start(executable: executable, arguments: tool.loginArguments).map(AppLoginProcess.init)
+        if tool == .gemini {
+            guard await SignInTerminal.open(tool, executable: executable) else { return nil }
+            return TerminalLoginHandle()
+        }
+        return ProcessRunner.start(executable: executable, arguments: tool.loginArguments).map(AppLoginProcess.init)
     }
 
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus {
         switch tool.loginCheck {
         case .grokSignIn:
             return await Task.detached { CLITool.grokLoginStatus(reader: FileGrokAuthReader()) }.value
+        case .geminiSignIn:
+            return await Task.detached { CLITool.geminiLoginStatus(reader: FileGeminiAuthReader()) }.value
         case .command(let arguments):
             let result = await ProcessRunner.run(executable: executable, arguments: arguments,
                                                  timeout: 10, captureOutput: true)

@@ -38,6 +38,7 @@ final class UsageViewModel: ObservableObject {
             tokenReader: SecurityCLITokenReader(),
             codexAuthReader: FileCodexAuthReader(),
             grokAuthReader: FileGrokAuthReader(),
+            geminiAuthReader: FileGeminiAuthReader(),
             httpClient: URLSessionHTTPClient(),
             claudeBaseURL: claudeBase,
             openAIBaseURL: openAIBase,

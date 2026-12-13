@@ -16,6 +16,10 @@ final class SignInScriptTests: XCTestCase {
             .contains("\n'/opt/homebrew/bin/codex' 'login' && : > '/t/codex.done'\n"))
         XCTAssertTrue(SignInScript.text(for: .grok, executable: "/Users/me/.grok/bin/grok", marker: "/t/grok.done")
             .contains("\necho 'Signing in to Grok CLI…'\n'/Users/me/.grok/bin/grok' 'login' && : > '/t/grok.done'\n"))
+        XCTAssertTrue(SignInScript.text(for: .gemini, executable: "/opt/homebrew/bin/gemini", marker: "/t/gemini.done")
+            .contains("\nexport PATH='/opt/homebrew/bin':/opt/homebrew/bin:/usr/local/bin:\"$PATH\"\necho 'Signing in to Gemini CLI…'\n'/opt/homebrew/bin/gemini' && : > '/t/gemini.done'\n"))
+        XCTAssertTrue(SignInScript.text(for: .gemini, executable: "/opt/homebrew/bin/agy", marker: "/t/gemini.done")
+            .contains("\nexport PATH='/opt/homebrew/bin':/opt/homebrew/bin:/usr/local/bin:\"$PATH\"\necho 'Signing in to Antigravity CLI…'\n'/opt/homebrew/bin/agy' && : > '/t/gemini.done'\n"))
     }
 
     func testMarkerPathIsQuotedLikeTheExecutable() {
