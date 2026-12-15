@@ -10,6 +10,8 @@ final class DesktopPanelController {
     private var panel: NSPanel?
     private var moveObserver: NSObjectProtocol?
     private var resizeObserver: NSObjectProtocol?
+    private var spaceObserver: NSObjectProtocol?
+    private var appliedScope: PanelSpaceScope?
     private var topRight: NSPoint?
     private var settingsWindow: NSWindow?
     private var setupWindow: NSWindow?
@@ -46,6 +48,22 @@ final class DesktopPanelController {
 
     func hide() {
         panel?.orderOut(nil)
+    }
+
+    func applySpaceScope() {
+        let scope = PanelSpaceScope.current()
+        guard let panel, scope != appliedScope else { return }
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
+        if scope == .mainScreenOnly, let primary = NSScreen.screens.first, panel.screen != primary {
+            let fitted = Self.fitted(panel.frame.origin, size: panel.frame.size, in: primary.visibleFrame)
+            panel.setFrameOrigin(fitted)
+        }
+        if panel.isVisible {
+            // Re-ordering makes WindowServer apply the updated space/full-screen behavior immediately.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
     }
 
     func showForAlert() {
@@ -187,7 +205,9 @@ final class DesktopPanelController {
             backing: .buffered,
             defer: false)
         panel.level = .floating   // always on top of normal windows
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        let scope = PanelSpaceScope.current()
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -219,7 +239,16 @@ final class DesktopPanelController {
             forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.keepTopRight() }
         }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleActiveSpaceChange() }
+        }
         return panel
+    }
+
+    private func handleActiveSpaceChange() {
+        guard let panel, panel.isVisible, PanelSpaceScope.current() == .allScreens else { return }
+        panel.orderFrontRegardless()
     }
 
     /// The drag starts after some movement, so the press point is the pointer minus that movement (screen y points up).
@@ -268,6 +297,9 @@ final class DesktopPanelController {
     }
 
     private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
+        if PanelSpaceScope.current() == .mainScreenOnly, let primary = NSScreen.screens.first {
+            return Self.fitted(origin, size: size, in: primary.visibleFrame)
+        }
         let rect = NSRect(origin: origin, size: size)
         if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(rect) }) {
             return Self.fitted(origin, size: size, in: screen.visibleFrame)
@@ -276,7 +308,8 @@ final class DesktopPanelController {
     }
 
     private func defaultOrigin(size: NSSize) -> NSPoint {
-        guard let vf = NSScreen.main?.visibleFrame else { return .zero }
+        let targetScreen = PanelSpaceScope.current() == .mainScreenOnly ? NSScreen.screens.first : NSScreen.main
+        guard let vf = (targetScreen ?? NSScreen.main)?.visibleFrame else { return .zero }
         return NSPoint(x: vf.maxX - size.width - 20,
                        y: vf.maxY - size.height - 20)
     }

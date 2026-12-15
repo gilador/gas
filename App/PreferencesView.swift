@@ -12,6 +12,7 @@ struct PreferencesView: View {
     @AppStorage("warningThreshold") private var warningThreshold = 65.0
     @AppStorage("criticalThreshold") private var criticalThreshold = 85.0
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
+    @AppStorage(PanelSpaceScope.key) private var panelSpaceScopeRaw = PanelSpaceScope.allScreens.rawValue
     @AppStorage(DesktopPanelView.extendedKey) private var panelExtended = false
     @AppStorage(DesktopPanelView.horizontalKey) private var panelHorizontal = false
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
@@ -105,6 +106,12 @@ struct PreferencesView: View {
                 }
             }
             Section("Floating panel") {
+                Picker("Show on", selection: $panelSpaceScopeRaw) {
+                    ForEach(PanelSpaceScope.allCases, id: \.rawValue) { scope in
+                        Text(scope.title).tag(scope.rawValue)
+                    }
+                }
+                .help("Choose whether the floating panel appears across all screens and full-screen spaces, or on the main screen only.")
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Transparency")
