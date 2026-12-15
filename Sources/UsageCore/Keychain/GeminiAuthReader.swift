@@ -12,13 +12,15 @@ public struct GeminiAuth: Sendable, Equatable, CustomStringConvertible, CustomDe
     /// The account behind the token, so a token refresh keeps it and another account changes it.
     public let accountFingerprint: String
     public let source: GeminiAuthSource
+    public let accountEmail: String?
 
     public init(accessToken: String, expiresAt: Date?, accountFingerprint: String,
-                source: GeminiAuthSource = .geminiCLI) {
+                source: GeminiAuthSource = .geminiCLI, accountEmail: String? = nil) {
         self.accessToken = accessToken
         self.expiresAt = expiresAt
         self.accountFingerprint = accountFingerprint
         self.source = source
+        self.accountEmail = accountEmail
     }
 
     public var description: String {
@@ -374,14 +376,17 @@ enum GeminiCredentials {
         let idToken = payload.idToken ?? payload.token?.idToken
         let rawEmail = (payload.idTokenEmail ?? payload.email ?? payload.account)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedEmail = rawEmail.flatMap { $0.isEmpty ? nil : "email:\($0.lowercased())" }
+        let nonEmptyEmail = rawEmail.flatMap { $0.isEmpty ? nil : $0 }
+        let displayEmail = nonEmptyEmail ?? idToken.flatMap(jwtEmail) ?? fallbackAccount
+        let resolvedEmail = nonEmptyEmail.map { "email:\($0.lowercased())" }
         let resolvedFallback = fallbackAccount.map { "email:\($0)" }
         let account = idToken.flatMap(jwtAccount) ?? resolvedEmail ?? resolvedFallback
         return GeminiAuth(accessToken: token,
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.antigravityKeychainService)::\(FileGeminiAuthReader.antigravityKeychainAccount)",
                                                           account: account),
-                          source: .antigravity)
+                          source: .antigravity,
+                          accountEmail: displayEmail)
     }
 
     static func parseFile(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
@@ -396,11 +401,13 @@ enum GeminiCredentials {
         }
         let expiresAt = try parseExpiry(payload.expiryDate)
         let account = payload.idToken.flatMap(jwtAccount) ?? fallbackAccount
+        let displayEmail = payload.idToken.flatMap(jwtEmail) ?? fallbackAccount
         return GeminiAuth(accessToken: token,
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.keychainService)::\(FileGeminiAuthReader.keychainAccount)",
                                                           account: account),
-                          source: .geminiCLI)
+                          source: .geminiCLI,
+                          accountEmail: displayEmail)
     }
 
     static func parseKeychain(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
@@ -419,7 +426,8 @@ enum GeminiCredentials {
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.keychainService)::\(FileGeminiAuthReader.keychainAccount)",
                                                           account: fallbackAccount),
-                          source: .geminiCLI)
+                          source: .geminiCLI,
+                          accountEmail: fallbackAccount)
     }
 
     static func parseActiveAccount(_ data: Data) -> String? {
@@ -516,18 +524,29 @@ enum GeminiCredentials {
         return bytes
     }
 
-    private static func jwtAccount(from jwt: String) -> String? {
+    private static func jwtPayload(from jwt: String) -> [String: Any]? {
         let parts = jwt.split(separator: ".")
         guard parts.count == 3 else { return nil }
         var base64 = String(parts[1])
             .replacingOccurrences(of: "-", with: "+")
             .replacingOccurrences(of: "_", with: "/")
         while base64.count % 4 != 0 { base64 += "=" }
-        guard let data = Data(base64Encoded: base64),
-              let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        guard let data = Data(base64Encoded: base64) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private static func jwtAccount(from jwt: String) -> String? {
+        guard let object = jwtPayload(from: jwt) else { return nil }
         if let sub = object["sub"] as? String, !sub.isEmpty { return "sub:\(sub)" }
         if let email = object["email"] as? String, !email.isEmpty { return "email:\(email.lowercased())" }
         return nil
+    }
+
+    private static func jwtEmail(from jwt: String) -> String? {
+        guard let object = jwtPayload(from: jwt),
+              let email = (object["email"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !email.isEmpty else { return nil }
+        return email
     }
 
     private static func fingerprint(prefix: String, account: String?) -> String {

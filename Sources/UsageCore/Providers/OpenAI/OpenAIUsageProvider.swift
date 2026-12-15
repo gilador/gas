@@ -52,6 +52,10 @@ public struct OpenAIUsageProvider: UsageProvider {
         (try? authReader.readCodexAuth()).flatMap(Self.account(of:))
     }
 
+    public func accountDisplayName() -> String? {
+        (try? authReader.readCodexAuth())?.accountEmail
+    }
+
     private static func account(of auth: CodexAuth) -> String? {
         guard let accountID = auth.accountID, !accountID.isEmpty else { return nil }
         return accountID

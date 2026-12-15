@@ -133,6 +133,10 @@ public struct GeminiUsageProvider: UsageProvider {
         (try? authReader.readGeminiAuth())?.accountFingerprint
     }
 
+    public func accountDisplayName() -> String? {
+        (try? authReader.readGeminiAuth())?.accountEmail
+    }
+
     private enum QuotaCallResult {
         case done(FetchOutcome)
         case needsProject(fallback: FetchOutcome)

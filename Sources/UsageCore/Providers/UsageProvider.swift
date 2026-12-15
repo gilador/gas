@@ -33,6 +33,8 @@ public protocol UsageProvider: Sendable {
     func fetch() async throws -> FetchOutcome
     /// The account of the current credential, so signing in to another account can end a rate-limit wait; nil when unknown.
     func credentialFingerprint() -> String?
+    /// A human-readable identifier (such as an email) for the signed-in account; nil when unknown.
+    func accountDisplayName() -> String?
 }
 
 public extension UsageProvider {
@@ -41,4 +43,5 @@ public extension UsageProvider {
     var manualMinimumInterval: TimeInterval { 60 }
     var fastMinimumInterval: TimeInterval? { 110 }
     func credentialFingerprint() -> String? { nil }
+    func accountDisplayName() -> String? { nil }
 }

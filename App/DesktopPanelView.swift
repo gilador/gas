@@ -113,7 +113,9 @@ struct DesktopPanelView: View {
                     Rectangle().fill(.white.opacity(0.15))
                         .frame(width: horizontal ? 1 : (verticalWidth > 44 ? 54 : 26), height: horizontal ? 26 : 1)
                 }
-                ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
+                ProviderStripItem(snapshot: snapshot,
+                                  accountName: viewModel.accountNames[snapshot.provider],
+                                  alert: alerts.active[snapshot.provider],
                                   lowFuel: viewModel.lowFuelTime(snapshot.provider, now: Date()) != nil,
                                   horizontal: horizontal, extended: extended)
             }

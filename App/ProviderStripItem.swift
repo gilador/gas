@@ -4,6 +4,7 @@ import UsageCore
 /// One provider in the floating strip; the number follows the limit that blocks first.
 struct ProviderStripItem: View {
     let snapshot: UsageSnapshot
+    var accountName: String? = nil
     var alert: AlertCenter.ActiveAlert? = nil
     var lowFuel = false
     var horizontal = false
@@ -30,7 +31,12 @@ struct ProviderStripItem: View {
 
     private var verticalBody: some View {
         VStack(spacing: 4) {
-            icon
+            VStack(spacing: 1) {
+                icon
+                if let shortAccount {
+                    accountLabel(shortAccount)
+                }
+            }
             if extended {
                 doubleBar
             } else {
@@ -47,9 +53,12 @@ struct ProviderStripItem: View {
         HStack(spacing: 7) {
             VStack(spacing: 2) {
                 icon
+                if let shortAccount {
+                    accountLabel(shortAccount)
+                }
                 age
             }
-            .frame(width: 34)
+            .frame(width: shortAccount == nil ? 34 : 40)
             if extended {
                 horizontalDoubleBar
             } else {
@@ -80,6 +89,20 @@ struct ProviderStripItem: View {
                         .offset(x: 8, y: -6)
                 }
             }
+    }
+
+    private var shortAccount: String? {
+        guard snapshot.status != .needsSignIn, let accountName else { return nil }
+        return UsageFormatter.shortAccountName(accountName)
+    }
+
+    private func accountLabel(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 8.5, weight: .medium))
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .minimumScaleFactor(0.75)
     }
 
     private var percent: some View {
@@ -280,6 +303,9 @@ struct ProviderStripItem: View {
             return line
         }
         if let status = statusText { lines.insert(status, at: 0) }
+        if snapshot.status != .needsSignIn, let accountName, !accountName.isEmpty {
+            lines.insert(accountName, at: 0)
+        }
         lines.append("Data from \(snapshot.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
         return lines.joined(separator: "\n")
     }

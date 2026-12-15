@@ -10,6 +10,7 @@ final class UsageViewModel: ObservableObject {
     static let urgentTick: TimeInterval = 120
 
     @Published var board: UsageBoard
+    @Published private(set) var accountNames: [ProviderID: String] = [:]
     @Published private(set) var nextTick: Date = Date()
     @Published private(set) var history: UsageHistory
 
@@ -200,9 +201,20 @@ final class UsageViewModel: ObservableObject {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
-            let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
+            let enabledProviders = registry.providers.filter { ProviderSettings.isEnabled($0.id) }
+            let updated = await UsageRefresher.refresh(board, providers: enabledProviders,
                                                        manual: manual, urgent: activeUrgent)
+            let resolvedAccounts = await Task.detached {
+                var names: [ProviderID: String] = [:]
+                for provider in enabledProviders {
+                    if let account = provider.accountDisplayName() {
+                        names[provider.id] = account
+                    }
+                }
+                return names
+            }.value
             board = updated
+            accountNames = resolvedAccounts
             AnalyticsService.shared.record(updated, since: previous)
             try? store.save(updated)
             let now = Date()

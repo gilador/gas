@@ -4,11 +4,13 @@ public struct CodexAuth: Sendable, Equatable {
     public let accessToken: String
     public let accountID: String?
     public let expiresAt: Date?
+    public let accountEmail: String?
 
-    public init(accessToken: String, accountID: String?, expiresAt: Date?) {
+    public init(accessToken: String, accountID: String?, expiresAt: Date?, accountEmail: String? = nil) {
         self.accessToken = accessToken
         self.accountID = accountID
         self.expiresAt = expiresAt
+        self.accountEmail = accountEmail
     }
 }
 

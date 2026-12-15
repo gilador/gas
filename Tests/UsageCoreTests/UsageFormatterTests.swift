@@ -47,4 +47,12 @@ final class UsageFormatterTests: XCTestCase {
         let board = UsageBoard(snapshots: [snap(.claude, [41.2])])
         XCTAssertEqual(UsageFormatter.compactLabel(for: board), "◐42%|⬡—|✕—|✦—")
     }
+
+    func testShortAccountNameExtractsLocalPartOfEmail() {
+        XCTAssertEqual(UsageFormatter.shortAccountName("ddhero0@gmail.com"), "ddhero0")
+        XCTAssertEqual(UsageFormatter.shortAccountName("  User.Name@Example.com \n"), "User.Name")
+        XCTAssertEqual(UsageFormatter.shortAccountName("alice"), "alice")
+        XCTAssertNil(UsageFormatter.shortAccountName("   "))
+        XCTAssertNil(UsageFormatter.shortAccountName("@example.com"))
+    }
 }

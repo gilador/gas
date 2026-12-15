@@ -73,6 +73,7 @@ final class GeminiAuthReaderTests: XCTestCase {
         try write(try Fixtures.data("gemini_oauth_creds"))
         let auth = try reader().readGeminiAuth()
         XCTAssertEqual(auth.accessToken, "SECRET-MARKER-1")
+        XCTAssertEqual(auth.accountEmail, "user@example.com")
         XCTAssertEqual(auth.expiresAt?.timeIntervalSince1970 ?? 0, 1_767_628_550.809, accuracy: 0.001)
         XCTAssertEqual(auth.accountFingerprint.count, 64)
     }
@@ -119,9 +120,12 @@ final class GeminiAuthReaderTests: XCTestCase {
         XCTAssertEqual(queriedAccounts, ["antigravity-unified"])
         XCTAssertEqual(auth.accessToken, "SECRET-MARKER-UNIFIED")
         XCTAssertEqual(auth.source, .antigravity)
+        XCTAssertEqual(auth.accountEmail, "Unified@Example.com")
         XCTAssertEqual(auth.expiresAt, ISO8601DateFormatter().date(from: "2026-12-15T10:00:00Z"))
         XCTAssertEqual(auth.accountFingerprint.count, 64)
         XCTAssertFalse(auth.accountFingerprint.contains("SECRET-MARKER"))
+        XCTAssertFalse(auth.description.contains("SECRET-MARKER"))
+        XCTAssertFalse(auth.description.contains("Unified@Example.com"))
     }
 
     func testReadsAntigravityKeychainBase64AheadOfGeminiCLIFile() throws {
