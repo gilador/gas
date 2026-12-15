@@ -56,6 +56,8 @@ final class SetupStateTests: XCTestCase {
         XCTAssertNil(CLITool.gemini.installerURL)
         XCTAssertTrue(CLITool.gemini.installCommand.contains("gemini-cli"))
         XCTAssertEqual(CLITool.gemini.loginArguments, [])
+        XCTAssertEqual(CLITool.gemini.loginArguments(for: "/opt/homebrew/bin/agy"), ["login"])
+        XCTAssertEqual(CLITool.gemini.loginArguments(for: "/opt/homebrew/bin/gemini"), [])
     }
 
     func testGrokAndGeminiCheckLoginWithoutRunningTheCLI() {

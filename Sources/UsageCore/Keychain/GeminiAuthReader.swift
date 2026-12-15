@@ -42,6 +42,7 @@ public protocol GeminiAuthReader: Sendable {
 
 public struct FileGeminiAuthReader: GeminiAuthReader {
     static let antigravityKeychainService = "gemini"
+    static let antigravityKeychainAccounts = ["antigravity-unified", "antigravity"]
     static let antigravityKeychainAccount = "antigravity"
     static let keychainService = "gemini-cli-oauth"
     static let keychainAccount = "main-account"
@@ -115,13 +116,15 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
     public func readGeminiAuth() throws -> GeminiAuth {
         var keychainDenied = false
 
-        switch queryKeychain(service: Self.antigravityKeychainService, account: Self.antigravityKeychainAccount) {
-        case .found(let data):
-            return try GeminiCredentials.parseAntigravityKeychain(data, fallbackAccount: activeAccount())
-        case .denied:
-            keychainDenied = true
-        case .notFound:
-            break
+        for account in Self.antigravityKeychainAccounts {
+            switch queryKeychain(service: Self.antigravityKeychainService, account: account) {
+            case .found(let data):
+                return try GeminiCredentials.parseAntigravityKeychain(data, fallbackAccount: activeAccount())
+            case .denied:
+                keychainDenied = true
+            case .notFound:
+                break
+            }
         }
 
         do {

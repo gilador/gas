@@ -2,10 +2,11 @@ import Foundation
 
 public enum SignInScript {
     public static func text(for tool: CLITool, executable: String, marker: String) -> String {
-        let command = ([executable] + tool.loginArguments).map(quoted).joined(separator: " ")
+        let command = ([executable] + tool.loginArguments(for: executable)).map(quoted).joined(separator: " ")
         let binURL = URL(fileURLWithPath: executable)
         let binDir = binURL.deletingLastPathComponent().path
-        let label = tool == .gemini && binURL.lastPathComponent == "agy" ? "Antigravity CLI" : tool.displayName
+        let isAntigravity = tool == .gemini && (binURL.lastPathComponent == "agy" || binURL.lastPathComponent == "antigravity")
+        let label = isAntigravity ? "Antigravity CLI" : tool.displayName
         let pathLine = tool == .gemini ? "export PATH=\(quoted(binDir)):/opt/homebrew/bin:/usr/local/bin:\"$PATH\"\n" : ""
         return """
         #!/bin/zsh

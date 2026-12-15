@@ -85,7 +85,8 @@ final class GeminiAuthReaderTests: XCTestCase {
         let keychainJSON = #"{"serverName":"main-account","token":{"accessToken":"SECRET-MARKER-KC","refreshToken":"SECRET-MARKER-REFRESH","expiresAt":1767628550809}}"#
         let auth = try reader(keychainRunner: { executable, args in
             XCTAssertEqual(executable.path, "/usr/bin/security")
-            if args == ["find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"] {
+            if args == ["find-generic-password", "-s", "gemini", "-a", "antigravity-unified", "-w"]
+                || args == ["find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"] {
                 return (44, Data())
             }
             XCTAssertEqual(args, ["find-generic-password", "-s", "gemini-cli-oauth", "-a", "main-account", "-w"])
@@ -96,12 +97,42 @@ final class GeminiAuthReaderTests: XCTestCase {
         XCTAssertEqual(auth.expiresAt?.timeIntervalSince1970 ?? 0, 1_767_628_550.809, accuracy: 0.001)
     }
 
+    func testReadsAntigravityUnifiedKeychainAheadOfLegacyAntigravity() throws {
+        try write(try Fixtures.data("gemini_oauth_creds"))
+        let unifiedJSON = #"{"auth_method":"consumer","id_token_email":"Unified@Example.com","token":{"access_token":"SECRET-MARKER-UNIFIED","refresh_token":"SECRET-MARKER-REFRESH","expiry":"2026-12-15T10:00:00Z"}}"#
+        let legacyJSON = #"{"auth_method":"consumer","id_token_email":"Legacy@Example.com","token":{"access_token":"SECRET-MARKER-LEGACY","refresh_token":"SECRET-MARKER-REFRESH","expiry":"2026-12-09T10:00:00Z"}}"#
+        let unifiedEncoded = "go-keyring-base64:" + Data(unifiedJSON.utf8).base64EncodedString()
+        let legacyEncoded = "go-keyring-base64:" + Data(legacyJSON.utf8).base64EncodedString()
+        var queriedAccounts: [String] = []
+        let auth = try reader(keychainRunner: { executable, args in
+            XCTAssertEqual(executable.path, "/usr/bin/security")
+            if args == ["find-generic-password", "-s", "gemini", "-a", "antigravity-unified", "-w"] {
+                queriedAccounts.append("antigravity-unified")
+                return (0, Data(unifiedEncoded.utf8))
+            }
+            if args == ["find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"] {
+                queriedAccounts.append("antigravity")
+                return (0, Data(legacyEncoded.utf8))
+            }
+            return (44, Data())
+        }).readGeminiAuth()
+        XCTAssertEqual(queriedAccounts, ["antigravity-unified"])
+        XCTAssertEqual(auth.accessToken, "SECRET-MARKER-UNIFIED")
+        XCTAssertEqual(auth.source, .antigravity)
+        XCTAssertEqual(auth.expiresAt, ISO8601DateFormatter().date(from: "2026-12-15T10:00:00Z"))
+        XCTAssertEqual(auth.accountFingerprint.count, 64)
+        XCTAssertFalse(auth.accountFingerprint.contains("SECRET-MARKER"))
+    }
+
     func testReadsAntigravityKeychainBase64AheadOfGeminiCLIFile() throws {
         try write(try Fixtures.data("gemini_oauth_creds"))
         let agyJSON = #"{"auth_method":"consumer","id_token_email":"User@Example.com","token":{"access_token":"SECRET-MARKER-AGY","refresh_token":"SECRET-MARKER-REFRESH","expiry":"2026-12-09T10:00:00Z"}}"#
         let encoded = "go-keyring-base64:" + Data(agyJSON.utf8).base64EncodedString()
         let auth = try reader(keychainRunner: { executable, args in
             XCTAssertEqual(executable.path, "/usr/bin/security")
+            if args == ["find-generic-password", "-s", "gemini", "-a", "antigravity-unified", "-w"] {
+                return (44, Data())
+            }
             XCTAssertEqual(args, ["find-generic-password", "-s", "gemini", "-a", "antigravity", "-w"])
             return (0, Data(encoded.utf8))
         }).readGeminiAuth()

@@ -33,7 +33,7 @@ struct DesktopPanelView: View {
             .onTapGesture(perform: onTap)
             .padding(horizontal ? EdgeInsets(top: 7, leading: 6, bottom: 7, trailing: 16)
                                 : EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-            .frame(width: horizontal ? nil : (extended ? 80 : 44), alignment: .topLeading)
+            .frame(width: horizontal ? nil : verticalWidth, alignment: .topLeading)
             .modifier(PanelGlass(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
             // A few points of slack keep a still click a tap that opens the menu.
@@ -48,6 +48,14 @@ struct DesktopPanelView: View {
             .onPreferenceChange(EdgeFrameKey.self) { edgeFrame = $0 }
             .opacity(1 - 0.9 * panelTransparency)
             .environment(\.colorScheme, .dark)
+    }
+
+    private var verticalWidth: CGFloat {
+        guard extended else { return 44 }
+        let hasTwoBars = viewModel.visibleSnapshots.contains {
+            $0.sessionLimit != nil && $0.weeklyLimit != nil
+        }
+        return hasTwoBars ? 80 : 44
     }
 
     private var controlsVisible: Bool { pointer.location != nil }
@@ -103,7 +111,7 @@ struct DesktopPanelView: View {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
                 if index > 0 {
                     Rectangle().fill(.white.opacity(0.15))
-                        .frame(width: horizontal ? 1 : (extended ? 54 : 26), height: horizontal ? 26 : 1)
+                        .frame(width: horizontal ? 1 : (verticalWidth > 44 ? 54 : 26), height: horizontal ? 26 : 1)
                 }
                 ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
                                   lowFuel: viewModel.lowFuelTime(snapshot.provider, now: Date()) != nil,

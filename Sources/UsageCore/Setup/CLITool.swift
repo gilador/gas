@@ -62,6 +62,16 @@ public enum CLITool: String, CaseIterable {
         }
     }
 
+    public func loginArguments(for executable: String) -> [String] {
+        if self == .gemini {
+            let name = URL(fileURLWithPath: executable).lastPathComponent
+            if name == "agy" || name == "antigravity" {
+                return ["login"]
+            }
+        }
+        return loginArguments
+    }
+
     public var loginCheck: LoginCheck {
         switch self {
         case .claude: return .command(["auth", "status"])
