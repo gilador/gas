@@ -13,14 +13,17 @@ public struct GeminiAuth: Sendable, Equatable, CustomStringConvertible, CustomDe
     public let accountFingerprint: String
     public let source: GeminiAuthSource
     public let accountEmail: String?
+    public let accountTrack: String?
 
     public init(accessToken: String, expiresAt: Date?, accountFingerprint: String,
-                source: GeminiAuthSource = .geminiCLI, accountEmail: String? = nil) {
+                source: GeminiAuthSource = .geminiCLI, accountEmail: String? = nil,
+                accountTrack: String? = nil) {
         self.accessToken = accessToken
         self.expiresAt = expiresAt
         self.accountFingerprint = accountFingerprint
         self.source = source
         self.accountEmail = accountEmail
+        self.accountTrack = accountTrack
     }
 
     public var description: String {
@@ -321,6 +324,7 @@ enum GeminiCredentials {
             }
         }
 
+        let authMethod: String?
         let idTokenEmail: String?
         let email: String?
         let account: String?
@@ -330,6 +334,7 @@ enum GeminiCredentials {
         let expiry: FlexibleExpiry?
 
         enum CodingKeys: String, CodingKey {
+            case authMethod = "auth_method"
             case idTokenEmail = "id_token_email"
             case email
             case account
@@ -381,12 +386,15 @@ enum GeminiCredentials {
         let resolvedEmail = nonEmptyEmail.map { "email:\($0.lowercased())" }
         let resolvedFallback = fallbackAccount.map { "email:\($0)" }
         let account = idToken.flatMap(jwtAccount) ?? resolvedEmail ?? resolvedFallback
+        let rawTrack = payload.authMethod?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let accountTrack = (rawTrack == "business" || rawTrack == "enterprise") ? "business" : "consumer"
         return GeminiAuth(accessToken: token,
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.antigravityKeychainService)::\(FileGeminiAuthReader.antigravityKeychainAccount)",
                                                           account: account),
                           source: .antigravity,
-                          accountEmail: displayEmail)
+                          accountEmail: displayEmail,
+                          accountTrack: accountTrack)
     }
 
     static func parseFile(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {

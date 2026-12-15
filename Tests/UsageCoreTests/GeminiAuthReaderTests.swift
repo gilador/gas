@@ -121,6 +121,7 @@ final class GeminiAuthReaderTests: XCTestCase {
         XCTAssertEqual(auth.accessToken, "SECRET-MARKER-UNIFIED")
         XCTAssertEqual(auth.source, .antigravity)
         XCTAssertEqual(auth.accountEmail, "Unified@Example.com")
+        XCTAssertEqual(auth.accountTrack, "consumer")
         XCTAssertEqual(auth.expiresAt, ISO8601DateFormatter().date(from: "2026-12-15T10:00:00Z"))
         XCTAssertEqual(auth.accountFingerprint.count, 64)
         XCTAssertFalse(auth.accountFingerprint.contains("SECRET-MARKER"))

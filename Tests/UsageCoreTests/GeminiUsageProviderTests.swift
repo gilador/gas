@@ -258,6 +258,8 @@ final class GeminiUsageProviderTests: XCTestCase {
         ])
         XCTAssertEqual(client.calls[0].headers["User-Agent"], GeminiUsageProvider.antigravityUserAgent)
         XCTAssertEqual(client.calls[1].headers["User-Agent"], GeminiUsageProvider.antigravityUserAgent)
+        XCTAssertEqual(client.calls[0].headers["X-Aicode-Account-Track"], "consumer")
+        XCTAssertEqual(client.calls[1].headers["X-Aicode-Account-Track"], "consumer")
 
         let second = try await gemini.fetch()
         XCTAssertEqual(second.snapshot.status, .ok)
@@ -330,5 +332,24 @@ final class GeminiUsageProviderTests: XCTestCase {
         XCTAssertEqual(outcome.snapshot.status, .stale(reason: "Open agy to renew its sign-in", fix: .signIn))
         XCTAssertFalse(outcome.requestSent)
         XCTAssertTrue(spy.calls.isEmpty)
+    }
+
+    func testAntigravitySendsBusinessAccountTrackWhenConfigured() async throws {
+        let summaryData = try Fixtures.data("antigravity_quota_summary")
+        let client = RoutingHTTPClient { call in
+            if call.url == GeminiHTTPClient.antigravityQuotaSummaryURL {
+                return (summaryData, 200, [:])
+            }
+            return (Data(), 404, [:])
+        }
+        let agyAuth = GeminiAuth(accessToken: "SECRET-MARKER-AGY",
+                                 expiresAt: now.addingTimeInterval(3600),
+                                 accountFingerprint: "agy-acct",
+                                 source: .antigravity,
+                                 accountTrack: "business")
+        let outcome = try await provider(.success(agyAuth), client: client, projectID: "agy-proj-1").fetch()
+        XCTAssertEqual(outcome.snapshot.status, .ok)
+        XCTAssertEqual(client.calls[0].headers["X-Aicode-Account-Track"], "business")
+        XCTAssertTrue(client.calls[0].headers["User-Agent"]?.contains("auth_method=business") == true)
     }
 }

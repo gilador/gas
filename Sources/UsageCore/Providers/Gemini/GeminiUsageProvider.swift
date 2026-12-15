@@ -9,14 +9,16 @@ public struct GeminiUsageProvider: UsageProvider {
     static let antigravityRenewReason = "Open agy to renew its sign-in"
     static let expiryMargin: TimeInterval = 60
 
-    static let antigravityUserAgent: String = {
+    static let antigravityUserAgent: String = antigravityUserAgent(authMethod: "consumer")
+
+    static func antigravityUserAgent(authMethod: String) -> String {
         #if arch(arm64)
         let arch = "arm64"
         #else
         let arch = "amd64"
         #endif
-        return "antigravity/cli/1.5.12 (aidev_client; os_type=darwin; arch=\(arch); cl=1010700967; auth_method=consumer)"
-    }()
+        return "antigravity/cli/1.5.30 (aidev_client; os_type=darwin; arch=\(arch); cl=1010700967; auth_method=\(authMethod))"
+    }
 
     private struct QuotaRequest: Encodable {
         let project: String?
@@ -110,7 +112,9 @@ public struct GeminiUsageProvider: UsageProvider {
             "Accept": "application/json"
         ]
         if auth.source == .antigravity {
-            headers["User-Agent"] = Self.antigravityUserAgent
+            let track = auth.accountTrack ?? "consumer"
+            headers["User-Agent"] = Self.antigravityUserAgent(authMethod: track)
+            headers["X-Aicode-Account-Track"] = track
         }
 
         let initialProject = configuredProjectID ?? projectCache.projectID(for: auth.accountFingerprint)
