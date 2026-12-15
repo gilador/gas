@@ -4,6 +4,7 @@ import UsageCore
 struct DesktopPanelView: View {
     static let horizontalKey = "panelHorizontal"
     static let extendedKey = "panelExtended"
+    static let showAccountKey = "panelShowAccount"
     /// The band along the top edge (right edge when horizontal) that holds the handle and flips the layout.
     private static let edgeThickness: CGFloat = 12
 

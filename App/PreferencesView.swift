@@ -12,6 +12,7 @@ struct PreferencesView: View {
     @AppStorage("warningThreshold") private var warningThreshold = 65.0
     @AppStorage("criticalThreshold") private var criticalThreshold = 85.0
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
+    @AppStorage(DesktopPanelView.showAccountKey) private var panelShowAccount = false
     @AppStorage(PanelSpaceScope.key) private var panelSpaceScopeRaw = PanelSpaceScope.allScreens.rawValue
     @AppStorage(DesktopPanelView.extendedKey) private var panelExtended = false
     @AppStorage(DesktopPanelView.horizontalKey) private var panelHorizontal = false
@@ -106,6 +107,8 @@ struct PreferencesView: View {
                 }
             }
             Section("Floating panel") {
+                Toggle("Show signed-in username", isOn: $panelShowAccount)
+                    .help("Show the signed-in account name under each provider icon on the floating panel.")
                 Picker("Show on", selection: $panelSpaceScopeRaw) {
                     ForEach(PanelSpaceScope.allCases, id: \.rawValue) { scope in
                         Text(scope.title).tag(scope.rawValue)

@@ -11,6 +11,7 @@ struct ProviderStripItem: View {
     var extended = false
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
+    @AppStorage(DesktopPanelView.showAccountKey) private var showAccount = false
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
 
     private static let barSize = CGSize(width: 8, height: 84)
@@ -92,7 +93,7 @@ struct ProviderStripItem: View {
     }
 
     private var shortAccount: String? {
-        guard snapshot.status != .needsSignIn, let accountName else { return nil }
+        guard showAccount, snapshot.status != .needsSignIn, let accountName else { return nil }
         return UsageFormatter.shortAccountName(accountName)
     }
 
@@ -303,7 +304,7 @@ struct ProviderStripItem: View {
             return line
         }
         if let status = statusText { lines.insert(status, at: 0) }
-        if snapshot.status != .needsSignIn, let accountName, !accountName.isEmpty {
+        if showAccount, snapshot.status != .needsSignIn, let accountName, !accountName.isEmpty {
             lines.insert(accountName, at: 0)
         }
         lines.append("Data from \(snapshot.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
