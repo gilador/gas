@@ -4,11 +4,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 DRY_RUN=0
+NO_WHATS_NEW=0
 VERSION=""
 for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
-    -h|--help) echo "usage: scripts/release.sh [--dry-run] [version]   (set GH_TOKEN to publish with another gh account)"; exit 0 ;;
+    --no-whats-new) NO_WHATS_NEW=1 ;;
+    -h|--help) echo "usage: scripts/release.sh [--dry-run] [--no-whats-new] [version]   (set GH_TOKEN to publish with another gh account)"; exit 0 ;;
     *) VERSION="$arg" ;;
   esac
 done
@@ -43,6 +45,9 @@ if [ -n "$LATEST_TAG" ]; then
   NEW_COMMITS=$(git rev-list --count "$RELEASED..main")
   [ "$NEW_COMMITS" -gt 0 ] || fail "main ($(git rev-parse --short main)) has no commits after $LATEST_TAG ($(git rev-parse --short "$RELEASED")); nothing new to release"
   SINCE="$NEW_COMMITS commit(s) after $LATEST_TAG"
+  if [ "$NO_WHATS_NEW" = 0 ]; then
+    scripts/check-whats-new.sh "$RELEASED" main || fail "update App/WhatsNew.swift (items and revision) in a pull request first. If no feature needs an entry, ask the owner, then add --no-whats-new."
+  fi
 fi
 
 CURRENT=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml | head -1)

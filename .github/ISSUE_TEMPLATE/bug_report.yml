@@ -29,13 +29,13 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: In gas, open Settings → Troubleshooting → Copy diagnostics, and paste it here. It holds no tokens.
+      description: In gas, open Settings → About → Copy diagnostics, and paste it here. It holds no tokens.
       render: text
   - type: input
     id: version
     attributes:
       label: gas version
-      description: Settings → Updates shows it.
+      description: Settings → General shows it.
       placeholder: "1.0.33"
     validations:
       required: true

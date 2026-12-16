@@ -16,3 +16,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0008](0008-fast-sampling-near-empty.md) | A provider close to empty may be sampled every 2 minutes | Accepted |
 | [0009](0009-reset-line-can-show-time-left.md) | The reset line can show the time left instead of the date | Accepted |
 | [0010](0010-anonymous-analytics.md) | gas sends an anonymous daily check-in, and details only by opt-in | Accepted |
+| [0014](0014-settings-sidebar-scrolls-one-page.md) | The Settings sidebar scrolls one page, and a clicked item stays highlighted | Accepted |
