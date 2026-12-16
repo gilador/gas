@@ -4,6 +4,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 
 ## Build and test
 
+- Layout: shared Swift logic in `Sources/`, the Mac app in `Mac/`, the Windows app in `Windows/` (it arrives with its own pull request).
 - Core logic is in the SwiftPM package `UsageCore`. Run its tests with `swift test`.
 - Build the app with:
   ```bash
@@ -12,7 +13,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 - To run a Debug test copy, sign it ad-hoc **without** the hardened runtime: `codesign --force --deep --sign - build/Build/Products/Debug/AgentUsageApp.app`. With `--options runtime`, dyld rejects the Debug dylib and the app crashes at launch.
 - Write the test first for logic in `UsageCore`, watch it fail, then make it pass. Keep all tests passing.
 - Larger features get a spec in `docs/superpowers/specs/` and a plan in `docs/superpowers/plans/` before code.
-- A change that users can see is not done until What's new covers it. Add the entry in the same branch, before the owner gets a test copy, without being asked. On the Mac it is `App/WhatsNew.swift`: the items of the next release, and `revision` raised once per release. Windows has its own list. A feature that needs no entry, such as a new icon, says so in its pull request.
+- A change that users can see is not done until What's new covers it. Add the entry in the same branch, before the owner gets a test copy, without being asked. On the Mac it is `Mac/App/WhatsNew.swift`: the items of the next release, and `revision` raised once per release. Windows has its own list. A feature that needs no entry, such as a new icon, says so in its pull request.
 - A decision that shapes how gas looks or works, or that is easy to undo by accident, gets an ADR in `docs/adr/` (see `docs/adr/index.md`). Read the related ADRs before changing such behavior.
 
 ## Code style

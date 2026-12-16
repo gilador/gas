@@ -46,7 +46,7 @@ if [ -n "$LATEST_TAG" ]; then
   [ "$NEW_COMMITS" -gt 0 ] || fail "main ($(git rev-parse --short main)) has no commits after $LATEST_TAG ($(git rev-parse --short "$RELEASED")); nothing new to release"
   SINCE="$NEW_COMMITS commit(s) after $LATEST_TAG"
   if [ "$NO_WHATS_NEW" = 0 ]; then
-    scripts/check-whats-new.sh "$RELEASED" main || fail "update App/WhatsNew.swift (items and revision) in a pull request first. If no feature needs an entry, ask the owner, then add --no-whats-new."
+    scripts/check-whats-new.sh "$RELEASED" main || fail "update Mac/App/WhatsNew.swift (items and revision) in a pull request first. If no feature needs an entry, ask the owner, then add --no-whats-new."
   fi
 fi
 
