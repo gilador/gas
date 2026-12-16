@@ -4,6 +4,9 @@ import ServiceManagement
 import UsageCore
 
 struct PreferencesView: View {
+    static let defaultSize = NSSize(width: 580, height: 640)
+    static let minimumSize = NSSize(width: 540, height: 360)
+
     @ObservedObject var viewModel: UsageViewModel
     let onSetup: () -> Void
     let onWhatsNew: () -> Void
@@ -19,6 +22,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @StateObject private var scroller = SettingsScroller()
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var copiedDiagnostics = false
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
@@ -30,8 +34,17 @@ struct PreferencesView: View {
     @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
 
     var body: some View {
+        HStack(spacing: 0) {
+            SettingsSidebar(scroller: scroller)
+            Divider()
+            page
+        }
+        .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+    }
+
+    private var page: some View {
         Form {
-            Section("Updates") {
+            section(.general) {
                 Toggle("Check for updates automatically", isOn: $checkForUpdates)
                 HStack {
                     Button("Check for updates") { Task { await updates.check(manual: true) } }
@@ -44,8 +57,13 @@ struct PreferencesView: View {
                         Text(updateStatus).font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                Toggle("Launch at login", isOn: $launchAtLogin)
+                    .onChange(of: launchAtLogin) { _, enabled in
+                        try? (enabled ? SMAppService.mainApp.register()
+                                      : SMAppService.mainApp.unregister())
+                    }
             }
-            Section("Display") {
+            section(.display) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Slider(value: $menuBarFontSize, in: MenuBarSize.range, step: 1) { Text("Menu bar size") }
@@ -64,11 +82,8 @@ struct PreferencesView: View {
                     set: { usageDisplayRaw = ($0 ? UsageDisplayMode.remaining : .used).rawValue }))
                 Toggle("Show time left until reset", isOn: $showResetCountdown)
                 Toggle("Show pace forecast", isOn: $showTimeToEmpty)
-                Toggle("Double bars", isOn: $panelExtended)
-                    .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
-                Toggle("Horizontal panel", isOn: $panelHorizontal)
             }
-            Section("Providers") {
+            section(.providers) {
                 ForEach(ProviderID.displayOrder, id: \.self) { provider in
                     Toggle(isOn: binding(for: provider)) {
                         HStack(spacing: 6) {
@@ -84,7 +99,7 @@ struct PreferencesView: View {
                     .help("When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out.")
                 Button("Set up providers…", action: onSetup)
             }
-            Section("Notifications") {
+            section(.notifications) {
                 NotificationPermissionRow(notifications: viewModel.notifications)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
@@ -103,7 +118,10 @@ struct PreferencesView: View {
                     Slider(value: Binding(get: { criticalThreshold }, set: { criticalThreshold = $0.rounded() }), in: 15...100)
                 }
             }
-            Section("Floating panel") {
+            section(.floatingPanel) {
+                Toggle("Double bars", isOn: $panelExtended)
+                    .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
+                Toggle("Horizontal panel", isOn: $panelHorizontal)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Transparency")
@@ -114,14 +132,7 @@ struct PreferencesView: View {
                                           set: { panelTransparency = ((1 - $0) * 20).rounded() / 20 }), in: 0...1)
                 }
             }
-            Section {
-                Toggle("Launch at login", isOn: $launchAtLogin)
-                    .onChange(of: launchAtLogin) { _, enabled in
-                        try? (enabled ? SMAppService.mainApp.register()
-                                      : SMAppService.mainApp.unregister())
-                    }
-            }
-            Section("Privacy") {
+            section(.privacy) {
                 Toggle("Send an anonymous daily check-in", isOn: Binding(
                     get: { !analyticsDisabled },
                     set: { on in
@@ -137,10 +148,7 @@ struct PreferencesView: View {
                     .disabled(analyticsDisabled)
                 Link("What gas sends", destination: PrivacyNotice.telemetryURL)
             }
-            Section("Troubleshooting") {
-                Button(copiedDiagnostics ? "Copied — paste it into a message" : "Copy diagnostics", action: copyDiagnostics)
-            }
-            Section("About") {
+            section(.about) {
                 Text("gas is free and open source, made for the community 🫶")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -160,6 +168,7 @@ struct PreferencesView: View {
                     .buttonStyle(.link)
                 Button("What's new", action: onWhatsNew)
                     .buttonStyle(.link)
+                Button(copiedDiagnostics ? "Copied — paste it into a message" : "Copy diagnostics", action: copyDiagnostics)
                 Text(versionText)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -172,8 +181,16 @@ struct PreferencesView: View {
                 Spacer()
             }
         }
-        .padding(20)
         .formStyle(.grouped)
+    }
+
+    private func section<Content: View>(_ section: SettingsSection, @ViewBuilder content: () -> Content) -> some View {
+        Section {
+            content()
+        } header: {
+            Text(section.title)
+                .background(SettingsSectionMarker(section: section, scroller: scroller))
+        }
     }
 
     private func openFeedback(_ kind: FeedbackKind) {
@@ -241,6 +258,7 @@ private struct NotificationPermissionRow: View {
             Spacer()
             if notifications.permission == .denied || notifications.permission == .notDetermined {
                 Button("Open Notification Settings") { notifications.openSystemSettings() }
+                    .fixedSize()
             }
         }
         .task { await notifications.refreshPermission() }
