@@ -9,11 +9,11 @@ FEATURES=$(git log --reverse --format=%s "$1..$2" | { grep -E '^feat(\([^)]*\))?
 [ -n "$FEATURES" ] || exit 0
 
 revision() {
-  { git show "$1:App/WhatsNew.swift" 2>/dev/null || true; } | sed -n 's/.*static let revision = \([0-9][0-9]*\).*/\1/p' | head -1
+  { git show "$1:Mac/App/WhatsNew.swift" 2>/dev/null || git show "$1:App/WhatsNew.swift" 2>/dev/null || true; } | sed -n 's/.*static let revision = \([0-9][0-9]*\).*/\1/p' | head -1
 }
 OLD=$(revision "$1")
 NEW=$(revision "$2")
-[ -n "$NEW" ] || { echo "check-whats-new.sh: no revision found in App/WhatsNew.swift at $2" >&2; exit 1; }
+[ -n "$NEW" ] || { echo "check-whats-new.sh: no revision found in Mac/App/WhatsNew.swift at $2" >&2; exit 1; }
 [ "$NEW" -le "${OLD:-0}" ] || exit 0
 
 echo "What's new is still at revision $NEW, but these features are new:" >&2
