@@ -16,7 +16,7 @@ final class ReleaseClientTests: XCTestCase {
     }
 
     func testParsesTheLatestRelease() throws {
-        let info = try ReleaseClient.parse(release())
+        let info = try ReleaseClient.parse(release(), platform: .macOS)
         XCTAssertEqual(info.version, AppVersion("1.0.24"))
         XCTAssertEqual(info.pageURL.absoluteString, "https://github.com/gilador/gas/releases/tag/v1.0.24")
         XCTAssertEqual(info.pkgURL.absoluteString, "https://github.com/gilador/gas/releases/download/v1.0.24/gas-1.0.24.pkg")
@@ -24,17 +24,17 @@ final class ReleaseClientTests: XCTestCase {
     }
 
     func testDraftsAndPrereleasesAreIgnored() throws {
-        XCTAssertThrowsError(try ReleaseClient.parse(release { $0["draft"] = true })) {
+        XCTAssertThrowsError(try ReleaseClient.parse(release { $0["draft"] = true }, platform: .macOS)) {
             XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
         }
-        XCTAssertThrowsError(try ReleaseClient.parse(release { $0["prerelease"] = true })) {
+        XCTAssertThrowsError(try ReleaseClient.parse(release { $0["prerelease"] = true }, platform: .macOS)) {
             XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
         }
     }
 
     func testAReleaseWithoutAChecksumIsUnusable() throws {
         let data = try release { self.setAsset("gas-1.0.24.pkg.sha256", url: nil, in: &$0) }
-        XCTAssertThrowsError(try ReleaseClient.parse(data)) {
+        XCTAssertThrowsError(try ReleaseClient.parse(data, platform: .macOS)) {
             XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
         }
     }
@@ -43,7 +43,7 @@ final class ReleaseClientTests: XCTestCase {
         for url in ["https://github.com/someone/gas/releases/download/v1.0.24/gas-1.0.24.pkg",
                     "http://github.com/gilador/gas/releases/download/v1.0.24/gas-1.0.24.pkg"] {
             let data = try release { self.setAsset("gas-1.0.24.pkg", url: url, in: &$0) }
-            XCTAssertThrowsError(try ReleaseClient.parse(data), url) {
+            XCTAssertThrowsError(try ReleaseClient.parse(data, platform: .macOS), url) {
                 XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
             }
         }
@@ -51,25 +51,95 @@ final class ReleaseClientTests: XCTestCase {
 
     func testATagThatIsNotAVersionIsUnusable() throws {
         for tag in ["nightly", "v1.0.25-beta"] {
-            XCTAssertThrowsError(try ReleaseClient.parse(release { $0["tag_name"] = tag }), tag) {
+            XCTAssertThrowsError(try ReleaseClient.parse(release { $0["tag_name"] = tag }, platform: .macOS), tag) {
                 XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
             }
         }
     }
 
     func testBadJSONIsUnreadable() {
-        XCTAssertThrowsError(try ReleaseClient.parse(Data("not json".utf8))) {
+        XCTAssertThrowsError(try ReleaseClient.parse(Data("not json".utf8), platform: .macOS)) {
             XCTAssertEqual($0 as? ReleaseCheckError, .unreadable)
         }
     }
 
     func testLatestSendsTheHeadersAndReturnsTheRelease() async throws {
         let spy = SpyHTTPClient(data: try Fixtures.data("github_release"), statusCode: 200)
-        let info = try await ReleaseClient(httpClient: spy, appVersion: "1.0.23").latest()
+        let info = try await ReleaseClient(httpClient: spy, appVersion: "1.0.23", platform: .macOS).latest()
         XCTAssertEqual(info.version, AppVersion("1.0.24"))
         XCTAssertEqual(spy.calls.first?.url, ReleaseClient.latestURL)
         XCTAssertEqual(spy.calls.first?.headers["Accept"], "application/vnd.github+json")
         XCTAssertEqual(spy.calls.first?.headers["User-Agent"], "gas/1.0.23")
+    }
+
+    private let download = "https://github.com/gilador/gas/releases/download/v1.0.24/"
+
+    private func windowsRelease(macAssets: Bool = true) throws -> Data {
+        try release {
+            if !macAssets { $0["assets"] = [] }
+            self.setAsset("gas-1.0.24-windows-x64.exe", url: self.download + "gas-1.0.24-windows-x64.exe", in: &$0)
+            self.setAsset("gas-1.0.24-windows-x64.exe.sha256", url: self.download + "gas-1.0.24-windows-x64.exe.sha256", in: &$0)
+        }
+    }
+
+    func testWindowsPicksTheInstallerAndItsChecksum() throws {
+        let info = try ReleaseClient.parse(windowsRelease(macAssets: false), platform: .windows)
+        XCTAssertEqual(info.version, AppVersion("1.0.24"))
+        XCTAssertEqual(info.pageURL.absoluteString, "https://github.com/gilador/gas/releases/tag/v1.0.24")
+        XCTAssertEqual(info.pkgURL.absoluteString, download + "gas-1.0.24-windows-x64.exe")
+        XCTAssertEqual(info.checksumURL.absoluteString, download + "gas-1.0.24-windows-x64.exe.sha256")
+    }
+
+    func testEachSystemPicksItsOwnAssetFromAReleaseWithBoth() throws {
+        let data = try windowsRelease()
+        XCTAssertEqual(try ReleaseClient.parse(data, platform: .macOS).pkgURL.lastPathComponent, "gas-1.0.24.pkg")
+        XCTAssertEqual(try ReleaseClient.parse(data, platform: .windows).pkgURL.lastPathComponent, "gas-1.0.24-windows-x64.exe")
+    }
+
+    func testAMacOnlyReleaseIsUnusableOnWindows() throws {
+        XCTAssertThrowsError(try ReleaseClient.parse(release(), platform: .windows)) {
+            XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
+        }
+    }
+
+    func testAWindowsOnlyReleaseIsUnusableOnMacOS() throws {
+        XCTAssertThrowsError(try ReleaseClient.parse(windowsRelease(macAssets: false), platform: .macOS)) {
+            XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
+        }
+    }
+
+    func testAWindowsReleaseWithoutAChecksumIsUnusable() throws {
+        let data = try windowsRelease(macAssets: false)
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        setAsset("gas-1.0.24-windows-x64.exe.sha256", url: nil, in: &json)
+        XCTAssertThrowsError(try ReleaseClient.parse(JSONSerialization.data(withJSONObject: json), platform: .windows)) {
+            XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
+        }
+    }
+
+    func testWindowsRejectsInstallersFromOtherRepos() throws {
+        let data = try release {
+            $0["assets"] = []
+            self.setAsset("gas-1.0.24-windows-x64.exe", url: "https://github.com/someone/gas/releases/download/v1.0.24/gas-1.0.24-windows-x64.exe", in: &$0)
+            self.setAsset("gas-1.0.24-windows-x64.exe.sha256", url: self.download + "gas-1.0.24-windows-x64.exe.sha256", in: &$0)
+        }
+        XCTAssertThrowsError(try ReleaseClient.parse(data, platform: .windows)) {
+            XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
+        }
+    }
+
+    func testTheDefaultPlatformIsTheRunningSystem() {
+        #if os(Windows)
+        XCTAssertEqual(ReleasePlatform.current, .windows)
+        #else
+        XCTAssertEqual(ReleasePlatform.current, .macOS)
+        #endif
+    }
+
+    func testLatestUsesThePlatformItWasGiven() async throws {
+        let spy = SpyHTTPClient(data: try windowsRelease(), statusCode: 200)
+        let info = try await ReleaseClient(httpClient: spy, appVersion: "1.0.23", platform: .windows).latest()
+        XCTAssertEqual(info.pkgURL.lastPathComponent, "gas-1.0.24-windows-x64.exe")
     }
 
     func testLatestMapsHTTPErrors() async {

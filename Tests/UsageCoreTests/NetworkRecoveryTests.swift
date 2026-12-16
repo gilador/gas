@@ -1,6 +1,9 @@
 import Foundation
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class NetworkRecoveryTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 10_000)

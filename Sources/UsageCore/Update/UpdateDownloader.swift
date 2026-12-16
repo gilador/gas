@@ -1,5 +1,7 @@
-import CryptoKit
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum UpdateDownloadError: Error, Equatable {
     case download(String)
@@ -59,7 +61,7 @@ public struct UpdateDownloader: Sendable {
     }
 
     static func sha256Hex(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        Hashing.sha256(data).map { String(format: "%02x", $0) }.joined()
     }
 
     public static let urlSessionFetch: Fetch = { url in

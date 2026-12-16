@@ -1,0 +1,150 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "footerText" : "Updated now · Next refresh in 5 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "providers" : [
+    {
+      "ageText" : "now",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "headlineLimitId" : "session",
+      "helpText" : "Session (5h) · 72% left\nData from Dec 16, 12:00 PM",
+      "id" : "claude",
+      "limits" : [
+        {
+          "barFraction" : 0.72,
+          "barLetter" : "h",
+          "displayPercent" : 72,
+          "helpText" : "Session (5h): 72% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "72% left",
+          "percentUsed" : 28,
+          "severity" : "normal",
+          "shortPercentText" : "72%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+          "session"
+        ],
+        "frontLimitId" : "session",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "72%",
+        "percentText" : "72%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      }
+    }
+  ],
+  "refresh" : {
+    "inFlight" : true,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "launchAtLogin" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : true,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "setup" : {
+    "busy" : true,
+    "doneLabel" : "Done",
+    "needsAttention" : false,
+    "openRequest" : 0,
+    "rows" : [
+      {
+        "busy" : false,
+        "buttons" : [
+
+        ],
+        "kind" : "ready",
+        "name" : "Claude",
+        "needsAttention" : false,
+        "provider" : "claude",
+        "statusText" : "Ready",
+        "title" : "Claude — ready",
+        "tone" : "ready"
+      },
+      {
+        "busy" : true,
+        "buttons" : [
+
+        ],
+        "kind" : "installing",
+        "name" : "OpenAI",
+        "needsAttention" : false,
+        "provider" : "openai",
+        "statusText" : "Installing…",
+        "title" : "OpenAI",
+        "tone" : "normal"
+      }
+    ],
+    "subtitle" : "Connect the tools gas uses to read your usage.",
+    "title" : "Set up providers"
+  },
+  "tray" : {
+    "dot" : false,
+    "lowFuel" : false,
+    "providerId" : "claude",
+    "severity" : "normal",
+    "text" : "72",
+    "tooltip" : "gas\nClaude: 72% left\nOpenAI: —"
+  },
+  "type" : "state"
+}

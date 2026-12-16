@@ -19,3 +19,5 @@ STATUS.md
 
 marketing/
 scripts/posthog-key.local
+Windows/**/bin/
+Windows/**/obj/

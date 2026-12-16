@@ -1,5 +1,8 @@
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 private final class FakeTransport: AnalyticsTransport, @unchecked Sendable {
     var status = 200

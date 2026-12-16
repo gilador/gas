@@ -1,0 +1,233 @@
+{
+  "alerts" : {
+    "active" : true,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10,
+    "endsAt" : "2026-12-16T12:00:10Z"
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "helpText" : "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "footerText" : "Updated now · Next refresh in 2 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "providers" : [
+    {
+      "ageText" : "30s ago",
+      "dataFromText" : "Data from Dec 16, 11:59 AM",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:59:30Z",
+      "helpText" : "Not logged in. Run /login in Claude Code.\nData from Dec 16, 11:59 AM",
+      "id" : "claude",
+      "limits" : [
+
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:04:30Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+
+        ],
+        "minimizedLowFuel" : false,
+        "minimizedText" : "—",
+        "percentText" : "—"
+      },
+      "placeholderLabels" : [
+        "Session (5h)",
+        "Weekly"
+      ],
+      "status" : {
+        "kind" : "needsSignIn",
+        "message" : "Not logged in. Run /login in Claude Code.",
+        "offersSetup" : true,
+        "offersSignIn" : true,
+        "tone" : "warning"
+      }
+    },
+    {
+      "ageText" : "now",
+      "alert" : {
+        "badge" : "critical",
+        "critical" : true,
+        "lowFuel" : true,
+        "startedAt" : "2026-12-16T12:00:00Z"
+      },
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "headlineLimitId" : "session",
+      "helpText" : "Session (5h) · 90% used · resets at 2pm\nWeekly · 70% used · resets on Tuesday at 12pm\nData from Dec 16, 12:00 PM",
+      "id" : "openai",
+      "limits" : [
+        {
+          "barFraction" : 0.9,
+          "barLetter" : "h",
+          "displayPercent" : 90,
+          "helpText" : "Session (5h): 90% used",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : true,
+          "lowFuelHint" : "Empty in 10m at this pace",
+          "palette" : "orange",
+          "percentText" : "90%",
+          "percentUsed" : 90,
+          "resetHint" : "2 hours left",
+          "resetText" : "Resets at 2pm",
+          "resetsAt" : "2026-12-16T14:00:00Z",
+          "severity" : "warning",
+          "shortPercentText" : "90%"
+        },
+        {
+          "barFraction" : 0.7,
+          "barLetter" : "w",
+          "displayPercent" : 70,
+          "helpText" : "Weekly: 70% used",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "70%",
+          "percentUsed" : 70,
+          "resetHint" : "6 days left",
+          "resetText" : "Resets on Tuesday at 12pm",
+          "resetsAt" : "2026-12-22T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "70%"
+        }
+      ],
+      "lowFuel" : true,
+      "lowFuelText" : "10m",
+      "name" : "OpenAI",
+      "nextRefreshAt" : "2026-12-16T12:01:50Z",
+      "nextRefreshText" : "in 2 mins",
+      "panel" : {
+        "backLimitId" : "session",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "weekly_all",
+        "minimizedLowFuel" : true,
+        "minimizedText" : "10m",
+        "percentText" : "90%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    },
+    {
+      "ageText" : "1h ago",
+      "dataFromText" : "Data from Dec 16, 11:00 AM",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:00:00Z",
+      "headlineLimitId" : "monthly",
+      "helpText" : "Rate limited — next try in 25 mins\nMonthly (Grok CLI) · 64% used · resets on Dec 25 at 12pm\nData from Dec 16, 11:00 AM",
+      "id" : "xai",
+      "limits" : [
+        {
+          "barFraction" : 0.64,
+          "barLetter" : "",
+          "displayPercent" : 64,
+          "helpText" : "Monthly (Grok CLI): 64% used",
+          "id" : "monthly",
+          "label" : "Monthly (Grok CLI)",
+          "lowFuel" : false,
+          "palette" : "purple",
+          "percentText" : "64%",
+          "percentUsed" : 64,
+          "purpleLevel" : 0.64,
+          "resetHint" : "9 days left",
+          "resetText" : "Resets on Dec 25 at 12pm",
+          "resetsAt" : "2026-12-25T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "64%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "xAI",
+      "nextRefreshAt" : "2026-12-16T12:25:00Z",
+      "nextRefreshText" : "in 25 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+          "monthly"
+        ],
+        "frontLimitId" : "monthly",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "64%",
+        "percentText" : "64%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "status" : {
+        "kind" : "rateLimited",
+        "message" : "Rate limited — next try in 25 mins",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "warning",
+        "until" : "2026-12-16T12:25:00Z"
+      }
+    }
+  ],
+  "refresh" : {
+    "inFlight" : true,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : 1200,
+    "desktopPanelOriginY" : 40,
+    "launchAtLogin" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : true,
+    "renewClaudeToken" : true,
+    "setupShown" : false,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : false,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "used",
+    "warningThreshold" : 65
+  },
+  "tray" : {
+    "dot" : false,
+    "lowFuel" : true,
+    "providerId" : "openai",
+    "severity" : "warning",
+    "text" : "90",
+    "tooltip" : "gas\nClaude: — (not logged in)\nOpenAI: empty in 10m\nxAI: 64% used (rate limited)"
+  },
+  "type" : "state"
+}

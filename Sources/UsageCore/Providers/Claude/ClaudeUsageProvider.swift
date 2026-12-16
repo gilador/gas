@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 public struct ClaudeUsageProvider: UsageProvider {
@@ -121,7 +120,7 @@ public struct ClaudeUsageProvider: UsageProvider {
     }
 
     private static func fingerprint(of token: ClaudeToken) -> String {
-        SHA256.hash(data: Data(token.accessToken.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
+        Hashing.sha256(Data(token.accessToken.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
     }
 
     private func notSent(_ now: Date, _ status: FetchStatus) -> FetchOutcome {

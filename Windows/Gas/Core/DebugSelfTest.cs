@@ -1,0 +1,247 @@
+#if DEBUG
+using System.Windows;
+using System.Windows.Interop;
+using System.Windows.Media;
+using Gas.Native;
+using Gas.Panel;
+
+namespace Gas.Core;
+
+internal static class DebugSelfTest
+{
+    public static void MaybeRun(TrayApp tray)
+    {
+        var mode = Environment.GetEnvironmentVariable("GAS_UI_SELFTEST");
+        if (string.IsNullOrWhiteSpace(mode)) return;
+        Func<TrayApp, Task> scenario = mode == "setup" ? RunSetup : Run;
+        _ = RunLogged(tray, scenario);
+    }
+
+    private static async Task RunLogged(TrayApp tray, Func<TrayApp, Task> scenario)
+    {
+        try
+        {
+            await scenario(tray);
+        }
+        catch (Exception error)
+        {
+            UiLog.Write($"selftest: failed {error}");
+            tray.Quit();
+        }
+    }
+
+    private static async Task Run(TrayApp tray)
+    {
+        var session = tray.Session;
+        await Until(() => session.State is { Providers.Count: > 0 }, TimeSpan.FromSeconds(30));
+        await Task.Delay(1500);
+        var topRight = CheckPanel(tray, "start", null);
+
+        tray.OpenSettings();
+        UiLog.Write($"selftest: settings window open={tray.SettingsWindow?.IsVisible == true}");
+        tray.OpenSettings();
+        UiLog.Write($"selftest: settings reopened, windows={Application.Current.Windows.OfType<Settings.SettingsWindow>().Count()}");
+
+        var model = tray.Settings;
+        await Flip(tray, SettingKeys.ShowTimeToEmpty);
+        await Flip(tray, SettingKeys.PanelExtended, () => CheckPanel(tray, "extended", topRight));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => CheckPanel(tray, "horizontal", topRight));
+        await Flip(tray, SettingKeys.PanelExtended, () => Flip(tray, SettingKeys.PanelHorizontal, () => CheckPanel(tray, "horizontal extended", topRight)));
+        await Flip(tray, SettingKeys.PanelMinimized, () => CheckPanel(tray, "minimized", topRight));
+        await Flip(tray, SettingKeys.PanelMinimized, () => Flip(tray, SettingKeys.PanelHorizontal, () => CheckPanel(tray, "minimized horizontal", topRight)));
+        await Flip(tray, SettingKeys.PanelExtended, () => Flip(tray, SettingKeys.PanelMinimized, () => CheckPanel(tray, "minimized extended", topRight)));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => Flip(tray, SettingKeys.PanelExtended, () => Flip(tray, SettingKeys.PanelMinimized, () => CheckPanel(tray, "minimized horizontal extended", topRight))));
+        await CheckClicks(tray, "vertical", topRight);
+        await Flip(tray, SettingKeys.PanelMinimized, () => CheckClicks(tray, "minimized", topRight));
+        await Flip(tray, SettingKeys.PanelExtended, () => CheckClicks(tray, "extended", topRight));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => CheckClicks(tray, "horizontal", topRight));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => Flip(tray, SettingKeys.PanelExtended, () => CheckClicks(tray, "horizontal extended", topRight)));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => Flip(tray, SettingKeys.PanelMinimized, () => CheckClicks(tray, "horizontal minimized", topRight)));
+        await Flip(tray, SettingKeys.LaunchAtLogin);
+
+        var warning = SettingValues.Number(session.State?.Settings, SettingKeys.WarningThreshold, 65);
+        for (var value = 66; value <= 72; value++) model.Warning.Update(value);
+        model.Warning.Complete(72);
+        var echoed = await Until(() => SettingValues.Number(session.State?.Settings, SettingKeys.WarningThreshold, 0) == 72, TimeSpan.FromSeconds(5));
+        UiLog.Write($"selftest: warningThreshold 72 echoed={echoed}");
+        model.Warning.Complete(warning);
+        await Until(() => SettingValues.Number(session.State?.Settings, SettingKeys.WarningThreshold, 0) == warning, TimeSpan.FromSeconds(5));
+
+        var last = session.State!.AvailableProviders.Where(provider => provider.Enabled).ToList();
+        foreach (var provider in last.Skip(1)) model.SetProviderEnabled(provider.Id, false);
+        await Task.Delay(800);
+        var only = session.State!.AvailableProviders.Single(provider => provider.Id == last[0].Id);
+        UiLog.Write($"selftest: only {only.Id} enabled, canDisable={only.CanDisable}");
+        model.SetProviderEnabled(only.Id, false);
+        await Task.Delay(800);
+        UiLog.Write($"selftest: refused disable shows enabled={model.Providers.Single(provider => provider.Id == only.Id).Enabled}");
+        foreach (var provider in last.Skip(1)) model.SetProviderEnabled(provider.Id, true);
+        await Task.Delay(800);
+
+        tray.SettingsWindow?.Close();
+        await Task.Delay(1500);
+        CheckPanel(tray, "hold", topRight);
+        await CheckSavedPosition(tray);
+        await CheckPopup(tray, "tray", () => tray.Popup.Open(null));
+        await CheckPopup(tray, "beside panel", () => tray.Popup.ToggleBeside(tray.Panel.WindowRectPx, below: false));
+        var hold = int.TryParse(Environment.GetEnvironmentVariable("GAS_UI_SELFTEST_HOLD"), out var seconds) ? seconds : 3;
+        await Task.Delay(TimeSpan.FromSeconds(hold));
+        UiLog.Write("selftest: done");
+        tray.Quit();
+    }
+
+    private static async Task RunSetup(TrayApp tray)
+    {
+        var session = tray.Session;
+        session.Sent += command => UiLog.Write($"selftest: sent {command.Encode()}");
+        var shown = await Until(() => SettingValues.Bool(session.State?.Settings, SettingKeys.SetupShown, false), TimeSpan.FromSeconds(60));
+        UiLog.Write($"selftest: first run setupShown={shown} firstRunGone={session.State?.FirstRun is null} setupWindowOpen={tray.SetupWindow?.IsVisible == true}");
+        tray.SetupWindow?.Close();
+        await Task.Delay(500);
+
+        session.Hooks.OpenSetup!.Invoke();
+        UiLog.Write($"selftest: hook opened setup window={tray.SetupWindow?.IsVisible == true} windows={Application.Current.Windows.OfType<Setup.SetupWindow>().Count()}");
+        var checking = await Until(() => session.State?.Setup?.Rows.Any(row => row.Kind == "checking") == true, TimeSpan.FromSeconds(3));
+        UiLog.Write($"selftest: after setupInspect rows checking={checking}");
+        var settled = await Until(() => session.State?.Setup is { Busy: false } setup && setup.Rows.All(row => row.Kind != "checking"), TimeSpan.FromSeconds(30));
+        LogRows(tray, $"settled={settled}");
+
+        var openai = session.State!.Setup!.Rows.Single(row => row.Provider == "openai");
+        tray.HandleSetupButton(openai, "dontUse");
+        var off = await Until(() => Row(tray, "openai")?.Kind == "turnedOff", TimeSpan.FromSeconds(10));
+        LogRows(tray, $"dontUse turnedOff={off} enabled={SettingValues.Bool(session.State?.Settings, SettingKeys.ProviderEnabled("openai"), true)}");
+        tray.HandleSetupButton(Row(tray, "openai")!, "use");
+        var on = await Until(() => Row(tray, "openai")?.Kind is { } kind && kind != "turnedOff" && kind != "checking", TimeSpan.FromSeconds(30));
+        LogRows(tray, $"use back={on} enabled={SettingValues.Bool(session.State?.Settings, SettingKeys.ProviderEnabled("openai"), false)}");
+
+        tray.SetupWindow?.Close();
+        await Task.Delay(500);
+        UiLog.Write($"selftest: setup window closed={tray.SetupWindow is null}");
+        UiLog.Write("selftest: done");
+        tray.Quit();
+    }
+
+    private static Protocol.SetupRow? Row(TrayApp tray, string provider) =>
+        tray.Session.State?.Setup?.Rows.FirstOrDefault(row => row.Provider == provider);
+
+    private static void LogRows(TrayApp tray, string label)
+    {
+        var rows = tray.Session.State?.Setup?.Rows ?? [];
+        var text = string.Join("; ", rows.Select(row => $"{row.Provider}={row.Kind}[{string.Join(",", row.Buttons.Select(button => button.Id))}]"));
+        UiLog.Write($"selftest: setup {label} rows {text}");
+    }
+
+    private static Task Flip(TrayApp tray, string key, Action? whileFlipped = null) =>
+        Flip(tray, key, () =>
+        {
+            whileFlipped?.Invoke();
+            return Task.CompletedTask;
+        });
+
+    private static async Task Flip(TrayApp tray, string key, Func<Task> whileFlipped)
+    {
+        var settings = tray.Session.State?.Settings;
+        var before = SettingValues.Bool(settings, key, false);
+        tray.Settings.SetBool(key, !before);
+        var echoed = await Until(() => SettingValues.Bool(tray.Session.State?.Settings, key, before) == !before, TimeSpan.FromSeconds(5));
+        UiLog.Write($"selftest: {key} {before}->{!before} echoed={echoed}");
+        await Task.Delay(700);
+        await whileFlipped();
+        tray.Settings.SetBool(key, before);
+        var back = await Until(() => SettingValues.Bool(tray.Session.State?.Settings, key, !before) == before, TimeSpan.FromSeconds(5));
+        UiLog.Write($"selftest: {key} back to {before} echoed={back}");
+        await Task.Delay(500);
+    }
+
+    private static async Task CheckClicks(TrayApp tray, string layout, Point topRight)
+    {
+        await CheckClick(tray, layout, "pill", tray.Panel.PillClicked, SettingKeys.PanelMinimized, SettingKeys.PanelHorizontal, topRight);
+        await CheckClick(tray, layout, "strip", tray.Panel.EdgeClicked, SettingKeys.PanelHorizontal, SettingKeys.PanelMinimized, topRight);
+    }
+
+    private static async Task CheckClick(TrayApp tray, string layout, string target, Action click, string flips, string keeps, Point topRight)
+    {
+        var start = SettingValues.Bool(tray.Session.State?.Settings, flips, false);
+        var kept = SettingValues.Bool(tray.Session.State?.Settings, keeps, false);
+        foreach (var expected in new[] { !start, start })
+        {
+            click();
+            var echoed = await Until(() => SettingValues.Bool(tray.Session.State?.Settings, flips, !expected) == expected, TimeSpan.FromSeconds(5));
+            await Task.Delay(700);
+            var otherKept = SettingValues.Bool(tray.Session.State?.Settings, keeps, !kept) == kept;
+            UiLog.Write($"selftest: {target} click [{layout}] {flips}->{expected} echoed={echoed} {keeps}Kept={otherKept}");
+            if (!echoed || !otherKept) UiLog.Write($"selftest: FAIL {target} click [{layout}]");
+            CheckPanel(tray, $"{target} click {layout} {flips}={expected}", topRight);
+        }
+    }
+    private static Point CheckPanel(TrayApp tray, string label, Point? topRight)
+    {
+        var panel = tray.Panel;
+        var window = panel.Window;
+        if (window is null)
+        {
+            UiLog.Write($"selftest: FAIL panel[{label}] has no window");
+            return default;
+        }
+        window.UpdateLayout();
+        var rect = panel.WindowRectPx;
+        var content = window.ContentSizePx;
+        var fits = Math.Abs(rect.Width - content.Width) <= 1 && Math.Abs(rect.Height - content.Height) <= 1;
+        var corner = new Point(rect.Right, rect.Top);
+        var kept = topRight is not { } expected || (Math.Abs(expected.X - corner.X) <= 1 && Math.Abs(expected.Y - corner.Y) <= 1);
+        var settings = tray.Session.State?.Settings;
+        var saved = SettingValues.OptionalNumber(settings, SettingKeys.PanelOriginX) is { } x && SettingValues.OptionalNumber(settings, SettingKeys.PanelOriginY) is { } y
+            ? new Point(x, y)
+            : (Point?)null;
+        var placed = (saved ?? PanelPlacement.Default(rect.Size, WindowNative.Screens())) == rect.TopLeft;
+        UiLog.Write($"selftest: panel[{label}] visible={panel.IsVisible} glass={window.Glass} rect={rect.X},{rect.Y},{rect.Width},{rect.Height} content={content.Width}x{content.Height} fits={fits} topRight={corner.X},{corner.Y} kept={kept} saved={saved?.ToString() ?? "none"} placed={placed}");
+        if (!fits || !kept || !placed) UiLog.Write($"selftest: FAIL panel[{label}]");
+        return corner;
+    }
+
+    private static async Task CheckSavedPosition(TrayApp tray)
+    {
+        var session = tray.Session;
+        var origin = new Point(1200, 600);
+        foreach (var command in PanelDrag.SaveCommands(origin)) session.Send(command);
+        await Until(() => SettingValues.OptionalNumber(session.State?.Settings, SettingKeys.PanelOriginY) == origin.Y, TimeSpan.FromSeconds(5));
+        tray.Settings.SetBool(SettingKeys.ShowDesktopPanel, false);
+        await Until(() => !tray.Panel.IsVisible, TimeSpan.FromSeconds(5));
+        tray.Settings.SetBool(SettingKeys.ShowDesktopPanel, true);
+        await Until(() => tray.Panel.IsVisible, TimeSpan.FromSeconds(5));
+        await Task.Delay(700);
+        var topRight = CheckPanel(tray, "saved", null);
+        await Flip(tray, SettingKeys.PanelExtended, () => CheckPanel(tray, "saved extended", topRight));
+        await Flip(tray, SettingKeys.PanelHorizontal, () => CheckPanel(tray, "saved horizontal", topRight));
+        await Flip(tray, SettingKeys.PanelMinimized, () => CheckPanel(tray, "saved minimized", topRight));
+        CheckPanel(tray, "saved back", topRight);
+    }
+
+    private static async Task CheckPopup(TrayApp tray, string label, Action open)
+    {
+        var popup = tray.Popup;
+        await Task.Delay(400);
+        open();
+        await Task.Delay(700);
+        popup.UpdateLayout();
+        var rect = WindowNative.WindowRectPx(new WindowInteropHelper(popup).Handle);
+        var dpi = VisualTreeHelper.GetDpi(popup);
+        var content = new Size(Math.Round(popup.View.DesiredSize.Width * dpi.DpiScaleX), Math.Round(popup.View.DesiredSize.Height * dpi.DpiScaleY));
+        var fits = popup.IsVisible && Math.Abs(rect.Width - content.Width) <= 1 && Math.Abs(rect.Height - content.Height) <= 1;
+        UiLog.Write($"selftest: popup[{label}] visible={popup.IsVisible} rect={rect.X},{rect.Y},{rect.Width},{rect.Height} content={content.Width}x{content.Height} fits={fits}");
+        if (!fits) UiLog.Write($"selftest: FAIL popup[{label}]");
+        popup.HidePopup();
+    }
+
+    private static async Task<bool> Until(Func<bool> condition, TimeSpan timeout)
+    {
+        var end = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < end)
+        {
+            if (condition()) return true;
+            await Task.Delay(50);
+        }
+        return condition();
+    }
+}
+#endif

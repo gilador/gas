@@ -1,5 +1,8 @@
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class RetryAfterTests: XCTestCase {
     private let now = ISO8601DateFormatter().date(from: "2026-10-21T07:23:00Z")!

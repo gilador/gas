@@ -1,5 +1,8 @@
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class UsageLogTests: XCTestCase {
     private let marker = "sk-test-SECRET-MARKER-0123456789abcdef"

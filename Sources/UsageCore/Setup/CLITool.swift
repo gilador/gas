@@ -91,11 +91,15 @@ public enum CLITool: String, CaseIterable {
     public func parseLoginStatus(output: String, exitCode: Int32?) -> LoginStatus {
         switch self {
         case .claude:
-            guard exitCode == 0,
-                  let data = output.data(using: .utf8),
+            guard let data = output.data(using: .utf8),
                   let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
                   let loggedIn = json["loggedIn"] as? Bool else { return .unknown }
-            return loggedIn ? .loggedIn : .loggedOut
+            // Newer Claude Code exits 1 when it reports a logged-out account.
+            switch (loggedIn, exitCode) {
+            case (true, 0): return .loggedIn
+            case (false, 0), (false, 1): return .loggedOut
+            default: return .unknown
+            }
         case .codex:
             switch exitCode {
             case 0: return .loggedIn

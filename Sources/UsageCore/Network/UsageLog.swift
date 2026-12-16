@@ -1,5 +1,10 @@
 import Foundation
+#if canImport(os)
 import os
+#endif
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class LineBuffer: @unchecked Sendable {
     private let capacity: Int
@@ -18,7 +23,9 @@ final class LineBuffer: @unchecked Sendable {
 }
 
 public enum UsageLog {
+    #if canImport(os)
     private static let network = Logger(subsystem: "com.gilad.agentusage", category: "network")
+    #endif
     private static let recent = LineBuffer(capacity: 50)
     private static let secretPatterns = [
         #"Bearer\s+\S+"#,
@@ -50,7 +57,7 @@ public enum UsageLog {
         }
     }
 
-    static func redact(_ line: String) -> String {
+    public static func redact(_ line: String) -> String {
         secretPatterns.reduce(line) { text, pattern in
             pattern.stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text),
                                              withTemplate: "[redacted]")
@@ -61,7 +68,9 @@ public enum UsageLog {
 
     private static func record(_ line: String) {
         let safe = redact(line)
+        #if canImport(os)
         network.log("\(safe, privacy: .public)")
+        #endif
         recent.append("\(ISO8601DateFormatter().string(from: Date())) \(safe)")
     }
 }

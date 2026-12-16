@@ -13,6 +13,26 @@ public enum ReleaseCheckError: Error, Equatable {
     case noUsableRelease
 }
 
+enum ReleasePlatform: Sendable, Equatable {
+    case macOS
+    case windows
+
+    static var current: ReleasePlatform {
+        #if os(Windows)
+        return .windows
+        #else
+        return .macOS
+        #endif
+    }
+
+    func installerName(_ version: AppVersion) -> String {
+        switch self {
+        case .macOS: return "gas-\(version).pkg"
+        case .windows: return "gas-\(version)-windows-x64.exe"
+        }
+    }
+}
+
 public struct ReleaseClient: Sendable {
     public static let latestURL = URL(string: "https://api.github.com/repos/gilador/gas/releases/latest")!
     static let pagePrefix = "https://github.com/gilador/gas/"
@@ -20,10 +40,16 @@ public struct ReleaseClient: Sendable {
 
     private let httpClient: UsageHTTPClient
     private let userAgent: String
+    private let platform: ReleasePlatform
 
     public init(httpClient: UsageHTTPClient, appVersion: String) {
+        self.init(httpClient: httpClient, appVersion: appVersion, platform: .current)
+    }
+
+    init(httpClient: UsageHTTPClient, appVersion: String, platform: ReleasePlatform) {
         self.httpClient = httpClient
         self.userAgent = "gas/\(appVersion)"
+        self.platform = platform
     }
 
     public func latest() async throws -> ReleaseInfo {
@@ -32,17 +58,17 @@ public struct ReleaseClient: Sendable {
             "User-Agent": userAgent
         ])
         guard response.statusCode == 200 else { throw ReleaseCheckError.http(response.statusCode) }
-        return try Self.parse(data)
+        return try Self.parse(data, platform: platform)
     }
 
-    static func parse(_ data: Data) throws -> ReleaseInfo {
+    static func parse(_ data: Data, platform: ReleasePlatform) throws -> ReleaseInfo {
         guard let release = try? JSONDecoder().decode(GitHubRelease.self, from: data) else {
             throw ReleaseCheckError.unreadable
         }
         guard !release.draft, !release.prerelease, let version = AppVersion(release.tagName) else {
             throw ReleaseCheckError.noUsableRelease
         }
-        let pkgName = "gas-\(version).pkg"
+        let pkgName = platform.installerName(version)
         func download(_ name: String) -> URL? {
             guard let asset = release.assets.first(where: { $0.name == name }),
                   asset.browserDownloadURL.hasPrefix(downloadPrefix) else { return nil }

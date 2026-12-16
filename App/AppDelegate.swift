@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import UsageCore
 
@@ -33,6 +34,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         let defaults = UserDefaults.standard
         let freshInstall = !defaults.bool(forKey: "setupShown")
+        #if !DEBUG
+        if freshInstall { try? SMAppService.mainApp.register() }
+        #endif
         let showWhatsNew = {
             let lastSeen = defaults.object(forKey: WhatsNew.seenKey) as? Int
             if WhatsNewDecision.shouldShow(lastSeen: lastSeen, latest: WhatsNew.revision, freshInstall: false) {

@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public protocol UsageHTTPClient: Sendable {
     func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse)

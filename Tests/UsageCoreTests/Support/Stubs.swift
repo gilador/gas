@@ -1,5 +1,8 @@
 import Foundation
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 struct StubTokenReader: TokenReader, @unchecked Sendable {
     let result: Result<ClaudeToken, Error>

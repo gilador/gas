@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public protocol AnalyticsTransport: Sendable {
     func post(_ url: URL, body: Data) async throws -> HTTPURLResponse

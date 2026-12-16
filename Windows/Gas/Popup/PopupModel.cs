@@ -1,0 +1,166 @@
+using System.Windows;
+using System.Windows.Media;
+using Gas.Core;
+using Gas.Engine;
+using Gas.Protocol;
+using Gas.Theme;
+
+namespace Gas.Popup;
+
+public sealed record PopupModel
+{
+    public string? Banner { get; init; }
+    public bool Loading { get; init; }
+    public IReadOnlyList<ProviderView> Providers { get; init; } = [];
+    public string? FooterText { get; init; }
+    public bool RefreshEnabled { get; init; }
+    public string RefreshTip { get; init; } = "Refresh now";
+    public bool SettingsAvailable { get; init; }
+    public bool PanelToggleAvailable { get; init; }
+    public bool PanelToggleOn { get; init; }
+
+    public static PopupModel Build(GasSession session, ThemePalette theme, DateTimeOffset now)
+    {
+        var state = session.State;
+        var stale = session.IsStale(now);
+        var running = session.EngineStatus.Kind == EngineStatusKind.Running;
+        return Build(state, session.EngineStatus, stale, running, session.Hooks, theme, now);
+    }
+
+    public static PopupModel Build(
+        StateMessage? state,
+        EngineStatus status,
+        bool stale,
+        bool engineRunning,
+        UiHooks hooks,
+        ThemePalette theme,
+        DateTimeOffset now)
+    {
+        var banner = ConnectionText.Banner(status, state is not null, stale, state?.GeneratedAt, now);
+        var refresh = state?.Refresh;
+        var panelOn = state is not null
+            && state.Settings.TryGetValue("showDesktopPanel", out var panel)
+            && panel.ValueKind == System.Text.Json.JsonValueKind.True;
+        return new PopupModel
+        {
+            Banner = banner,
+            Loading = state is null || state.Loading,
+            Providers = state is null
+                ? []
+                : state.Providers.Select((provider, index) => ProviderView.Build(provider, index == 0, theme)).ToList(),
+            FooterText = state?.FooterText,
+            RefreshEnabled = engineRunning && refresh is { InFlight: false, ManualAllowed: true },
+            RefreshTip = refresh is { ManualAllowed: false, ManualWaitText: { } wait } ? wait : "Refresh now",
+            SettingsAvailable = hooks.OpenSettings is not null,
+            PanelToggleAvailable = hooks.HasFloatingPanel,
+            PanelToggleOn = panelOn,
+        };
+    }
+}
+
+public sealed record ProviderView
+{
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public bool IsFirst { get; init; }
+    public ImageSource? IconMask { get; init; }
+    public string? IconGlyph { get; init; }
+    public Brush IconBrush { get; init; } = Brushes.Transparent;
+    public double IconScale { get; init; } = 1;
+    public IReadOnlyList<LimitView> Rows { get; init; } = [];
+    public bool RowsDimmed { get; init; }
+    public string? StatusMessage { get; init; }
+    public string StatusGlyph { get; init; } = "";
+    public Brush StatusBrush { get; init; } = Brushes.Transparent;
+    public bool StatusOverlay { get; init; }
+    public bool StatusInline { get; init; }
+    public string? DataFromText { get; init; }
+    public string? EmptyText { get; init; }
+    public bool OffersSignIn { get; init; }
+    public bool OffersSetup { get; init; }
+
+    public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme)
+    {
+        var hasStatus = provider.Status.Kind != "ok" && !string.IsNullOrEmpty(provider.Status.Message);
+        var hasLimits = provider.Limits.Count > 0;
+        var rows = hasLimits
+            ? provider.Limits.Select(limit => LimitView.Build(limit, theme)).ToList()
+            : provider.PlaceholderLabels.Select(label => LimitView.Placeholder(label, theme)).ToList();
+        return new ProviderView
+        {
+            Id = provider.Id,
+            Name = provider.Name,
+            IsFirst = isFirst,
+            IconMask = ProviderIcons.Mask(provider.Id),
+            IconGlyph = ProviderIcons.Mask(provider.Id) is null ? ProviderIcons.Glyph(provider.Id, provider.Name) : null,
+            IconBrush = provider.Id == "claude" ? theme.ClaudeTint : theme.Text,
+            IconScale = provider.Id == "claude" ? 1.3 : 1,
+            Rows = rows,
+            RowsDimmed = hasStatus && hasLimits,
+            StatusMessage = hasStatus ? provider.Status.Message : null,
+            StatusGlyph = StatusGlyphFor(provider.Status.Kind),
+            StatusBrush = theme.Tone(provider.Status.Tone),
+            StatusOverlay = hasStatus && hasLimits,
+            StatusInline = hasStatus && !hasLimits,
+            DataFromText = hasStatus ? provider.DataFromText : null,
+            EmptyText = !hasStatus && !hasLimits ? provider.EmptyText : null,
+            OffersSignIn = provider.Status.OffersSignIn,
+            OffersSetup = !provider.Status.OffersSignIn && provider.Status.OffersSetup,
+        };
+    }
+
+    public static string StatusGlyphFor(string kind) => kind switch
+    {
+        "stale" => "",
+        "needsSignIn" => "",
+        "accessDenied" => "",
+        "rateLimited" => "",
+        "error" => "",
+        _ => "",
+    };
+}
+
+public sealed record LimitView
+{
+    public string Label { get; init; } = "";
+    public string PercentText { get; init; } = "";
+    public string? ForecastText { get; init; }
+    public GridLength Fill { get; init; } = new(0, GridUnitType.Star);
+    public GridLength Rest { get; init; } = new(1, GridUnitType.Star);
+    public Brush BarBrush { get; init; } = Brushes.Transparent;
+    public Brush LabelBrush { get; init; } = Brushes.Transparent;
+    public string? ResetText { get; init; }
+    public string? ResetHint { get; init; }
+    public bool LowFuel { get; init; }
+    public string? LowFuelHint { get; init; }
+    public Brush LowFuelBrush { get; init; } = Brushes.Transparent;
+    public string? HelpText { get; init; }
+
+    public static LimitView Build(LimitState limit, ThemePalette theme)
+    {
+        var fraction = Math.Clamp(double.IsFinite(limit.BarFraction) ? limit.BarFraction : 0, 0, 1);
+        return new LimitView
+        {
+            Label = limit.Label,
+            PercentText = limit.PercentText,
+            ForecastText = string.IsNullOrEmpty(limit.ForecastText) ? null : limit.ForecastText,
+            Fill = new GridLength(fraction, GridUnitType.Star),
+            Rest = new GridLength(1 - fraction, GridUnitType.Star),
+            BarBrush = theme.Bar(limit.Palette, limit.PurpleLevel),
+            LabelBrush = theme.Text,
+            ResetText = limit.ResetText,
+            ResetHint = string.IsNullOrEmpty(limit.ResetHint) ? null : limit.ResetHint,
+            LowFuel = limit.LowFuel,
+            LowFuelHint = limit.LowFuelHint,
+            LowFuelBrush = theme.OrangeText,
+            HelpText = limit.HelpText,
+        };
+    }
+
+    public static LimitView Placeholder(string label, ThemePalette theme) => new()
+    {
+        Label = label,
+        PercentText = "—",
+        LabelBrush = theme.SecondaryText,
+    };
+}

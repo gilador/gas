@@ -1,0 +1,4 @@
+{
+  "text" : "gas 1.0.40 · Windows 10.0.26200 · 2026-12-16T12:00:00Z\n\n== Sign-in files (presence only)\nClaude Code · ~/.claude/.credentials.json · not found\nCodex CLI · ~/.codex/auth.json · found\n\n== State\n{\n  \"lastRequests\" : {\n\n  },\n  \"snapshots\" : [\n\n  ]\n}\n\n== Requests since launch (newest last)\n2026-12-16T11:55:00Z openai HTTP 200 ok retry-after=- bytes=512",
+  "type" : "diagnostics"
+}

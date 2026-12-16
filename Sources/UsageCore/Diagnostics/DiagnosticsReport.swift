@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Security)
 import Security
+#endif
 
 public struct KeychainEntrySummary: Equatable, Sendable {
     public let service: String
@@ -10,6 +12,18 @@ public struct KeychainEntrySummary: Equatable, Sendable {
         self.service = service
         self.account = account
         self.modified = modified
+    }
+}
+
+public struct CredentialFileSummary: Equatable, Sendable {
+    public let client: String
+    public let path: String
+    public let exists: Bool
+
+    public init(client: String, path: String, exists: Bool) {
+        self.client = client
+        self.path = path
+        self.exists = exists
     }
 }
 
@@ -40,6 +54,18 @@ public enum DiagnosticsReport {
         return lines.joined(separator: "\n")
     }
 
+    public static func render(appVersion: String, system: String, osVersion: String, now: Date,
+                              credentialFiles: [CredentialFileSummary],
+                              board: UsageBoard, recentLog: [String]) -> String {
+        var lines = ["gas \(appVersion) · \(system) \(osVersion) · \(iso(now))", "", "== Sign-in files (presence only)"]
+        for file in credentialFiles {
+            lines.append("\(file.client) · \(file.path) · \(file.exists ? "found" : "not found")")
+        }
+        lines += ["", "== State", boardJSON(board), "", "== Requests since launch (newest last)"]
+        lines += recentLog.isEmpty ? ["no requests since launch"] : recentLog
+        return lines.joined(separator: "\n")
+    }
+
     private static func boardJSON(_ board: UsageBoard) -> String {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -50,6 +76,7 @@ public enum DiagnosticsReport {
     private static func iso(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 }
 
+#if canImport(Security)
 public enum ClaudeKeychainEntries {
     /// Attributes only, so no Keychain prompt; newest change first.
     public static func list() -> [KeychainEntrySummary] {
@@ -68,3 +95,4 @@ public enum ClaudeKeychainEntries {
         .sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
     }
 }
+#endif

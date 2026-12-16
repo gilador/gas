@@ -1,6 +1,9 @@
 import XCTest
 import Foundation
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class GrokStubProtocol: URLProtocol {
     struct Reply {
@@ -70,6 +73,9 @@ final class GrokHTTPClientTests: XCTestCase {
     }
 
     func testRedirectIsNotFollowed() async throws {
+        #if os(Windows)
+        throw XCTSkip("FoundationNetworking traps when a URLProtocol stub reports a redirect; GrokHTTPClientLoopbackTests covers it")
+        #endif
         GrokStubProtocol.reply = .init(status: 302, redirectTo: URL(string: "https://attacker.example.com/collect")!)
         let (_, response) = try await client.get(billing, headers: ["Authorization": "Bearer SECRET-MARKER-1"])
         XCTAssertEqual(response.statusCode, 302)

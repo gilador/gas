@@ -24,6 +24,9 @@ final class SignInScriptTests: XCTestCase {
     }
 
     func testScriptWritesTheMarkerOnlyWhenTheLoginSucceeds() throws {
+        #if os(Windows)
+        throw XCTSkip("Runs the script with /bin/zsh")
+        #endif
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("SignInScriptTests-\(UUID().uuidString)/it's here", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -58,6 +61,9 @@ final class SignInScriptTests: XCTestCase {
     }
 
     func testZshReadsQuotedPathsBackUnchanged() throws {
+        #if os(Windows)
+        throw XCTSkip("Runs the script with /bin/zsh")
+        #endif
         let paths = ["/Users/me/My Tools/claude", "/Users/o'neil/bin/claude", "/tmp/a''b/$(touch x)/`id`/$HOME/\\n/\"q\"",
                      "/tmp/line\nbreak/claude", "'", "''"]
         for options in ["", "setopt RC_QUOTES; "] {

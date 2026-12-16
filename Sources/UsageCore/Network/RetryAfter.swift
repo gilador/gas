@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 enum RetryAfter {
     static func seconds(from response: HTTPURLResponse, now: Date = Date()) -> TimeInterval {

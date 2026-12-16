@@ -1,6 +1,9 @@
 import Foundation
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class CodexAuthIntegrationTests: XCTestCase {
     func testLiveFetchIsOkOrNeedsSignIn() async throws {

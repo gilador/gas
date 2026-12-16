@@ -1,0 +1,8 @@
+{
+  "body" : "Critical gas limit reached (85%).",
+  "id" : "openai#session#critical",
+  "level" : "critical",
+  "provider" : "openai",
+  "title" : "OpenAI · Session (5h) at 91%",
+  "type" : "notify"
+}

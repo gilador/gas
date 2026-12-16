@@ -1,3 +1,4 @@
+#if canImport(Security)
 import Foundation
 import XCTest
 @testable import UsageCore
@@ -18,3 +19,4 @@ final class KeychainTokenReaderIntegrationTests: XCTestCase {
         }
     }
 }
+#endif

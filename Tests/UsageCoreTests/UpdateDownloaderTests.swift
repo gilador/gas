@@ -1,4 +1,3 @@
-import CryptoKit
 import XCTest
 @testable import UsageCore
 
@@ -10,7 +9,7 @@ final class UpdateDownloaderTests: XCTestCase {
         checksumURL: URL(string: "https://github.com/gilador/gas/releases/download/v1.0.24/gas-1.0.24.pkg.sha256")!)
     private let pkg = Data("installer bytes".utf8)
 
-    private var digest: String { SHA256.hash(data: pkg).map { String(format: "%02x", $0) }.joined() }
+    private let digest = "e34210a6de4f653edf588301431c3d69a633638cbf587345cc50a7fed9f38f4c"
 
     private func downloader(pkg: Data?, checksum: String?) -> (UpdateDownloader, URL) {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
