@@ -11,23 +11,27 @@ namespace Gas.Settings;
 
 public sealed class SettingsWindow : Window
 {
+    public const double DefaultWidth = 480 + SettingsPage.SidebarWidth;
+    public const double DefaultHeight = 720;
+    public const double MinimumWidth = 400 + SettingsPage.SidebarWidth;
+    public const double MinimumHeight = 360;
     private static readonly TimeSpan CopiedFor = TimeSpan.FromSeconds(3);
 
     private readonly SettingsModel _model;
     private readonly DispatcherTimer _echo;
     private readonly DispatcherTimer _copied;
-    private readonly ThemedScrollViewer _scroll;
+    private readonly SettingsPage _page;
     private ThemePalette _theme;
 
-    public SettingsWindow(SettingsModel model, ThemePalette theme)
+    public SettingsWindow(SettingsModel model, ThemePalette theme, SettingsPlace? place = null)
     {
         _model = model;
         _theme = theme;
         Title = "gas Settings";
-        Width = 480;
-        Height = 720;
-        MinWidth = 400;
-        MinHeight = 360;
+        Width = DefaultWidth;
+        Height = DefaultHeight;
+        MinWidth = MinimumWidth;
+        MinHeight = MinimumHeight;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         ResizeMode = ResizeMode.CanResize;
         try
@@ -35,9 +39,8 @@ public sealed class SettingsWindow : Window
             Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Gas;component/Assets/gas.ico", UriKind.Absolute));
         }
         catch (Exception error) when (error is IOException or NotSupportedException or UriFormatException) { }
-        View = new SettingsView();
-        _scroll = new ThemedScrollViewer(theme) { Content = View };
-        Content = _scroll;
+        _page = new SettingsPage(theme);
+        Content = _page;
         _echo = new DispatcherTimer(SettingsModel.EchoWait + TimeSpan.FromMilliseconds(100), DispatcherPriority.Background, (_, _) => OnEchoWait(), Dispatcher);
         _echo.Stop();
         _copied = new DispatcherTimer(CopiedFor, DispatcherPriority.Background, (_, _) =>
@@ -59,8 +62,10 @@ public sealed class SettingsWindow : Window
             Close();
         };
         SourceInitialized += (_, _) => WindowNative.UseDarkMode(new WindowInteropHelper(this).Handle, _theme.Kind == ThemeKind.Dark);
+        if (place is not null) Loaded += (_, _) => _page.Navigator.Restore(place);
         Closed += (_, _) =>
         {
+            _page.Navigator.Stop();
             _echo.Stop();
             _copied.Stop();
         };
@@ -68,7 +73,11 @@ public sealed class SettingsWindow : Window
         Render();
     }
 
-    public SettingsView View { get; }
+    public SettingsView View => _page.View;
+
+    public SettingsPage Page => _page;
+
+    public SettingsPlace Place => _page.Navigator.Place;
 
     public void Render() => View.Render(_model);
 
@@ -76,8 +85,7 @@ public sealed class SettingsWindow : Window
     {
         _theme = theme;
         Background = theme.WindowBackground;
-        _scroll.ApplyTheme(theme);
-        View.ApplyTheme(theme);
+        _page.ApplyTheme(theme);
         var handle = new WindowInteropHelper(this).Handle;
         if (handle != IntPtr.Zero) WindowNative.UseDarkMode(handle, theme.Kind == ThemeKind.Dark);
     }

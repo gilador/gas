@@ -30,6 +30,7 @@ public sealed class TrayApp : IDisposable
     private readonly ILoginItemStore _loginItems;
     private readonly SetupTriggers _setupTriggers = new();
     private SettingsWindow? _settingsWindow;
+    private SettingsPlace? _settingsPlace;
     private SetupWindow? _setupWindow;
     private ThemeKind _theme;
     private bool? _loginApplied;
@@ -118,7 +119,7 @@ public sealed class TrayApp : IDisposable
             open.BringToFront();
             return;
         }
-        var window = new SettingsWindow(_settings, ThemePalette.For(SystemTheme.Apps));
+        var window = new SettingsWindow(_settings, ThemePalette.For(SystemTheme.Apps), _settingsPlace);
         window.View.ShowSetup = Session.Hooks.OpenSetup is not null;
         window.View.SetupRequested += () => Session.Hooks.OpenSetup?.Invoke();
         window.View.CopyDiagnosticsRequested += () =>
@@ -127,6 +128,7 @@ public sealed class TrayApp : IDisposable
             Session.Send(new CopyDiagnosticsCommand());
         };
         window.View.LinkRequested += OpenLink;
+        window.Closing += (_, _) => _settingsPlace = window.Place;
         window.Closed += (_, _) =>
         {
             if (_settingsWindow == window) _settingsWindow = null;

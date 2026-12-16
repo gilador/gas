@@ -21,165 +21,175 @@
     </UserControl.Resources>
 
     <StackPanel Margin="24,2,24,24">
-        <TextBlock Text="Display" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <StackPanel>
+        <StackPanel x:Name="GeneralSection">
+            <TextBlock Text="General" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
                 <Grid Style="{StaticResource Row}">
                     <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Show remaining" Style="{StaticResource Gas.RowLabel}" />
-                    <CheckBox x:Name="ShowRemaining" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Click="OnShowRemaining"
-                              AutomationProperties.Name="Show remaining" />
+                    <TextBlock Text="Launch at login" Style="{StaticResource Gas.RowLabel}" />
+                    <CheckBox x:Name="LaunchAtLogin" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="launchAtLogin"
+                              Click="OnToggle" AutomationProperties.Name="Launch at login" />
                 </Grid>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Show time left until reset" Style="{StaticResource Gas.RowLabel}" />
-                    <CheckBox x:Name="ShowResetCountdown" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="showResetCountdown"
-                              Click="OnToggle" AutomationProperties.Name="Show time left until reset" />
-                </Grid>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Show pace forecast" Style="{StaticResource Gas.RowLabel}" />
-                    <CheckBox x:Name="ShowTimeToEmpty" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="showTimeToEmpty"
-                              Click="OnToggle" AutomationProperties.Name="Show pace forecast" />
-                </Grid>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Minimized panel" Style="{StaticResource Gas.RowLabel}" />
-                        <TextBlock Text="Floating panel: only the icon, the number and the age for each provider, without bars."
-                                   Style="{StaticResource Gas.RowHelp}" />
-                    </StackPanel>
-                    <CheckBox x:Name="PanelMinimized" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelMinimized"
-                              Click="OnToggle" AutomationProperties.Name="Minimized panel" />
-                </Grid>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="Double bars" Style="{StaticResource Gas.RowLabel}" />
-                        <TextBlock Text="Floating panel: a session bar and a weekly bar side by side for each provider."
-                                   Style="{StaticResource Gas.RowHelp}" />
-                    </StackPanel>
-                    <CheckBox x:Name="PanelExtended" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelExtended"
-                              Click="OnToggle" AutomationProperties.Name="Double bars" />
-                </Grid>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Horizontal panel" Style="{StaticResource Gas.RowLabel}" />
-                    <CheckBox x:Name="PanelHorizontal" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelHorizontal"
-                              Click="OnToggle" AutomationProperties.Name="Horizontal panel" />
-                </Grid>
-            </StackPanel>
-        </Border>
+            </Border>
+        </StackPanel>
 
-        <TextBlock Text="Providers" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <StackPanel>
-                <StackPanel x:Name="ProviderRows" />
-                <StackPanel x:Name="RenewRow">
+        <StackPanel x:Name="DisplaySection">
+            <TextBlock Text="Display" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
+                <StackPanel>
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Show remaining" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="ShowRemaining" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Click="OnShowRemaining"
+                                  AutomationProperties.Name="Show remaining" />
+                    </Grid>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Show time left until reset" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="ShowResetCountdown" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="showResetCountdown"
+                                  Click="OnToggle" AutomationProperties.Name="Show time left until reset" />
+                    </Grid>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Show pace forecast" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="ShowTimeToEmpty" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="showTimeToEmpty"
+                                  Click="OnToggle" AutomationProperties.Name="Show pace forecast" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="ProvidersSection">
+            <TextBlock Text="Providers" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
+                <StackPanel>
+                    <StackPanel x:Name="ProviderRows" />
+                    <StackPanel x:Name="RenewRow">
+                        <Border Style="{StaticResource Gas.RowDivider}" />
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Renew Claude token automatically" Style="{StaticResource Gas.RowLabel}" />
+                                <TextBlock Text="When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out."
+                                           Style="{StaticResource Gas.RowHelp}" />
+                            </StackPanel>
+                            <CheckBox x:Name="RenewClaudeToken" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="renewClaudeToken"
+                                      Click="OnToggle" AutomationProperties.Name="Renew Claude token automatically" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel x:Name="SetupRow">
+                        <Border Style="{StaticResource Gas.RowDivider}" />
+                        <Grid Style="{StaticResource Row}">
+                            <Button Content="Set up providers…" Style="{StaticResource Gas.Button}" Click="OnSetup" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="NotificationsSection">
+            <TextBlock Text="Notifications" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
+                <StackPanel>
+                    <StackPanel Margin="16,12,16,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="Warning %" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock x:Name="WarningValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                        <Slider x:Name="WarningSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
+                                TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Warning %" />
+                    </StackPanel>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <StackPanel Margin="16,12,16,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="Critical %" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock x:Name="CriticalValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                        <Slider x:Name="CriticalSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
+                                TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Critical %" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="FloatingPanelSection">
+            <TextBlock Text="Floating panel" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
+                <StackPanel>
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Minimized panel" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock Text="Floating panel: only the icon, the number and the age for each provider, without bars."
+                                       Style="{StaticResource Gas.RowHelp}" />
+                        </StackPanel>
+                        <CheckBox x:Name="PanelMinimized" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelMinimized"
+                                  Click="OnToggle" AutomationProperties.Name="Minimized panel" />
+                    </Grid>
                     <Border Style="{StaticResource Gas.RowDivider}" />
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Text="Renew Claude token automatically" Style="{StaticResource Gas.RowLabel}" />
-                            <TextBlock Text="When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out."
+                            <TextBlock Text="Double bars" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock Text="Floating panel: a session bar and a weekly bar side by side for each provider."
                                        Style="{StaticResource Gas.RowHelp}" />
                         </StackPanel>
-                        <CheckBox x:Name="RenewClaudeToken" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="renewClaudeToken"
-                                  Click="OnToggle" AutomationProperties.Name="Renew Claude token automatically" />
+                        <CheckBox x:Name="PanelExtended" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelExtended"
+                                  Click="OnToggle" AutomationProperties.Name="Double bars" />
                     </Grid>
-                </StackPanel>
-                <StackPanel x:Name="SetupRow">
                     <Border Style="{StaticResource Gas.RowDivider}" />
                     <Grid Style="{StaticResource Row}">
-                        <Button Content="Set up providers…" Style="{StaticResource Gas.Button}" Click="OnSetup" />
-                    </Grid>
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <TextBlock Text="Notifications" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <StackPanel>
-                <StackPanel Margin="16,12,16,10">
-                    <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Warning %" Style="{StaticResource Gas.RowLabel}" />
-                        <TextBlock x:Name="WarningValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
-                                   Typography.NumeralAlignment="Tabular" />
+                        <TextBlock Text="Horizontal panel" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="PanelHorizontal" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="panelHorizontal"
+                                  Click="OnToggle" AutomationProperties.Name="Horizontal panel" />
                     </Grid>
-                    <Slider x:Name="WarningSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
-                            TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Warning %" />
-                </StackPanel>
-                <Border Style="{StaticResource Gas.RowDivider}" />
-                <StackPanel Margin="16,12,16,10">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Critical %" Style="{StaticResource Gas.RowLabel}" />
-                        <TextBlock x:Name="CriticalValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
-                                   Typography.NumeralAlignment="Tabular" />
-                    </Grid>
-                    <Slider x:Name="CriticalSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
-                            TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Critical %" />
-                </StackPanel>
-            </StackPanel>
-        </Border>
-
-        <TextBlock Text="Floating panel" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <StackPanel Margin="16,12,16,10">
-                <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Transparency" Style="{StaticResource Gas.RowLabel}" />
-                    <TextBlock x:Name="TransparencyValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
-                               Typography.NumeralAlignment="Tabular" />
-                </Grid>
-                <Slider x:Name="OpacitySlider" Style="{StaticResource Gas.Slider}" Minimum="0" Maximum="1"
-                        TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" AutomationProperties.Name="Transparency" />
-            </StackPanel>
-        </Border>
-
-        <Border Style="{StaticResource Gas.Card}" Margin="0,22,0,0">
-            <Grid Style="{StaticResource Row}">
-                <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                <TextBlock Text="Launch at login" Style="{StaticResource Gas.RowLabel}" />
-                <CheckBox x:Name="LaunchAtLogin" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="launchAtLogin"
-                          Click="OnToggle" AutomationProperties.Name="Launch at login" />
-            </Grid>
-        </Border>
-
-        <TextBlock Text="Troubleshooting" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <Grid Style="{StaticResource Row}">
-                <Button x:Name="DiagnosticsButton" Content="Copy diagnostics" Style="{StaticResource Gas.Button}" Click="OnCopyDiagnostics" />
-            </Grid>
-        </Border>
-
-        <TextBlock Text="About" Style="{StaticResource Gas.SectionHeader}" />
-        <Border Style="{StaticResource Gas.Card}">
-            <StackPanel Margin="16,12,16,12">
-                <TextBlock Text="gas is free and open source, made for the community 🫶" Style="{StaticResource Gas.RowHelp}" Margin="0"
-                           FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Emoji" />
-                <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI or xAI. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
-                           Style="{StaticResource Gas.RowHelp}" Margin="0,6,0,0" />
-                <Button Style="{StaticResource Gas.LinkButton}" Margin="0,10,0,0" Click="OnRepo" AutomationProperties.Name="gilador/gas on GitHub">
-                    <StackPanel Orientation="Horizontal">
-                        <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
-                              Fill="{DynamicResource Gas.Link}"
-                              Data="M8,0 C3.58,0 0,3.58 0,8 C0,11.54 2.29,14.53 5.47,15.59 C5.87,15.66 6.02,15.42 6.02,15.21 C6.02,15.02 6.01,14.39 6.01,13.72 C4,14.09 3.48,13.23 3.32,12.78 C3.23,12.55 2.84,11.84 2.5,11.65 C2.22,11.5 1.82,11.13 2.49,11.12 C3.12,11.11 3.57,11.7 3.72,11.94 C4.44,13.15 5.59,12.81 6.05,12.6 C6.12,12.08 6.33,11.73 6.56,11.53 C4.78,11.33 2.92,10.64 2.92,7.58 C2.92,6.71 3.23,5.99 3.74,5.43 C3.66,5.23 3.38,4.41 3.82,3.31 C3.82,3.31 4.49,3.1 6.02,4.13 C6.66,3.95 7.34,3.86 8.02,3.86 C8.7,3.86 9.38,3.95 10.02,4.13 C11.55,3.09 12.22,3.31 12.22,3.31 C12.66,4.41 12.38,5.23 12.3,5.43 C12.81,5.99 13.12,6.7 13.12,7.58 C13.12,10.65 11.25,11.33 9.47,11.53 C9.76,11.78 10.01,12.26 10.01,13.01 C10.01,14.08 10,14.94 10,15.21 C10,15.42 10.15,15.67 10.55,15.59 C13.71,14.53 16,11.53 16,8 C16,3.58 12.42,0 8,0 Z" />
-                        <TextBlock Text="gilador/gas on GitHub" Margin="6,0,0,0" VerticalAlignment="Center" />
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <StackPanel Margin="16,12,16,10">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <TextBlock Text="Transparency" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock x:Name="TransparencyValue" Grid.Column="1" Style="{StaticResource Gas.RowLabel}"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </Grid>
+                        <Slider x:Name="OpacitySlider" Style="{StaticResource Gas.Slider}" Minimum="0" Maximum="1"
+                                TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" AutomationProperties.Name="Transparency" />
                     </StackPanel>
-                </Button>
-                <Button Content="Report a problem" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnReportProblem" />
-                <Button Content="Suggest a feature" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnSuggestFeature" />
-                <Button Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
-                <TextBlock x:Name="VersionText" Style="{StaticResource Gas.RowHelp}" Margin="0,10,0,0" />
-            </StackPanel>
-        </Border>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <StackPanel x:Name="AboutSection">
+            <TextBlock Text="About" Style="{StaticResource Gas.SectionHeader}" />
+            <Border Style="{StaticResource Gas.Card}">
+                <StackPanel Margin="16,12,16,12">
+                    <TextBlock Text="gas is free and open source, made for the community 🫶" Style="{StaticResource Gas.RowHelp}" Margin="0"
+                               FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Emoji" />
+                    <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI or xAI. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
+                               Style="{StaticResource Gas.RowHelp}" Margin="0,6,0,0" />
+                    <Button Style="{StaticResource Gas.LinkButton}" Margin="0,10,0,0" Click="OnRepo" AutomationProperties.Name="gilador/gas on GitHub">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center"
+                                  Fill="{DynamicResource Gas.Link}"
+                                  Data="M8,0 C3.58,0 0,3.58 0,8 C0,11.54 2.29,14.53 5.47,15.59 C5.87,15.66 6.02,15.42 6.02,15.21 C6.02,15.02 6.01,14.39 6.01,13.72 C4,14.09 3.48,13.23 3.32,12.78 C3.23,12.55 2.84,11.84 2.5,11.65 C2.22,11.5 1.82,11.13 2.49,11.12 C3.12,11.11 3.57,11.7 3.72,11.94 C4.44,13.15 5.59,12.81 6.05,12.6 C6.12,12.08 6.33,11.73 6.56,11.53 C4.78,11.33 2.92,10.64 2.92,7.58 C2.92,6.71 3.23,5.99 3.74,5.43 C3.66,5.23 3.38,4.41 3.82,3.31 C3.82,3.31 4.49,3.1 6.02,4.13 C6.66,3.95 7.34,3.86 8.02,3.86 C8.7,3.86 9.38,3.95 10.02,4.13 C11.55,3.09 12.22,3.31 12.22,3.31 C12.66,4.41 12.38,5.23 12.3,5.43 C12.81,5.99 13.12,6.7 13.12,7.58 C13.12,10.65 11.25,11.33 9.47,11.53 C9.76,11.78 10.01,12.26 10.01,13.01 C10.01,14.08 10,14.94 10,15.21 C10,15.42 10.15,15.67 10.55,15.59 C13.71,14.53 16,11.53 16,8 C16,3.58 12.42,0 8,0 Z" />
+                            <TextBlock Text="gilador/gas on GitHub" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Content="Report a problem" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnReportProblem" />
+                    <Button Content="Suggest a feature" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnSuggestFeature" />
+                    <Button Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
+                    <Button x:Name="DiagnosticsButton" Content="Copy diagnostics" Style="{StaticResource Gas.Button}" Margin="0,12,0,0"
+                            Click="OnCopyDiagnostics" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Gas.RowHelp}" Margin="0,10,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
 
         <Button x:Name="DoneButton" Content="Done" Style="{StaticResource Gas.AccentButton}" HorizontalAlignment="Center"
                 Margin="0,24,0,0" Click="OnDone" IsDefault="True" />

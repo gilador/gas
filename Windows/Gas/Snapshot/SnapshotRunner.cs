@@ -19,7 +19,7 @@ public static class SnapshotRunner
     private const double PopupScale = 2;
     private const double SettingsScale = 1.5;
     private const double SettingsWidth = 480;
-    private const double SettingsWindowHeight = 640;
+    private static readonly Size WindowFrame = new(16, 39);
     private const double SetupScale = 1.5;
     private const double PanelScale = 3;
     private const int SheetZoom = 8;
@@ -47,7 +47,14 @@ public static class SnapshotRunner
             var model = PopupModel.Build(state, status, stale: false, engineRunning: true, hooks, theme, DateTimeOffset.UtcNow);
             Save(RenderPopup(model, theme), Path.Combine(outDir, $"popup-{Name(theme.Kind)}.png"));
             Save(RenderSettings(state, theme), Path.Combine(outDir, $"settings-{Name(theme.Kind)}.png"));
-            Save(RenderSettingsWindow(state, theme), Path.Combine(outDir, $"settings-window-{Name(theme.Kind)}.png"));
+            foreach (var (size, window) in new[] { ("default", new Size(SettingsWindow.DefaultWidth, SettingsWindow.DefaultHeight)), ("min", new Size(SettingsWindow.MinimumWidth, SettingsWindow.MinimumHeight)) })
+            {
+                foreach (var end in new[] { false, true })
+                {
+                    var name = $"settings-window-{size}-{(end ? "end" : "top")}-{Name(theme.Kind)}.png";
+                    Save(RenderSettingsWindow(state, theme, window, end), Path.Combine(outDir, name));
+                }
+            }
             if (state.Setup is { } setup) Save(RenderSetup(setup, theme), Path.Combine(outDir, $"setup-{Name(theme.Kind)}.png"));
             var panel = PanelModel.Build(state, theme);
             foreach (var horizontal in new[] { false, true })
@@ -127,18 +134,19 @@ public static class SnapshotRunner
         return RenderElement(view, SettingsScale);
     }
 
-    private static BitmapSource RenderSettingsWindow(StateMessage state, ThemePalette theme)
+    private static BitmapSource RenderSettingsWindow(StateMessage state, ThemePalette theme, Size window, bool end)
     {
         var model = new SettingsModel(_ => { }, () => DateTimeOffset.UtcNow, (_, _) => { });
         model.Accept(state);
-        var view = new SettingsView { ShowSetup = true };
-        view.ApplyTheme(theme);
-        view.Render(model);
-        var scroll = new ThemedScrollViewer(theme) { Content = view, Width = SettingsWidth, Height = SettingsWindowHeight };
-        var host = new Border { Background = theme.WindowBackground, Child = scroll };
+        var page = new SettingsPage(theme) { Width = window.Width - WindowFrame.Width, Height = window.Height - WindowFrame.Height };
+        page.View.ShowSetup = true;
+        page.View.Render(model);
+        var host = new Border { Background = theme.WindowBackground, Child = page };
         host.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         host.Arrange(new Rect(host.DesiredSize));
-        scroll.ScrollToVerticalOffset(SettingsWindowHeight / 2);
+        host.UpdateLayout();
+        if (end) page.Scroll.ScrollToEnd();
+        host.UpdateLayout();
         return RenderElement(host, SettingsScale);
     }
 

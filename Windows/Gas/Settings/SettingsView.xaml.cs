@@ -33,6 +33,9 @@ public partial class SettingsView : UserControl
     public event Action? DoneRequested;
     public event Action? Edited;
 
+    public IReadOnlyList<FrameworkElement> Sections =>
+        [GeneralSection, DisplaySection, ProvidersSection, NotificationsSection, FloatingPanelSection, AboutSection];
+
     public bool ShowSetup
     {
         get => _showSetup;

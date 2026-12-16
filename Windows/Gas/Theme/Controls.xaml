@@ -7,6 +7,7 @@
         <Setter Property="FontWeight" Value="SemiBold" />
         <Setter Property="Foreground" Value="{DynamicResource Gas.Text}" />
         <Setter Property="Margin" Value="2,22,0,8" />
+        <Setter Property="AutomationProperties.HeadingLevel" Value="Level1" />
     </Style>
 
     <Style x:Key="Gas.Card" TargetType="Border">

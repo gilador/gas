@@ -41,6 +41,7 @@ internal static class DebugSelfTest
         UiLog.Write($"selftest: settings window open={tray.SettingsWindow?.IsVisible == true}");
         tray.OpenSettings();
         UiLog.Write($"selftest: settings reopened, windows={Application.Current.Windows.OfType<Settings.SettingsWindow>().Count()}");
+        await CheckSidebar(tray);
 
         var model = tray.Settings;
         await Flip(tray, SettingKeys.ShowTimeToEmpty);
@@ -174,6 +175,54 @@ internal static class DebugSelfTest
             CheckPanel(tray, $"{target} click {layout} {flips}={expected}", topRight);
         }
     }
+    private static async Task CheckSidebar(TrayApp tray)
+    {
+        var count = Settings.SettingsSections.All.Count;
+        await Task.Delay(500);
+        Log(tray.SettingsWindow!, "opened", 0);
+        foreach (var animated in new[] { true, false })
+        {
+            var order = Enumerable.Range(0, count).Concat(Enumerable.Range(0, count).Reverse()).Concat([3, 1, 4]);
+            foreach (var index in order)
+            {
+                var window = tray.SettingsWindow!;
+                window.Page.Navigator.AnimationsOn = () => animated;
+                var items = window.Page.Sidebar.Items;
+                if (items.SelectedIndex == index) window.Page.Navigator.Go(index);
+                else items.SelectedIndex = index;
+                await Task.Delay(60);
+                var during = window.Page.Navigator.Highlighted;
+                await Task.Delay(400);
+                Log(window, $"{(animated ? "animated" : "instant")} item {index} during={during}", index, during == index && !window.Page.Navigator.Place.ByHand);
+            }
+        }
+        var page = tray.SettingsWindow!.Page;
+        page.Scroll.ScrollToEnd();
+        await Task.Delay(300);
+        Log(tray.SettingsWindow!, "hand scroll to end", count - 1, page.Navigator.Place.ByHand);
+        page.Scroll.ScrollToHome();
+        await Task.Delay(300);
+        Log(tray.SettingsWindow!, "hand scroll to top", 0, page.Navigator.Place.ByHand);
+        page.Navigator.AnimationsOn = () => true;
+        page.Navigator.Go(4);
+        await Task.Delay(400);
+        var offset = page.Scroll.VerticalOffset;
+        tray.SettingsWindow!.Close();
+        await Task.Delay(300);
+        tray.OpenSettings();
+        await Task.Delay(600);
+        var back = tray.SettingsWindow!.Page.Scroll.VerticalOffset;
+        Log(tray.SettingsWindow!, $"reopened offset={offset:0.#}->{back:0.#}", 4, Math.Abs(offset - back) < 1);
+    }
+
+    private static void Log(Settings.SettingsWindow window, string label, int expected, bool ok = true)
+    {
+        var page = window.Page;
+        var highlighted = page.Navigator.Highlighted;
+        var pass = ok && highlighted == expected;
+        UiLog.Write($"selftest: sidebar[{label}] highlighted={highlighted} expected={expected} byHand={page.Navigator.Place.ByHand} offset={page.Scroll.VerticalOffset:0.#}/{page.Scroll.ScrollableHeight:0.#}{(pass ? "" : " FAIL")}");
+    }
+
     private static Point CheckPanel(TrayApp tray, string label, Point? topRight)
     {
         var panel = tray.Panel;
