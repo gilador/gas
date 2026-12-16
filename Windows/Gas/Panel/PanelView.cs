@@ -16,6 +16,8 @@ public sealed class PanelView : UserControl
     private const double PillThickness = 5;
     private const double PillLitThickness = 6;
     private const double HandleRestOpacity = 0.65;
+    public const double DotSize = 6;
+    public const double DotInset = 5;
     private const double NarrowWidth = 44;
     private const double MinimumTextScale = 0.7;
 
@@ -39,6 +41,15 @@ public sealed class PanelView : UserControl
     private readonly Border _edgeLight = new() { BorderThickness = new Thickness(3), IsHitTestVisible = false, Opacity = 0 };
     private readonly Border _edge = new() { Background = Brushes.Transparent };
     private readonly Border _handle = new() { Opacity = 0, IsHitTestVisible = false };
+    private readonly Ellipse _dot = new()
+    {
+        Width = DotSize,
+        Height = DotSize,
+        Margin = new Thickness(DotInset),
+        HorizontalAlignment = HorizontalAlignment.Left,
+        VerticalAlignment = VerticalAlignment.Top,
+        IsHitTestVisible = false,
+    };
     private readonly Border _pill = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<(PanelItem Item, UIElement Badge)> _badges = new();
     private ThemePalette _theme = ThemePalette.Dark;
@@ -57,6 +68,7 @@ public sealed class PanelView : UserControl
         _root.Children.Add(_fill);
         _root.Children.Add(_strip);
         _root.Children.Add(_edgeLight);
+        _root.Children.Add(_dot);
         _root.Children.Add(_edge);
         Content = _root;
         _edge.MouseEnter += (_, _) => UpdateHover();
@@ -70,6 +82,8 @@ public sealed class PanelView : UserControl
     public FrameworkElement EdgeBand => _edge;
 
     public FrameworkElement Pill => _pill;
+
+    public FrameworkElement Dot => _dot;
 
     public PanelPart PartAt(Point point)
     {
@@ -139,6 +153,8 @@ public sealed class PanelView : UserControl
         _edgeLight.CornerRadius = _fill.CornerRadius;
         _edgeLight.BorderBrush = _theme.PanelEdgeLight;
         _handle.Background = _theme.PanelHandle;
+        _dot.Fill = _theme.Accent;
+        _dot.Visibility = model.Dot ? Visibility.Visible : Visibility.Collapsed;
         _pill.Width = horizontal ? EdgeThickness : PillLength + 2 * PillReach;
         _pill.Height = horizontal ? PillLength + 2 * PillReach : EdgeThickness;
         _pill.ToolTip = model.Minimized ? "Click to show bars" : "Click to minimize";

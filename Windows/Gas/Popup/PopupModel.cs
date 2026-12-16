@@ -4,6 +4,7 @@ using Gas.Core;
 using Gas.Engine;
 using Gas.Protocol;
 using Gas.Theme;
+using Gas.WhatsNew;
 
 namespace Gas.Popup;
 
@@ -18,13 +19,15 @@ public sealed record PopupModel
     public bool SettingsAvailable { get; init; }
     public bool PanelToggleAvailable { get; init; }
     public bool PanelToggleOn { get; init; }
+    public bool WhatsNewRow { get; init; }
+    public WhatsNewContent? WhatsNew { get; init; }
 
-    public static PopupModel Build(GasSession session, ThemePalette theme, DateTimeOffset now)
+    public static PopupModel Build(GasSession session, ThemePalette theme, DateTimeOffset now, bool whatsNewOpen = false)
     {
         var state = session.State;
         var stale = session.IsStale(now);
         var running = session.EngineStatus.Kind == EngineStatusKind.Running;
-        return Build(state, session.EngineStatus, stale, running, session.Hooks, theme, now);
+        return Build(state, session.EngineStatus, stale, running, session.Hooks, theme, now, whatsNewOpen);
     }
 
     public static PopupModel Build(
@@ -34,7 +37,8 @@ public sealed record PopupModel
         bool engineRunning,
         UiHooks hooks,
         ThemePalette theme,
-        DateTimeOffset now)
+        DateTimeOffset now,
+        bool whatsNewOpen = false)
     {
         var banner = ConnectionText.Banner(status, state is not null, stale, state?.GeneratedAt, now);
         var refresh = state?.Refresh;
@@ -54,6 +58,8 @@ public sealed record PopupModel
             SettingsAvailable = hooks.OpenSettings is not null,
             PanelToggleAvailable = hooks.HasFloatingPanel,
             PanelToggleOn = panelOn,
+            WhatsNewRow = state is { WhatsNew.Unseen: true } && !whatsNewOpen,
+            WhatsNew = whatsNewOpen && state is not null ? WhatsNewContent.Build(state.WhatsNew) : null,
         };
     }
 }

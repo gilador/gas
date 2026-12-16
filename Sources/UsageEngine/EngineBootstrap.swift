@@ -34,7 +34,8 @@ public enum EngineBootstrap {
             credentialFiles: {
                 options.demo ? [] : ProviderFactory.credentialFiles(environment: environment, platform: platform)
             },
-            setupBackend: backend))
+            setupBackend: backend,
+            whatsNewForced: WhatsNewNotes.forcedUnseen(environment: environment)))
     }
 
     static func liveSetupBackend(folder: URL, environment: [String: String]) -> any SetupBackend {

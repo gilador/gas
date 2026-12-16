@@ -38,6 +38,7 @@ public sealed record StateMessage : EngineMessage
     public AlertsState Alerts { get; init; } = new();
     public SetupState? Setup { get; init; }
     public FirstRunState? FirstRun { get; init; }
+    public WhatsNewState WhatsNew { get; init; } = new();
 }
 
 public sealed record AvailableProvider
@@ -180,6 +181,21 @@ public sealed record SetupButton
     public string Id { get; init; } = "";
     public string Label { get; init; } = "";
     public string Style { get; init; } = "primary";
+}
+
+public sealed record WhatsNewState
+{
+    public bool Unseen { get; init; }
+    public string Title { get; init; } = "";
+    public int Revision { get; init; }
+    public IReadOnlyList<WhatsNewItem> Items { get; init; } = [];
+}
+
+public sealed record WhatsNewItem
+{
+    public string Icon { get; init; } = "";
+    public string Title { get; init; } = "";
+    public string Detail { get; init; } = "";
 }
 
 public sealed record FirstRunState

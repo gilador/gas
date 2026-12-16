@@ -59,6 +59,7 @@ public struct StateMessage: Codable, Equatable, Sendable {
     public var alerts: AlertsState
     public var setup: SetupBlock?
     public var firstRun: FirstRunState?
+    public var whatsNew: WhatsNewState
 }
 
 public struct SetupBlock: Codable, Equatable, Sendable {
@@ -239,6 +240,7 @@ public enum InboundMessage: Equatable, Sendable {
     case setup(provider: ProviderID?, action: SetupAction)
     case setupInspect
     case signIn(provider: ProviderID)
+    case whatsNewSeen
 }
 
 public enum MessageCodec {
@@ -296,6 +298,7 @@ public enum MessageCodec {
         case "menuOpened": return .menuOpened
         case "quit": return .quit
         case "setupInspect": return .setupInspect
+        case "whatsNewSeen": return .whatsNewSeen
         case "setup":
             guard let action = object["action"]?.stringValue.flatMap(SetupAction.init(rawValue:)) else { return nil }
             guard let raw = object["provider"]?.stringValue else { return action == .cancel ? .setup(provider: nil, action: action) : nil }
@@ -336,6 +339,7 @@ public enum MessageCodec {
             object = ["type": .string("setup"), "action": .string(action.rawValue)]
             if let provider { object["provider"] = .string(provider.rawValue) }
         case .setupInspect: object = ["type": .string("setupInspect")]
+        case .whatsNewSeen: object = ["type": .string("whatsNewSeen")]
         case .signIn(let provider):
             object = ["type": .string("signIn"), "provider": .string(provider.rawValue)]
         }

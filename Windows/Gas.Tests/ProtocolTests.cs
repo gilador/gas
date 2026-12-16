@@ -130,7 +130,8 @@ public class ProtocolTests
     {
         var json = JsonNode.Parse(Fixtures.Read("state-healthy.json"))!.AsObject();
         json["updatePhase"] = new JsonObject { ["kind"] = "available", ["version"] = "9.9.9" };
-        json["whatsNew"] = new JsonArray(1, 2, 3);
+        json["privacyNotice"] = new JsonArray(1, 2, 3);
+        json["whatsNew"]!["items"]![0]!["accent"] = "blue";
         json["providers"]![0]!["newProviderField"] = "x";
         json["providers"]![0]!["limits"]![0]!["sparkline"] = new JsonArray(0.1, 0.2);
         json["tray"]!["badge"] = true;
@@ -141,6 +142,7 @@ public class ProtocolTests
         Assert.Equal(original.Tray, extended.Tray);
         Assert.Equal(original.Providers[0].Limits[0], extended.Providers[0].Limits[0]);
         Assert.Equal(original.FooterText, extended.FooterText);
+        Assert.Equal(original.WhatsNew.Items[0], extended.WhatsNew.Items[0]);
     }
 
     [Fact]
@@ -167,6 +169,8 @@ public class ProtocolTests
         Assert.Null(limit.PurpleLevel);
         Assert.Null(limit.ResetsAt);
         Assert.Empty(state.Settings);
+        Assert.False(state.WhatsNew.Unseen);
+        Assert.Empty(state.WhatsNew.Items);
     }
 
     [Theory]
@@ -193,6 +197,7 @@ public class ProtocolTests
         { "inbound/networkChanged.json", new NetworkChangedCommand(true) },
         { "inbound/setProviderEnabled.json", new SetProviderEnabledCommand("openai", false) },
         { "inbound/setSetting.json", new SetSettingCommand("warningThreshold", JsonValue.Create(70)) },
+        { "inbound/whatsNewSeen.json", new WhatsNewSeenCommand() },
     };
 
     [Theory]

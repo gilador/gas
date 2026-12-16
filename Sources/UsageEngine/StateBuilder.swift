@@ -26,12 +26,14 @@ public struct StateInput {
     public var alertsEndAt: Date?
     public var calendar: Calendar
     public var platform: EnginePlatform
+    public var whatsNew: WhatsNewInput
     public var setup: SetupInput?
 
     public init(now: Date, board: UsageBoard, history: UsageHistory, settings: SettingsStore,
                 nextRefresh: [ProviderID: Date] = [:], manualDebounceEnd: Date? = nil, inFlight: Bool = false,
                 alerts: [ProviderID: ActiveAlert] = [:], alertsEndAt: Date? = nil,
-                calendar: Calendar = .current, platform: EnginePlatform = .current, setup: SetupInput? = nil) {
+                calendar: Calendar = .current, platform: EnginePlatform = .current,
+                whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil) {
         self.now = now
         self.board = board
         self.history = history
@@ -43,6 +45,7 @@ public struct StateInput {
         self.alertsEndAt = alertsEndAt
         self.calendar = calendar
         self.platform = platform
+        self.whatsNew = whatsNew
         self.setup = setup
     }
 }
@@ -58,6 +61,7 @@ public enum StateBuilder {
         let enabled = settings.enabledProviders
         let setup = input.setup.map { SetupRows.block($0, settings: settings, platform: input.platform,
                                                        now: input.now, calendar: input.calendar) }
+        let whatsNew = WhatsNewNotes.state(settings: settings, input: input.whatsNew)
         return StateMessage(
             generatedAt: input.now,
             loading: input.board.isEmpty,
@@ -67,7 +71,7 @@ public enum StateBuilder {
                                   canDisable: !(enabled == [id]), helpText: providerHelp(id, platform: input.platform))
             },
             footerText: footer(input: input, visible: visible),
-            tray: tray(input: input, visible: visible),
+            tray: tray(input: input, visible: visible, dot: whatsNew.unseen),
             settings: settings.values,
             refresh: RefreshState(inFlight: input.inFlight,
                                   manualAllowed: input.manualDebounceEnd == nil,
@@ -76,7 +80,8 @@ public enum StateBuilder {
             alerts: AlertsState(active: !input.alerts.isEmpty, endsAt: input.alerts.isEmpty ? nil : input.alertsEndAt,
                                 blinkPeriod: AlertBlink.period, blinks: AlertBlink.blinks),
             setup: setup,
-            firstRun: firstRun(input: input, setup: setup))
+            firstRun: firstRun(input: input, setup: setup),
+            whatsNew: whatsNew)
     }
 
     /// Present until the UI reports that it handled the first launch (`setupShown`).
@@ -287,7 +292,7 @@ public enum StateBuilder {
         return "\(updatedText) · Next refresh \(RefreshCountdown.text(until: next, now: input.now))"
     }
 
-    static func tray(input: StateInput, visible: [UsageSnapshot]) -> TrayState {
+    static func tray(input: StateInput, visible: [UsageSnapshot], dot: Bool) -> TrayState {
         let mode = input.settings.usageDisplay
         var closest: (snapshot: UsageSnapshot, limit: UsageLimit)?
         for snapshot in visible {
@@ -311,7 +316,7 @@ public enum StateBuilder {
                          providerId: closest?.snapshot.provider.rawValue,
                          severity: closest?.limit.severity ?? .normal,
                          lowFuel: lowFuel,
-                         dot: false,
+                         dot: dot,
                          tooltip: tooltip)
     }
 

@@ -13,7 +13,12 @@ internal static class DebugSelfTest
     {
         var mode = Environment.GetEnvironmentVariable("GAS_UI_SELFTEST");
         if (string.IsNullOrWhiteSpace(mode)) return;
-        Func<TrayApp, Task> scenario = mode == "setup" ? RunSetup : Run;
+        Func<TrayApp, Task> scenario = mode switch
+        {
+            "setup" => RunSetup,
+            "whatsnew" => RunWhatsNew,
+            _ => Run,
+        };
         _ = RunLogged(tray, scenario);
     }
 
@@ -120,6 +125,64 @@ internal static class DebugSelfTest
         UiLog.Write($"selftest: setup window closed={tray.SetupWindow is null}");
         UiLog.Write("selftest: done");
         tray.Quit();
+    }
+
+    private static async Task RunWhatsNew(TrayApp tray)
+    {
+        var session = tray.Session;
+        var seenSent = 0;
+        session.Sent += command =>
+        {
+            if (command is Protocol.WhatsNewSeenCommand) seenSent++;
+        };
+        await Until(() => session.State is { Providers.Count: > 0 }, TimeSpan.FromSeconds(30));
+        var unseen = session.State!.WhatsNew.Unseen;
+        UiLog.Write($"selftest: whatsnew start unseen={unseen} trayDot={session.State.Tray.Dot} panelDot={tray.Panel.Window?.View.Dot.IsVisible == true} items={session.State.WhatsNew.Items.Count}{(unseen ? "" : " FAIL")}");
+
+        tray.Popup.Open(null);
+        await Task.Delay(700);
+        var before = PopupRect(tray);
+        var row = tray.Popup.View.WhatsNewButton.IsVisible;
+        tray.OpenWhatsNewSection();
+        tray.OpenWhatsNewSection();
+        var flipped = await Until(() => session.State?.WhatsNew.Unseen == false, TimeSpan.FromSeconds(5));
+        await Task.Delay(700);
+        var after = PopupRect(tray);
+        var work = NativeMethods.MonitorAt(new Point(after.X + after.Width / 2, after.Y + after.Height / 2)).WorkArea;
+        var onScreen = after.Top >= work.Top && after.Bottom <= work.Bottom + 1 && after.Left >= work.Left && after.Right <= work.Right + 1;
+        var anchored = Math.Abs(before.Bottom - after.Bottom) <= 1;
+        var shown = tray.Popup.View.WhatsNewSection.IsVisible && !tray.Popup.View.WhatsNewButton.IsVisible;
+        var ok = row && flipped && seenSent == 1 && onScreen && anchored && shown;
+        UiLog.Write($"selftest: whatsnew section rowBefore={row} sent={seenSent} unseenNow={session.State?.WhatsNew.Unseen} trayDot={session.State?.Tray.Dot} shown={shown} rect={before}->{after} anchored={anchored} onScreen={onScreen}{(ok ? "" : " FAIL")}");
+        tray.CloseWhatsNewSection();
+        await Task.Delay(300);
+        UiLog.Write($"selftest: whatsnew got it sectionHidden={!tray.Popup.View.WhatsNewSection.IsVisible} rowHidden={!tray.Popup.View.WhatsNewButton.IsVisible}");
+        tray.Popup.HidePopup();
+
+        tray.OpenWhatsNew();
+        tray.OpenWhatsNew();
+        await Task.Delay(700);
+        var window = tray.WhatsNewWindow;
+        UiLog.Write($"selftest: whatsnew window open={window?.IsVisible == true} width={window?.ActualWidth:0.#} sent={seenSent} windows={Application.Current.Windows.OfType<WhatsNew.WhatsNewWindow>().Count()}");
+        window?.View.DoneButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        await Task.Delay(300);
+        UiLog.Write($"selftest: whatsnew got it closed window={tray.WhatsNewWindow is null}");
+
+        Environment.SetEnvironmentVariable("GAS_DEBUG_WHATSNEW", null);
+        var restartedAt = DateTimeOffset.UtcNow;
+        tray.Engine.Stop(TimeSpan.FromSeconds(2));
+        tray.Engine.Start();
+        var fresh = await Until(() => session.StateReceivedAt > restartedAt && session.State is { Providers.Count: > 0 }, TimeSpan.FromSeconds(30));
+        var stillSeen = session.State?.WhatsNew.Unseen == false;
+        UiLog.Write($"selftest: whatsnew after restart newState={fresh} unseen={session.State?.WhatsNew.Unseen} trayDot={session.State?.Tray.Dot}{(fresh && stillSeen ? "" : " FAIL")}");
+        UiLog.Write("selftest: done");
+        tray.Quit();
+    }
+
+    private static Rect PopupRect(TrayApp tray)
+    {
+        tray.Popup.UpdateLayout();
+        return WindowNative.WindowRectPx(new WindowInteropHelper(tray.Popup).Handle);
     }
 
     private static Protocol.SetupRow? Row(TrayApp tray, string provider) =>

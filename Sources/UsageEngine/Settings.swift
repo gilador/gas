@@ -159,6 +159,20 @@ public struct SettingsStore {
         return .changed
     }
 
+    /// Kept out of `rules` so that `setSetting` cannot change it.
+    public var whatsNewSeenRevision: Int? {
+        guard let number = stored[WhatsNewNotes.seenKey]?.numberValue, number.isFinite, number >= 0,
+              number.rounded() == number, number < 1_000_000 else { return nil }
+        return Int(number)
+    }
+
+    /// Never lowers the stored revision.
+    public mutating func markWhatsNewSeen(_ revision: Int) {
+        guard whatsNewSeenRevision.map({ $0 < revision }) ?? true else { return }
+        stored[WhatsNewNotes.seenKey] = .number(Double(revision))
+        save()
+    }
+
     /// True while the values in memory are newer than `settings.json` because a save failed.
     public var needsSave: Bool { saveStatus.failing }
 

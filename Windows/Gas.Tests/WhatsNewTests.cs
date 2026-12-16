@@ -1,0 +1,211 @@
+using System.Windows;
+using System.Windows.Media;
+using Gas.Core;
+using Gas.Engine;
+using Gas.Panel;
+using Gas.Popup;
+using Gas.Protocol;
+using Gas.Theme;
+using Gas.Tray;
+using Gas.WhatsNew;
+
+namespace Gas.Tests;
+
+public class WhatsNewTests
+{
+    private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-12-16T12:00:00Z");
+    private static readonly EngineStatus Running = new(EngineStatusKind.Running);
+
+    private static StateMessage State(string name) => (StateMessage)MessageDecoder.TryDecode(Fixtures.Line(name))!;
+
+    private static PopupModel Popup(StateMessage? state, bool open = false) =>
+        PopupModel.Build(state, Running, false, true, new UiHooks(), ThemePalette.Dark, Now, open);
+
+    [Fact]
+    public void TheStateCarriesTheEngineNotes()
+    {
+        var whatsNew = State("state-healthy.json").WhatsNew;
+        Assert.True(whatsNew.Unseen);
+        Assert.Equal("What's new in gas", whatsNew.Title);
+        Assert.Equal(3, whatsNew.Revision);
+        Assert.Equal(["sidebar", "panel", "login"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal("Settings sidebar", whatsNew.Items[0].Title);
+        Assert.Equal("Jump to any section from the list on the left.", whatsNew.Items[0].Detail);
+        Assert.False(State("state-grok.json").WhatsNew.Unseen);
+        Assert.False(State("state-setup.json").WhatsNew.Unseen);
+    }
+
+    [Fact]
+    public void AnOlderEngineWithoutNotesShowsNothing()
+    {
+        var state = Assert.IsType<StateMessage>(MessageDecoder.TryDecode("""{"type":"state","providers":[]}"""));
+        Assert.False(state.WhatsNew.Unseen);
+        Assert.Empty(state.WhatsNew.Items);
+        var model = Popup(state);
+        Assert.False(model.WhatsNewRow);
+        Assert.Null(model.WhatsNew);
+    }
+
+    [Fact]
+    public void ThePopupRowShowsOnlyWhileUnseenAndClosed()
+    {
+        var unseen = State("state-healthy.json");
+        Assert.True(Popup(unseen).WhatsNewRow);
+        Assert.False(Popup(unseen, open: true).WhatsNewRow);
+        Assert.False(Popup(unseen with { WhatsNew = unseen.WhatsNew with { Unseen = false } }).WhatsNewRow);
+        Assert.False(Popup(null).WhatsNewRow);
+        Assert.Null(Popup(unseen).WhatsNew);
+    }
+
+    [Fact]
+    public void TheOpenSectionMapsEveryItem()
+    {
+        var state = State("state-healthy.json");
+        var seen = state with { WhatsNew = state.WhatsNew with { Unseen = false } };
+        var content = Popup(seen, open: true).WhatsNew!;
+        Assert.Equal("What's new in gas", content.Title);
+        Assert.Equal(state.WhatsNew.Items.Select(item => item.Title), content.Items.Select(item => item.Title));
+        Assert.Equal(state.WhatsNew.Items.Select(item => item.Detail), content.Items.Select(item => item.Detail));
+        Assert.Equal([WhatsNewGlyphs.For("sidebar"), WhatsNewGlyphs.For("panel"), WhatsNewGlyphs.For("login")], content.Items.Select(item => item.Glyph));
+    }
+
+    [Fact]
+    public void IconKeysMapToDistinctGlyphsAndUnknownKeysToTheDefault()
+    {
+        var known = new[] { "sidebar", "panel", "login" }.Select(WhatsNewGlyphs.For).ToList();
+        Assert.Equal(3, known.Distinct().Count());
+        Assert.DoesNotContain(WhatsNewGlyphs.Default, known);
+        Assert.All(known, glyph => Assert.Single(glyph));
+        Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For("rocket"));
+        Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For(""));
+        Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For(null));
+    }
+
+    [Fact]
+    public void OpeningTheSectionSendsSeenOnce()
+    {
+        var sent = new List<EngineCommand>();
+        var tracker = new WhatsNewTracker(sent.Add);
+        Assert.True(tracker.OpenSection());
+        Assert.False(tracker.OpenSection());
+        Assert.True(tracker.SectionOpen);
+        Assert.Equal([new WhatsNewSeenCommand()], sent);
+        tracker.CloseSection();
+        Assert.False(tracker.SectionOpen);
+        tracker.OpenSection();
+        Assert.Equal(2, sent.Count);
+    }
+
+    [Fact]
+    public void OpeningTheWindowSendsSeenOnceUntilItCloses()
+    {
+        var sent = new List<EngineCommand>();
+        var tracker = new WhatsNewTracker(sent.Add);
+        Assert.True(tracker.OpenWindow());
+        Assert.False(tracker.OpenWindow());
+        Assert.Single(sent);
+        Assert.Equal("""{"type":"whatsNewSeen"}""", sent[0].Encode());
+        tracker.WindowClosed();
+        Assert.True(tracker.OpenWindow());
+        Assert.Equal(2, sent.Count);
+    }
+
+    [Fact]
+    public void TheDotFollowsTheEngineOnTheTrayAndThePanel()
+    {
+        var unseen = State("state-healthy.json");
+        var seen = State("state-grok.json");
+        Assert.True(TrayContent.From(unseen.Tray).Dot);
+        Assert.False(TrayContent.From(seen.Tray).Dot);
+        Assert.True(PanelModel.Build(unseen, ThemePalette.Dark).Dot);
+        Assert.False(PanelModel.Build(seen, ThemePalette.Dark).Dot);
+        Assert.False(PanelModel.Build(null, ThemePalette.Dark).Dot);
+    }
+
+    [Fact]
+    public void TheTrayIconIsRedrawnWhenTheDotChanges()
+    {
+        var drawn = 0;
+        using var cache = new TrayIconCache<Stub>(_ =>
+        {
+            drawn++;
+            return new Stub();
+        });
+        var plain = new TrayIconKey(new TrayContent("46", "normal", false, false), 16, ThemeKind.Dark);
+        var dotted = plain with { Content = plain.Content with { Dot = true } };
+        Assert.NotEqual(plain, dotted);
+        Assert.True(cache.Update(plain, out _));
+        Assert.True(cache.Update(dotted, out _));
+        Assert.False(cache.Update(dotted, out _));
+        Assert.True(cache.Update(plain, out _));
+        Assert.Equal(3, drawn);
+    }
+
+    [Fact]
+    public void ThePanelDotSitsInTheCornerClearOfThePill()
+    {
+        var (dot, pill, visible) = TrayTests.RunOnSta(() =>
+        {
+            var view = new PanelView();
+            view.Show(PanelModel.Build(State("state-healthy.json"), ThemePalette.Dark));
+            view.ShowControls(handle: true, edgeLit: false, pillLit: true);
+            view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            Rect Bounds(FrameworkElement element) => element.TransformToAncestor(view).TransformBounds(new Rect(element.RenderSize));
+            var handle = (FrameworkElement)((System.Windows.Controls.Border)view.Pill).Child;
+            return (Bounds(view.Dot), Bounds(handle), view.Dot.Visibility == Visibility.Visible);
+        });
+        Assert.True(visible);
+        // Layout rounding snaps to device pixels at the test machine's scale.
+        Assert.Equal(PanelView.DotInset, dot.X, 0.5);
+        Assert.Equal(PanelView.DotInset, dot.Y, 0.5);
+        Assert.Equal(PanelView.DotSize, dot.Width, 0.5);
+        Assert.Equal(PanelView.DotSize, dot.Height, 0.5);
+        Assert.False(dot.IntersectsWith(pill), $"dot {dot} meets the pill {pill}");
+    }
+
+    [Fact]
+    public void ThePopupShowsTheSectionInsteadOfTheUsage()
+    {
+        var (row, section, usage, items) = TrayTests.RunOnSta(() =>
+        {
+            var view = new PopupView();
+            var state = State("state-healthy.json");
+            view.Show(Popup(state));
+            var closed = (view.WhatsNewButton.Visibility, view.WhatsNewSection.Visibility, view.UsagePart.Visibility);
+            view.Show(Popup(state with { WhatsNew = state.WhatsNew with { Unseen = false } }, open: true));
+            var items = view.WhatsNewSection.ItemList.Items.Count;
+            return ((closed.Item1, view.WhatsNewButton.Visibility), (closed.Item2, view.WhatsNewSection.Visibility),
+                (closed.Item3, view.UsagePart.Visibility), items);
+        });
+        Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
+        Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
+        Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
+        Assert.Equal(3, items);
+    }
+
+    [Fact]
+    public void TheSectionButtonsReachThePopup()
+    {
+        var fired = TrayTests.RunOnSta(() =>
+        {
+            var view = new PopupView();
+            var log = new List<string>();
+            view.WhatsNewRequested += () => log.Add("open");
+            view.StarRequested += () => log.Add("star");
+            view.WhatsNewClosed += () => log.Add("gotIt");
+            foreach (var button in new[] { view.WhatsNewButton, view.WhatsNewSection.StarButton, view.WhatsNewSection.DoneButton })
+            {
+                button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
+            }
+            return log;
+        });
+        Assert.Equal(["open", "star", "gotIt"], fired);
+    }
+
+    private sealed class Stub : IDisposable
+    {
+        public void Dispose() { }
+    }
+}

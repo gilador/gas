@@ -115,7 +115,8 @@ public class SettingsViewTests
             view.CopyDiagnosticsRequested += () => log.Add("diagnostics");
             view.LinkRequested += link => log.Add(link.Split('?')[0]);
             view.DoneRequested += () => log.Add("done");
-            foreach (var name in new[] { "Set up providers…", "Copy diagnostics", "gilador/gas on GitHub", "Report a problem", "Suggest a feature", "★ Star on GitHub", "Done" })
+            view.WhatsNewRequested += () => log.Add("whatsNew");
+            foreach (var name in new[] { "Set up providers…", "Copy diagnostics", "gilador/gas on GitHub", "Report a problem", "Suggest a feature", "★ Star on GitHub", "What's new", "Done" })
             {
                 var button = Named<Button>(view, name);
                 button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
@@ -125,7 +126,7 @@ public class SettingsViewTests
         Assert.Equal(
         [
             "setup", "diagnostics", FeedbackLinks.Repo, "https://github.com/gilador/gas/issues/new", "https://github.com/gilador/gas/issues/new",
-            FeedbackLinks.Repo, "done",
+            FeedbackLinks.Repo, "whatsNew", "done",
         ], fired);
     }
 
@@ -156,6 +157,7 @@ public class SettingsViewTests
                 ["gilador/gas on GitHub"] = Of("gilador/gas on GitHub"),
                 ["Report a problem"] = Of("Report a problem"),
                 ["Copy diagnostics"] = Of("Copy diagnostics"),
+                ["What's new"] = Of("What's new"),
                 ["Version"] = SectionOf(view, view.VersionText),
                 ["Done"] = Of("Done"),
             };
@@ -182,6 +184,7 @@ public class SettingsViewTests
             ["gilador/gas on GitHub"] = 5,
             ["Report a problem"] = 5,
             ["Copy diagnostics"] = 5,
+            ["What's new"] = 5,
             ["Version"] = 5,
             ["Done"] = -1,
         }, placed);

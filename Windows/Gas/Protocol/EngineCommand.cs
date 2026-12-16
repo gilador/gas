@@ -59,6 +59,8 @@ public sealed record SetupCommand(string? Provider, string Action) : EngineComma
 
 public sealed record SetupInspectCommand() : EngineCommand("setupInspect");
 
+public sealed record WhatsNewSeenCommand() : EngineCommand("whatsNewSeen");
+
 public sealed record SignInCommand(string Provider) : EngineCommand("signIn")
 {
     protected override void WriteFields(JsonObject json) => json["provider"] = Provider;

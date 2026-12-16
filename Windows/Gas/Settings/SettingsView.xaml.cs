@@ -31,6 +31,7 @@ public partial class SettingsView : UserControl
     public event Action? CopyDiagnosticsRequested;
     public event Action<string>? LinkRequested;
     public event Action? DoneRequested;
+    public event Action? WhatsNewRequested;
     public event Action? Edited;
 
     public IReadOnlyList<FrameworkElement> Sections =>
@@ -222,6 +223,8 @@ public partial class SettingsView : UserControl
         LinkRequested?.Invoke(FeedbackLinks.Feature(AppVersion.Current, FeedbackLinks.OsText(Environment.OSVersion.Version)));
 
     private void OnStar(object sender, RoutedEventArgs e) => LinkRequested?.Invoke(FeedbackLinks.Repo);
+
+    private void OnWhatsNew(object sender, RoutedEventArgs e) => WhatsNewRequested?.Invoke();
 
     private void OnDone(object sender, RoutedEventArgs e) => DoneRequested?.Invoke();
 }

@@ -112,7 +112,8 @@ final class ProtocolFixtureTests: XCTestCase {
             "setup-cancel.json": .setup(provider: nil, action: .cancel),
             "setupInspect.json": .setupInspect,
             "signIn.json": .signIn(provider: .openai),
-            "setSetting-setupShown.json": .setSetting(key: "setupShown", value: .bool(true))
+            "setSetting-setupShown.json": .setSetting(key: "setupShown", value: .bool(true)),
+            "whatsNewSeen.json": .whatsNewSeen
         ]
         let inbound = Self.folder.appendingPathComponent("inbound", isDirectory: true)
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
@@ -152,6 +153,16 @@ final class ProtocolFixtureTests: XCTestCase {
         XCTAssertNil(ProtocolFixtures.healthyState.setup)
     }
 
+    func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
+        XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["sidebar", "panel", "login"])
+        XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
+        XCTAssertEqual(ProtocolFixtures.setupBusyState.whatsNew.unseen, false)
+        XCTAssertEqual(ProtocolFixtures.grokState.whatsNew.unseen, false)
+        XCTAssertEqual(ProtocolFixtures.grokState.tray.dot, false)
+    }
+
     func testTheGrokStateOnWindowsHasThreeProvidersAndAnXAISetupRow() {
         let state = ProtocolFixtures.grokState
         XCTAssertEqual(state.providers.map(\.id), ["claude", "openai", "xai"])
@@ -178,10 +189,12 @@ enum ProtocolFixtures {
                           CredentialFileSummary(client: "Codex CLI", path: "~/.codex/auth.json", exists: true)],
         board: UsageBoard(), recentLog: ["2026-12-16T11:55:00Z openai HTTP 200 ok retry-after=- bytes=512"]))
 
-    static func settings(_ platform: EnginePlatform, _ values: [String: JSONValue] = [:]) -> SettingsStore {
+    static func settings(_ platform: EnginePlatform, _ values: [String: JSONValue] = [:],
+                         whatsNewSeen: Int? = nil) -> SettingsStore {
         var store = SettingsStore(fileURL: temporaryDirectory("fixture").appendingPathComponent("settings.json"),
                                   providers: platform.providers)
         for (key, value) in values { store.set(key, value) }
+        if let whatsNewSeen { store.markWhatsNewSeen(whatsNewSeen) }
         return store
     }
 
@@ -216,7 +229,7 @@ enum ProtocolFixtures {
         return StateBuilder.build(StateInput(
             now: now, board: UsageBoard(snapshots: [claude, openAI]), history: UsageHistory(), settings: settings(.windows),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
-            calendar: utcCalendar, platform: .windows,
+            calendar: utcCalendar, platform: .windows, whatsNew: WhatsNewInput(freshInstall: true),
             setup: SetupInput(rows: [.claude: .installFailed(InstallText.failed), .openai: .notLoggedIn],
                               canInstall: [.claude, .openai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
@@ -228,7 +241,7 @@ enum ProtocolFixtures {
         let claude = UsageSnapshot(provider: .claude, fetchedAt: now, limits: [makeLimit("session", "Session (5h)", 28)], status: .ok)
         return StateBuilder.build(StateInput(
             now: now, board: UsageBoard(snapshots: [claude]), history: UsageHistory(),
-            settings: settings(.windows, [SettingKey.setupShown: .bool(true)]),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
             inFlight: true, calendar: utcCalendar, platform: .windows,
             setup: SetupInput(rows: [.claude: .ready, .openai: .installing], canInstall: [.claude, .openai],
@@ -250,7 +263,8 @@ enum ProtocolFixtures {
         ], status: .ok)
         return StateBuilder.build(StateInput(
             now: now, board: UsageBoard(snapshots: [claude, openAI, xai]), history: UsageHistory(),
-            settings: settings(.windows, [SettingKey.setupShown: .bool(true), SettingKey.providerEnabled(.xai): .bool(true)]),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true), SettingKey.providerEnabled(.xai): .bool(true)],
+                               whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(180), .openai: now.addingTimeInterval(300),
                           .xai: now.addingTimeInterval(240)],
             calendar: utcCalendar, platform: .windows,

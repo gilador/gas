@@ -218,12 +218,34 @@
     "warningThreshold" : 65
   },
   "tray" : {
-    "dot" : false,
+    "dot" : true,
     "lowFuel" : false,
     "providerId" : "openai",
     "severity" : "normal",
     "text" : "46",
     "tooltip" : "gas\nClaude: 59% left\nOpenAI: 46% left"
   },
-  "type" : "state"
+  "type" : "state",
+  "whatsNew" : {
+    "items" : [
+      {
+        "detail" : "Jump to any section from the list on the left.",
+        "icon" : "sidebar",
+        "title" : "Settings sidebar"
+      },
+      {
+        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+        "icon" : "panel",
+        "title" : "Minimized panel"
+      },
+      {
+        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+        "icon" : "login",
+        "title" : "Launch at login"
+      }
+    ],
+    "revision" : 3,
+    "title" : "What's new in gas",
+    "unseen" : true
+  }
 }

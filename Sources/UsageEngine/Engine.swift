@@ -20,6 +20,7 @@ public struct EngineDependencies {
     public var setupBackend: any SetupBackend
     public var setupSleep: @Sendable (TimeInterval) async -> Void
     public var fileWriter: FileWriter
+    public var whatsNewForced: Bool
 
     public init(providers: [any UsageProvider], store: SnapshotStore?, settings: SettingsStore,
                 alertStore: AlertStateStore?, clock: @escaping @Sendable () -> Date = { Date() },
@@ -31,7 +32,7 @@ public struct EngineDependencies {
                 setupSleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
                     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 },
-                fileWriter: FileWriter = FileWriter()) {
+                fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false) {
         self.providers = providers
         self.store = store
         self.settings = settings
@@ -46,6 +47,7 @@ public struct EngineDependencies {
         self.setupBackend = setupBackend
         self.setupSleep = setupSleep
         self.fileWriter = fileWriter
+        self.whatsNewForced = whatsNewForced
     }
 
     public static var currentOSVersion: String {
@@ -83,6 +85,8 @@ public actor Engine {
     private var emittedSetupVersion = 0
     private var openSetupRequest = 0
     private var firstRunReady = false
+    private let freshInstall: Bool
+    private var whatsNewForced: Bool
     private var alertSave = SaveStatus("alert state")
     private var boardSave = SaveStatus("usage board")
     private var historySave = SaveStatus("usage history")
@@ -95,6 +99,8 @@ public actor Engine {
         self.history = dependencies.store?.loadHistory() ?? UsageHistory()
         self.alertState = dependencies.alertStore?.load() ?? NotificationState()
         self.nextTick = dependencies.clock().addingTimeInterval(Engine.tick)
+        self.freshInstall = !dependencies.settings.bool(SettingKey.setupShown)
+        self.whatsNewForced = dependencies.whatsNewForced
     }
 
     private var now: Date { dependencies.clock() }
@@ -153,6 +159,9 @@ public actor Engine {
             setup(provider, action)
         case .signIn(let provider):
             if settings.providers.contains(provider) { launch(.signIn(provider)) }
+        case .whatsNewSeen:
+            whatsNewForced = false
+            settings.markWhatsNewSeen(WhatsNewNotes.revision)
         }
         emitState()
         return true
@@ -403,6 +412,10 @@ public actor Engine {
             UsageLog.note("engine rejected a setting value for \(Sanitizer.label(key))")
         case .changed:
             if turnsOn { startRefresh(manual: true) }
+            // A new user is never greeted with notes about changes they never saw.
+            if freshInstall, key == SettingKey.setupShown, value == .bool(true) {
+                settings.markWhatsNewSeen(WhatsNewNotes.revision)
+            }
         case .unchanged:
             break
         }
@@ -543,7 +556,9 @@ public actor Engine {
                                              nextRefresh: next, manualDebounceEnd: manualDebounceEnd(now: now),
                                              inFlight: inFlight != nil, alerts: alerts, alertsEndAt: alertsEndAt,
                                              calendar: dependencies.calendar,
-                                             platform: dependencies.platform, setup: setupInput))
+                                             platform: dependencies.platform,
+                                             whatsNew: WhatsNewInput(freshInstall: freshInstall, forcedUnseen: whatsNewForced),
+                                             setup: setupInput))
     }
 
     private func emitState() {

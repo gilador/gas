@@ -11,6 +11,7 @@ using Gas.Settings;
 using Gas.Setup;
 using Gas.Theme;
 using Gas.Tray;
+using Gas.WhatsNew;
 
 namespace Gas.Snapshot;
 
@@ -46,6 +47,12 @@ public static class SnapshotRunner
         {
             var model = PopupModel.Build(state, status, stale: false, engineRunning: true, hooks, theme, DateTimeOffset.UtcNow);
             Save(RenderPopup(model, theme), Path.Combine(outDir, $"popup-{Name(theme.Kind)}.png"));
+            var unseen = state with { WhatsNew = state.WhatsNew with { Unseen = true } };
+            var row = PopupModel.Build(unseen, status, stale: false, engineRunning: true, hooks, theme, DateTimeOffset.UtcNow);
+            Save(RenderPopup(row, theme), Path.Combine(outDir, $"popup-whatsnew-row-{Name(theme.Kind)}.png"));
+            var open = PopupModel.Build(unseen, status, stale: false, engineRunning: true, hooks, theme, DateTimeOffset.UtcNow, whatsNewOpen: true);
+            Save(RenderPopup(open, theme), Path.Combine(outDir, $"popup-whatsnew-open-{Name(theme.Kind)}.png"));
+            Save(RenderWhatsNewWindow(WhatsNewContent.Build(state.WhatsNew), theme), Path.Combine(outDir, $"whatsnew-window-{Name(theme.Kind)}.png"));
             Save(RenderSettings(state, theme), Path.Combine(outDir, $"settings-{Name(theme.Kind)}.png"));
             foreach (var (size, window) in new[] { ("default", new Size(SettingsWindow.DefaultWidth, SettingsWindow.DefaultHeight)), ("min", new Size(SettingsWindow.MinimumWidth, SettingsWindow.MinimumHeight)) })
             {
@@ -68,6 +75,8 @@ public static class SnapshotRunner
                 var minimized = panel with { Horizontal = horizontal, Extended = false, Minimized = true };
                 var orientation = horizontal ? "horizontal" : "vertical";
                 Save(RenderPanel(minimized, theme, alertOn: false), Path.Combine(outDir, $"panel-{orientation}-minimized-{Name(theme.Kind)}.png"));
+                Save(RenderPanel(panel with { Horizontal = horizontal, Dot = true }, theme, alertOn: false), Path.Combine(outDir, $"panel-dot-{orientation}-{Name(theme.Kind)}.png"));
+                Save(RenderPanel(minimized with { Dot = true }, theme, alertOn: false, PanelPart.Pill), Path.Combine(outDir, $"panel-dot-hover-{orientation}-minimized-{Name(theme.Kind)}.png"));
                 foreach (var target in new[] { PanelPart.Edge, PanelPart.Pill })
                 {
                     var hover = target == PanelPart.Pill ? "pill" : "strip";
@@ -156,6 +165,15 @@ public static class SnapshotRunner
         view.ApplyTheme(theme);
         view.Render(setup);
         return RenderElement(view, SetupScale);
+    }
+
+    private static BitmapSource RenderWhatsNewWindow(WhatsNewContent content, ThemePalette theme)
+    {
+        var view = new WhatsNewView { Width = WhatsNewWindow.ContentWidth };
+        view.ApplyTheme(theme);
+        view.Show(content);
+        var host = new Border { Background = theme.WindowBackground, Child = view };
+        return RenderElement(host, SetupScale);
     }
 
     private static BitmapSource RenderPanel(PanelModel model, ThemePalette theme, bool alertOn, PanelPart hover = PanelPart.Body)

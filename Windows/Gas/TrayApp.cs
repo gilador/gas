@@ -14,6 +14,7 @@ using Gas.Settings;
 using Gas.Setup;
 using Gas.Theme;
 using Gas.Tray;
+using Gas.WhatsNew;
 using Microsoft.Win32;
 
 namespace Gas;
@@ -29,6 +30,8 @@ public sealed class TrayApp : IDisposable
     private readonly SettingsModel _settings;
     private readonly ILoginItemStore _loginItems;
     private readonly SetupTriggers _setupTriggers = new();
+    private readonly WhatsNewTracker _whatsNew;
+    private WhatsNewWindow? _whatsNewWindow;
     private SettingsWindow? _settingsWindow;
     private SettingsPlace? _settingsPlace;
     private SetupWindow? _setupWindow;
@@ -50,6 +53,7 @@ public sealed class TrayApp : IDisposable
         Session.Hooks.SetUp = _ => OpenSetup();
         Session.Hooks.SignIn = provider => Session.Send(new SignInCommand(provider));
         Session.Hooks.HasFloatingPanel = true;
+        _whatsNew = new WhatsNewTracker(Session.Send);
 
         _theme = SystemTheme.Apps;
         _settings = new SettingsModel(Session.Send, () => DateTimeOffset.UtcNow, (delay, action) => Schedule(dispatcher, delay, action));
@@ -68,7 +72,9 @@ public sealed class TrayApp : IDisposable
         };
         _popup.IsVisibleChanged += (_, _) =>
         {
-            if (!_popup.IsVisible) _popupClock.Stop();
+            if (_popup.IsVisible) return;
+            _popupClock.Stop();
+            _whatsNew.CloseSection();
         };
         WirePopup(_popup.View);
         _panel = new PanelController(Session.Send, (rect, horizontal) => _popup.ToggleBeside(rect, below: horizontal), () => DateTimeOffset.UtcNow, dispatcher);
@@ -92,6 +98,10 @@ public sealed class TrayApp : IDisposable
     internal SettingsWindow? SettingsWindow => _settingsWindow;
 
     internal SetupWindow? SetupWindow => _setupWindow;
+
+    internal WhatsNewWindow? WhatsNewWindow => _whatsNewWindow;
+
+    internal EngineClient Engine => _engine;
 
     public void Start() => _engine.Start();
 
@@ -128,6 +138,7 @@ public sealed class TrayApp : IDisposable
             Session.Send(new CopyDiagnosticsCommand());
         };
         window.View.LinkRequested += OpenLink;
+        window.View.WhatsNewRequested += OpenWhatsNew;
         window.Closing += (_, _) => _settingsPlace = window.Place;
         window.Closed += (_, _) =>
         {
@@ -135,6 +146,42 @@ public sealed class TrayApp : IDisposable
         };
         _settingsWindow = window;
         window.BringToFront();
+    }
+
+    public void OpenWhatsNew()
+    {
+        if (!_whatsNew.OpenWindow())
+        {
+            _whatsNewWindow?.BringToFront();
+            return;
+        }
+        var window = new WhatsNewWindow(ThemePalette.For(SystemTheme.Apps));
+        if (_settingsWindow is { IsVisible: true } owner)
+        {
+            window.Owner = owner;
+            window.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        }
+        window.Render(WhatsNewContent.Build(Session.State?.WhatsNew ?? new WhatsNewState()));
+        window.View.StarRequested += () => OpenLink(FeedbackLinks.Repo);
+        window.Closed += (_, _) =>
+        {
+            _whatsNew.WindowClosed();
+            if (_whatsNewWindow == window) _whatsNewWindow = null;
+        };
+        _whatsNewWindow = window;
+        window.BringToFront();
+    }
+
+    internal void OpenWhatsNewSection()
+    {
+        _whatsNew.OpenSection();
+        RenderPopup();
+    }
+
+    internal void CloseWhatsNewSection()
+    {
+        _whatsNew.CloseSection();
+        RenderPopup();
     }
 
     public void OpenSetup()
@@ -181,6 +228,7 @@ public sealed class TrayApp : IDisposable
         _engine.Stop(TimeSpan.FromSeconds(2));
         _tray.Dispose();
         _panel.Close();
+        _whatsNewWindow?.Close();
         _settingsWindow?.Close();
         _setupWindow?.Close();
         _popup.Close();
@@ -208,6 +256,13 @@ public sealed class TrayApp : IDisposable
             Session.Hooks.SetUp?.Invoke(id);
         };
         view.PanelToggled += on => Session.Send(new SetSettingCommand(SettingKeys.ShowDesktopPanel, JsonValue.Create(on)));
+        view.WhatsNewRequested += OpenWhatsNewSection;
+        view.WhatsNewClosed += CloseWhatsNewSection;
+        view.StarRequested += () =>
+        {
+            _popup.HidePopup();
+            OpenLink(FeedbackLinks.Repo);
+        };
     }
 
     private void OnSessionChanged()
@@ -240,7 +295,7 @@ public sealed class TrayApp : IDisposable
     {
         var theme = SystemTheme.Apps;
         if (theme != _theme) ApplyTheme(theme);
-        _popup.View.Show(PopupModel.Build(Session, ThemePalette.For(theme), DateTimeOffset.UtcNow));
+        _popup.View.Show(PopupModel.Build(Session, ThemePalette.For(theme), DateTimeOffset.UtcNow, _whatsNew.SectionOpen));
     }
 
     private void ApplyTheme(ThemeKind theme)
@@ -250,6 +305,7 @@ public sealed class TrayApp : IDisposable
         _popup.View.ApplyTheme(palette);
         _settingsWindow?.ApplyTheme(palette);
         _setupWindow?.ApplyTheme(palette);
+        _whatsNewWindow?.ApplyTheme(palette);
         _panel.ThemeChanged();
     }
 

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
 using Gas.Theme;
+using Gas.WhatsNew;
 
 namespace Gas.Popup;
 
@@ -12,6 +13,8 @@ public partial class PopupView : UserControl
     public PopupView()
     {
         InitializeComponent();
+        WhatsNewSection.StarRequested += () => StarRequested?.Invoke();
+        WhatsNewSection.DoneRequested += () => WhatsNewClosed?.Invoke();
         ApplyTheme(ThemePalette.Light);
     }
 
@@ -21,6 +24,9 @@ public partial class PopupView : UserControl
     public event Action<string>? SignInRequested;
     public event Action<string>? SetUpRequested;
     public event Action<bool>? PanelToggled;
+    public event Action? WhatsNewRequested;
+    public event Action? WhatsNewClosed;
+    public event Action? StarRequested;
 
     public void ApplyTheme(ThemePalette theme)
     {
@@ -40,10 +46,15 @@ public partial class PopupView : UserControl
         Shadow.BlurRadius = theme.Kind == ThemeKind.Dark ? 16 : 12;
         Shadow.ShadowDepth = theme.Kind == ThemeKind.Dark ? 4 : 2;
         Foreground = theme.Text;
+        WhatsNewSection.ApplyTheme(theme);
     }
 
     public void Show(PopupModel model)
     {
+        WhatsNewButton.Visibility = model.WhatsNewRow ? Visibility.Visible : Visibility.Collapsed;
+        WhatsNewSection.Visibility = model.WhatsNew is null ? Visibility.Collapsed : Visibility.Visible;
+        if (model.WhatsNew is { } whatsNew) WhatsNewSection.Show(whatsNew);
+        UsagePart.Visibility = model.WhatsNew is null ? Visibility.Visible : Visibility.Collapsed;
         BannerText.Text = model.Banner ?? "";
         BannerText.Visibility = model.Banner is null ? Visibility.Collapsed : Visibility.Visible;
         var showLoading = model.Loading && model.Providers.Count == 0 && model.Banner is null;
@@ -65,6 +76,8 @@ public partial class PopupView : UserControl
     private void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();
 
     private void OnPanelToggle(object sender, RoutedEventArgs e) => PanelToggled?.Invoke(PanelToggle.IsChecked == true);
+
+    private void OnWhatsNew(object sender, RoutedEventArgs e) => WhatsNewRequested?.Invoke();
 
     private void OnSignIn(object sender, RoutedEventArgs e)
     {

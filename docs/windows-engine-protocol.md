@@ -15,6 +15,7 @@ gas-engine.exe [--state-dir <folder>] [--app-version <version>]
 | default | `%LOCALAPPDATA%\gas`. |
 | `--app-version <v>` | Shown in `hello` and in diagnostics. Default `dev`. |
 | `GAS_DEBUG_DEMO` (env, any non-empty value) | Demo mode: canned numbers, no network, no sign-in files read, no board, history or alert state written. Its settings go to a `demo` folder inside the state folder, so the real `settings.json` is never read or changed. For UI work and screenshots only. |
+| `GAS_DEBUG_WHATSNEW` (env, any non-empty value) | Debug builds only: `whatsNew.unseen` is true at start, whatever is stored, until `whatsNewSeen`. For testing and screenshots. A release engine ignores it. |
 | `ANTHROPIC_BASE_URL`, `CHATGPT_BASE_URL` (env) | Debug builds only, for development: an `https` URL, or `http` to `127.0.0.1` or `localhost`. Anything else is ignored. A release engine ignores both and always uses the fixed HTTPS endpoints (ADR 0004). |
 
 Files in the state folder: `settings.json`, `alert_state.json`, `usage_board.json`, `usage_history.json`, and the `sign-in` folder (the sign-in script and its marker; only the user can open it). The engine is the only writer. The UI never reads or writes them.
@@ -36,7 +37,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 - Dates are ISO 8601 strings in UTC, for example `2026-12-16T12:00:00Z`.
 - A field whose value is absent is left out (read a missing field as `null`).
 
-Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` for the UI's commands). The Swift tests check them, so the C# tests can trust them.
+Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json`) for the UI's commands). The Swift tests check them, so the C# tests can trust them.
 
 ## Engine → UI
 
@@ -80,6 +81,7 @@ The whole picture. Draw from the latest `state` only.
 | `alerts` | object | `active` (bool, any alert blinking), `endsAt` (date?), `blinkPeriod` (seconds on, then off), `blinks` (count). When `active` turns true, show the floating panel if it is hidden; when it turns false, hide it again if it was shown only for the alert. |
 | `setup` | object? | The setup window. See below. Always sent by the engine; left out only in old fixtures. |
 | `firstRun` | object? | Present until the UI sends `setSetting setupShown true`. See First run. |
+| `whatsNew` | object | What's new. See below. An older engine leaves it out: read that as nothing unseen and no items. |
 
 #### `providers[]`
 
@@ -140,7 +142,7 @@ The whole picture. Draw from the latest `state` only.
 | `providerId` | string? | Whose number it is: the enabled provider closest to empty. |
 | `severity` | string | `normal`, `warning` or `critical`: the color of the number. |
 | `lowFuel` | bool | Draw the pump mark. |
-| `dot` | bool | Draw the dot (updates and What's new; false for now). |
+| `dot` | bool | Draw the dot: `whatsNew.unseen` (updates will add to it). The floating panel draws the same dot in its top-left corner. |
 | `tooltip` | string | Tooltip text, under 120 characters, lines joined by `\n`. |
 
 #### `setup`
@@ -171,6 +173,19 @@ Draw the Mac setup window from it: the title, the subtitle, one row per provider
 
 Rows read `checking` until the engine has looked at the CLIs: at the first launch, and after `setupInspect`. Send `setupInspect` each time the setup window opens.
 
+#### `whatsNew`
+
+The engine owns the Windows list and decides when it is unseen; the UI only draws it.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `unseen` | bool | Show the "What's new" row in the popup and the dot. |
+| `title` | string | `What's new in gas`. |
+| `revision` | int | The revision of these notes. Now `3`. |
+| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+
+The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Mac key). `setSetting` cannot change it; only `whatsNewSeen` and the first-run rule do. `unseen` follows `WhatsNewDecision`: a fresh install (the engine started with `setupShown` false) never shows the notes, and when `setupShown` turns true in that run the engine stores the current revision as seen. An install that already had `setupShown` true shows them while nothing is stored or the stored revision is lower.
+
 #### First run
 
 `firstRun` has `ready` (bool) and `openSetup` (bool). At the first launch (`setupShown` is false) the engine refreshes, checks every CLI, then sets `ready`. When `ready` turns true: if `openSetup` is true, open the setup window; otherwise go on as after any start (the privacy notice comes in phase 7). Then send `setSetting` with `setupShown` true, which removes `firstRun`. This is the Mac order: refresh → inspect → setup window or privacy notice, once.
@@ -188,6 +203,7 @@ Rows read `checking` until the engine has looked at the CLIs: at the first launc
 | `quit` | | The engine exits. |
 | `setup` | `provider` (string), `action` (string) | A setup row's button: `setUp`, `tryAgain`, `dontUse`, `use`, or `cancel`. `cancel` without `provider` stops every row; send it when the setup window closes. `dontUse` on the last enabled provider is ignored. |
 | `setupInspect` | | Checks every row again (CLI installed, logged in). Send it when the setup window opens. |
+| `whatsNewSeen` | | The user opened What's new (the popup section or the window). Stores the current revision as seen; `whatsNew.unseen` turns false. |
 | `signIn` | `provider` (string) | The popup's "Sign in…" link. The engine opens a console window that signs in, and refreshes when it is done. If the CLI is missing or the window cannot open, `setup.openRequest` grows and the rows are checked again. |
 
 ## Settings

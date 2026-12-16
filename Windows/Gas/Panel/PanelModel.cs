@@ -15,6 +15,7 @@ public sealed record PanelModel
     public IReadOnlyList<PanelItem> Items { get; init; } = [];
     public double BlinkPeriodSeconds { get; init; } = 0.5;
     public int Blinks { get; init; } = 10;
+    public bool Dot { get; init; }
 
     public static PanelModel Build(StateMessage? state, ThemePalette theme)
     {
@@ -30,6 +31,7 @@ public sealed record PanelModel
             Items = state is null ? [] : state.Providers.Select(provider => PanelItem.Build(provider, theme)).ToList(),
             BlinkPeriodSeconds = state is { Alerts.BlinkPeriod: > 0 } ? state.Alerts.BlinkPeriod : 0.5,
             Blinks = state is { Alerts.Blinks: > 0 } ? state.Alerts.Blinks : 10,
+            Dot = state is { Tray.Dot: true },
         };
     }
 }

@@ -100,7 +100,9 @@
 ## Phase 7: What's new, privacy, analytics, diagnostics, feedback
 
 - [ ] **7.1 Engine**: What's new state, privacy notice state, analytics service (key passed at start, counters, daily send), diagnostics for Windows, feedback counters.
+  - What's new is done: `state.whatsNew`, `whatsNewSeen`, the fresh-install rule and `GAS_DEBUG_WHATSNEW`. The rest is open.
 - [ ] **7.2 UI**: What's new in the popup with its dots, privacy window, Settings → Privacy, Troubleshooting and About.
+  - What's new is done: the popup row and section, the dot on the tray icon and the panel, and the What's new window from Settings → About. The rest is open.
 - [ ] **7.3 Docs**: `docs/telemetry.md` for Windows, and the platform property if the owner approves it.
 
 ## Phase 8: Installer, updates, release
