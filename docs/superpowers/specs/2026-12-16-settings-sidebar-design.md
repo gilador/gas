@@ -41,7 +41,7 @@ Settings is one long page with nine groups. Reaching Privacy or About means scro
 - **Click:** the page scrolls to the section with a short animation, or without one when Reduce Motion is on. The clicked item is highlighted and stays highlighted until the user scrolls by hand.
 - **Scroll by hand:** the highlight follows the section at the top of the page. At the end of the page it is About.
 - The sidebar can be used with the arrow keys and VoiceOver.
-- The window gets wider to fit the sidebar, can still be resized, and has a minimum size at which nothing is cut off. The sidebar can't be collapsed.
+- The window (fixed at 380 × 640 today) gets wider to fit the sidebar and becomes resizable, with a minimum size at which nothing is cut off. The sidebar can't be collapsed.
 - Settings opens at the top after gas starts. While gas runs, it stays where the user left it.
 - The Done button stays at the end of the page.
 
