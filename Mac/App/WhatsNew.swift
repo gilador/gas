@@ -7,11 +7,13 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 3
+    static let revision = 4
     static let seenKey = "whatsNewSeenRevision"
 
     static let items = [
-        WhatsNewItem(symbol: "sidebar.left", title: "Settings sidebar",
-                     detail: "Jump to any section from the list on the left."),
+        WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
+                     detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers."),
+        WhatsNewItem(symbol: "rectangle.on.rectangle", title: "Floating panel options",
+                     detail: "Opt in to show signed-in usernames and choose whether the panel appears on all screens or the main screen only."),
     ]
 }

@@ -7,6 +7,7 @@ final class SetupModel: ObservableObject {
     @Published private(set) var rows: [ProviderID: SetupState] = [:]
 
     private let viewModel: UsageViewModel
+    private let geminiAuthReader = FileGeminiAuthReader()
     private var flows: [ProviderID: SetupFlow] = [:]
     private var tasks: [ProviderID: Task<Void, Never>] = [:]
     private let signIns = SignInWatcher()
@@ -14,7 +15,7 @@ final class SetupModel: ObservableObject {
     init(viewModel: UsageViewModel) {
         self.viewModel = viewModel
         for tool in CLITool.allCases {
-            let flow = SetupFlow(tool: tool, runner: AppSetupRunner(viewModel: viewModel))
+            let flow = SetupFlow(tool: tool, runner: AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader))
             flow.onChange = { [weak self] state in self?.rows[tool.provider] = state }
             flows[tool.provider] = flow
         }
@@ -34,26 +35,28 @@ final class SetupModel: ObservableObject {
     }
 
     func setUp(_ provider: ProviderID) {
-        tasks[provider]?.cancel()
+        guard tasks[provider] == nil else { return }
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
         tasks[provider] = Task {
             await flows[provider]?.setUp()
-            if !Task.isCancelled { tasks[provider] = nil }
+            tasks[provider] = nil
         }
     }
 
     func tryAgain(_ provider: ProviderID) {
-        tasks[provider]?.cancel()
+        guard tasks[provider] == nil else { return }
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
         tasks[provider] = Task {
             await flows[provider]?.tryAgain()
-            if !Task.isCancelled { tasks[provider] = nil }
+            tasks[provider] = nil
         }
     }
 
     func dontUse(_ provider: ProviderID) {
+        flows[provider]?.turnOff()
         tasks[provider]?.cancel()
         tasks[provider] = nil
         ProviderSettings.setEnabled(false, for: provider)
-        flows[provider]?.turnOff()
     }
 
     func use(_ provider: ProviderID) {
@@ -66,14 +69,15 @@ final class SetupModel: ObservableObject {
     }
 
     func cancel() {
+        for flow in flows.values { flow.cancel() }
         for task in tasks.values { task.cancel() }
         tasks.removeAll()
-        for flow in flows.values { flow.cancel() }
     }
 
     func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
         guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
-        let runner = AppSetupRunner(viewModel: viewModel)
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
+        let runner = AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
         Task {
             guard let executable = await runner.locate(tool) else {
                 UsageLog.note("signin \(tool.rawValue) cli missing")
@@ -116,13 +120,16 @@ private final class TerminalLoginHandle: SetupRunningLogin {
 @MainActor
 private struct AppSetupRunner: SetupRunner {
     let viewModel: UsageViewModel
+    let geminiAuthReader: FileGeminiAuthReader
 
     func locate(_ tool: CLITool) async -> URL? { await tool.locate() }
 
     func install(_ tool: CLITool) async -> ProcessOutput {
-        let flag = tool.installerURL == nil ? "-lc" : "-c"
+        guard let command = tool.installCommand else {
+            return ProcessOutput(exitCode: 1, output: "Install from the official page")
+        }
         return await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                       arguments: [flag, tool.installCommand], timeout: 300, captureOutput: true)
+                                       arguments: ["-c", command], timeout: 300, captureOutput: true)
     }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {
@@ -138,7 +145,8 @@ private struct AppSetupRunner: SetupRunner {
         case .grokSignIn:
             return await Task.detached { CLITool.grokLoginStatus(reader: FileGrokAuthReader()) }.value
         case .geminiSignIn:
-            return await Task.detached { CLITool.geminiLoginStatus(reader: FileGeminiAuthReader()) }.value
+            let reader = geminiAuthReader
+            return await Task.detached { CLITool.geminiLoginStatus(reader: reader) }.value
         case .command(let arguments):
             let result = await ProcessRunner.run(executable: executable, arguments: arguments,
                                                  timeout: 10, captureOutput: true)

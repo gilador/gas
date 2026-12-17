@@ -125,4 +125,34 @@ final class GeminiRefresherTests: XCTestCase {
         _ = await UsageRefresher.refresh(first, providers: [gemini], now: start.addingTimeInterval(115), urgent: [.gemini])
         XCTAssertEqual(client.authorizations.count, 1)
     }
+
+    func testKeychainDenialIsRememberedAcrossAutoRefreshesAndRetriedOnManualRefresh() async {
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var value = 0
+            var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+            func increment() { lock.lock(); value += 1; lock.unlock() }
+        }
+        let counter = Counter()
+        let reader = FileGeminiAuthReader(fileURL: dir.appendingPathComponent("missing.json"),
+                                          retryDelay: 0,
+                                          keychainRunner: { _, _ in
+            counter.increment()
+            return (128, Data())
+        })
+        let gemini = GeminiUsageProvider(authReader: reader, httpClient: SpyHTTPClient(), projectID: nil)
+        let start = Date()
+
+        let first = await UsageRefresher.refresh(UsageBoard(), providers: [gemini], now: start)
+        XCTAssertEqual(first.snapshot(for: .gemini)?.status, .keychainDenied)
+        XCTAssertEqual(counter.count, 1)
+
+        let second = await UsageRefresher.refresh(first, providers: [gemini], now: start.addingTimeInterval(300))
+        XCTAssertEqual(second.snapshot(for: .gemini)?.status, .keychainDenied)
+        XCTAssertEqual(counter.count, 1)
+
+        let manual = await UsageRefresher.refresh(second, providers: [gemini], now: start.addingTimeInterval(600), manual: true)
+        XCTAssertEqual(manual.snapshot(for: .gemini)?.status, .keychainDenied)
+        XCTAssertEqual(counter.count, 2)
+    }
 }

@@ -127,6 +127,9 @@ struct PreferencesView: View {
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
                 Toggle("Show signed-in username", isOn: $panelShowAccount)
                     .help("Show the signed-in account name under each provider icon on the floating panel.")
+                    .onChange(of: panelShowAccount) { _, enabled in
+                        viewModel.accountDisplaySettingChanged(enabled: enabled)
+                    }
                 Picker("Show on", selection: $panelSpaceScopeRaw) {
                     ForEach(PanelSpaceScope.allCases, id: \.rawValue) { scope in
                         Text(scope.title).tag(scope.rawValue)

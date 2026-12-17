@@ -67,13 +67,15 @@ final class CodexCredentialsTests: XCTestCase {
         XCTAssertEqual(JWTClaims.expiry(of: token), Date(timeIntervalSince1970: 12))
     }
 
-    func testExtractsAccountEmailFromIDTokenOrAccessToken() throws {
+    func testExtractsAccountEmailOnlyWhenRequested() throws {
         let idToken = jwt(payload: #"{"email":"dev@example.com"}"#)
         let json = #"{"tokens":{"access_token":"t","id_token":"\#(idToken)"}}"#.data(using: .utf8)!
-        XCTAssertEqual(try CodexCredentials.parse(json).accountEmail, "dev@example.com")
+        XCTAssertNil(try CodexCredentials.parse(json).accountEmail)
+        XCTAssertEqual(try CodexCredentials.parse(json, includeEmail: true).accountEmail, "dev@example.com")
 
         let nestedAccess = jwt(payload: #"{"https://api.openai.com/profile":{"email":"profile@example.com"}}"#)
         let nestedJSON = #"{"tokens":{"access_token":"\#(nestedAccess)"}}"#.data(using: .utf8)!
-        XCTAssertEqual(try CodexCredentials.parse(nestedJSON).accountEmail, "profile@example.com")
+        XCTAssertNil(try CodexCredentials.parse(nestedJSON).accountEmail)
+        XCTAssertEqual(try CodexCredentials.parse(nestedJSON, includeEmail: true).accountEmail, "profile@example.com")
     }
 }

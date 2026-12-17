@@ -7,15 +7,17 @@ public enum GeminiAuthSource: String, Sendable, Equatable {
 }
 
 public struct GeminiAuth: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible {
+    public static let expiryMargin: TimeInterval = 60
+
     public let accessToken: String
     public let expiresAt: Date?
-    /// The account behind the token, so a token refresh keeps it and another account changes it.
-    public let accountFingerprint: String
+    /// The account behind the token, so a token refresh keeps it and another account changes it; nil when unknown.
+    public let accountFingerprint: String?
     public let source: GeminiAuthSource
     public let accountEmail: String?
     public let accountTrack: String?
 
-    public init(accessToken: String, expiresAt: Date?, accountFingerprint: String,
+    public init(accessToken: String, expiresAt: Date?, accountFingerprint: String?,
                 source: GeminiAuthSource = .geminiCLI, accountEmail: String? = nil,
                 accountTrack: String? = nil) {
         self.accessToken = accessToken
@@ -24,6 +26,11 @@ public struct GeminiAuth: Sendable, Equatable, CustomStringConvertible, CustomDe
         self.source = source
         self.accountEmail = accountEmail
         self.accountTrack = accountTrack
+    }
+
+    public func isExpired(at date: Date, margin: TimeInterval = GeminiAuth.expiryMargin) -> Bool {
+        guard let expiresAt else { return false }
+        return expiresAt <= date.addingTimeInterval(margin)
     }
 
     public var description: String {
@@ -43,6 +50,11 @@ public enum GeminiAuthError: Error, Equatable {
 
 public protocol GeminiAuthReader: Sendable {
     func readGeminiAuth() throws -> GeminiAuth
+    func resetKeychainDenial()
+}
+
+public extension GeminiAuthReader {
+    func resetKeychainDenial() {}
 }
 
 public struct FileGeminiAuthReader: GeminiAuthReader {
@@ -52,8 +64,44 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
     static let keychainService = "gemini-cli-oauth"
     static let keychainAccount = "main-account"
     static let maximumSize = 64 * 1024
+    public static let defaultKeychainTimeout: TimeInterval = 15
     private static let retries = 2
     private static let keychainItemNotFound: Int32 = 44
+
+    private final class KeychainDenialState: @unchecked Sendable {
+        private let lock = NSLock()
+        private var denied = false
+
+        var isDenied: Bool {
+            lock.lock(); defer { lock.unlock() }
+            return denied
+        }
+
+        func markDenied() {
+            lock.lock(); defer { lock.unlock() }
+            denied = true
+        }
+
+        func reset() {
+            lock.lock(); defer { lock.unlock() }
+            denied = false
+        }
+    }
+
+    private final class TimeoutFlag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+
+        var timedOut: Bool {
+            lock.lock(); defer { lock.unlock() }
+            return value
+        }
+
+        func mark() {
+            lock.lock(); defer { lock.unlock() }
+            value = true
+        }
+    }
 
     private let fileURL: URL
     private let antigravityFileURL: URL
@@ -61,13 +109,18 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
     private let settingsURL: URL
     private let retryDelay: TimeInterval
     private let keychainRunner: SecurityCLITokenReader.Runner?
+    private let now: @Sendable () -> Date
+    private let includeAccountEmail: @Sendable () -> Bool
+    private let denialState = KeychainDenialState()
 
     public init(fileURL: URL = FileGeminiAuthReader.defaultURL,
                 antigravityFileURL: URL? = nil,
                 accountsURL: URL? = nil,
                 settingsURL: URL? = nil,
                 retryDelay: TimeInterval = 0.05,
-                keychainRunner: SecurityCLITokenReader.Runner? = SecurityCLITokenReader.runProcess) {
+                keychainRunner: SecurityCLITokenReader.Runner? = FileGeminiAuthReader.defaultKeychainRunner,
+                now: @escaping @Sendable () -> Date = { Date() },
+                includeAccountEmail: @escaping @Sendable () -> Bool = { false }) {
         self.fileURL = fileURL
         let dir = fileURL.deletingLastPathComponent()
         let defaultAntigravity = fileURL.standardizedFileURL == Self.defaultURL.standardizedFileURL
@@ -79,6 +132,8 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
         self.settingsURL = settingsURL ?? dir.appendingPathComponent("settings.json")
         self.retryDelay = retryDelay
         self.keychainRunner = keychainRunner
+        self.now = now
+        self.includeAccountEmail = includeAccountEmail
     }
 
     public static var defaultURL: URL { defaultURL(environment: ProcessInfo.processInfo.environment) }
@@ -107,6 +162,45 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
         return base.appendingPathComponent(".gemini", isDirectory: true)
     }
 
+    public static let defaultKeychainRunner: SecurityCLITokenReader.Runner = { executable, arguments in
+        try runKeychainProcess(executable: executable, arguments: arguments, timeout: defaultKeychainTimeout)
+    }
+
+    public static func runKeychainProcess(executable: URL, arguments: [String],
+                                          timeout: TimeInterval = defaultKeychainTimeout) throws -> (status: Int32, output: Data) {
+        let process = Process()
+        process.executableURL = executable
+        process.arguments = arguments
+        process.standardInput = FileHandle.nullDevice
+        let output = Pipe()
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+
+        let flag = TimeoutFlag()
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+        timer.schedule(deadline: .now() + max(timeout, 0.01))
+        timer.setEventHandler {
+            flag.mark()
+            if process.isRunning { process.terminate() }
+        }
+
+        try process.run()
+        try? output.fileHandleForWriting.close()
+        timer.resume()
+        defer { timer.cancel() }
+
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        if flag.timedOut || process.terminationReason != .exit {
+            return (-1, Data())
+        }
+        return (process.terminationStatus, data)
+    }
+
+    public func resetKeychainDenial() {
+        denialState.reset()
+    }
+
     private enum Failure: Error {
         case transient(GeminiAuthError)
         case final(GeminiAuthError)
@@ -119,42 +213,92 @@ public struct FileGeminiAuthReader: GeminiAuthReader {
     }
 
     public func readGeminiAuth() throws -> GeminiAuth {
+        let currentTime = now()
+        let includeEmail = includeAccountEmail()
+        var cachedFallbackAccount: String??
+        let fallbackAccount: () -> String? = {
+            if let cached = cachedFallbackAccount { return cached }
+            let resolved = activeAccount()
+            cachedFallbackAccount = .some(resolved)
+            return resolved
+        }
+
+        // Token files take precedence so refreshing never triggers macOS Keychain prompts when a file exists.
+        var anyFileExisted = false
+        var expiredFileFallback: GeminiAuth?
+        var firstFileError: GeminiAuthError?
+
+        let fileSources: [(URL, (Data) throws -> GeminiAuth)] = [
+            (antigravityFileURL, { try GeminiCredentials.parseAntigravityJSON($0, fallbackAccount: fallbackAccount(), includeEmail: includeEmail) }),
+            (fileURL, { try GeminiCredentials.parseFile($0, fallbackAccount: fallbackAccount(), includeEmail: includeEmail) })
+        ]
+        for (url, parse) in fileSources {
+            do {
+                let auth = try readFileWithRetries(at: url, parse: parse)
+                anyFileExisted = true
+                if !auth.isExpired(at: currentTime) {
+                    return auth
+                }
+                if expiredFileFallback == nil { expiredFileFallback = auth }
+            } catch GeminiAuthError.notFound {
+                continue
+            } catch let error as GeminiAuthError {
+                anyFileExisted = true
+                if firstFileError == nil { firstFileError = error }
+            }
+        }
+
+        if anyFileExisted {
+            if let expiredFileFallback { return expiredFileFallback }
+            throw firstFileError ?? .unreadable
+        }
+
+        if denialState.isDenied {
+            throw GeminiAuthError.accessDenied
+        }
+
+        var expiredKeychainFallback: GeminiAuth?
+        var firstKeychainError: GeminiAuthError?
         var keychainDenied = false
 
-        for account in Self.antigravityKeychainAccounts {
-            switch queryKeychain(service: Self.antigravityKeychainService, account: account) {
+        let keychainSources: [(service: String, account: String, parse: (Data) throws -> GeminiAuth)] =
+            Self.antigravityKeychainAccounts.map { account in
+                (Self.antigravityKeychainService, account, {
+                    try GeminiCredentials.parseAntigravityKeychain($0, fallbackAccount: fallbackAccount(), includeEmail: includeEmail)
+                })
+            } + [(Self.keychainService, Self.keychainAccount, {
+                try GeminiCredentials.parseKeychain($0, fallbackAccount: fallbackAccount(), includeEmail: includeEmail)
+            })]
+
+        for source in keychainSources {
+            switch queryKeychain(service: source.service, account: source.account) {
             case .found(let data):
-                return try GeminiCredentials.parseAntigravityKeychain(data, fallbackAccount: activeAccount())
-            case .denied:
-                keychainDenied = true
+                do {
+                    let auth = try source.parse(data)
+                    if !auth.isExpired(at: currentTime) {
+                        return auth
+                    }
+                    if expiredKeychainFallback == nil { expiredKeychainFallback = auth }
+                } catch let error as GeminiAuthError {
+                    if firstKeychainError == nil { firstKeychainError = error }
+                }
             case .notFound:
-                break
+                continue
+            case .denied:
+                denialState.markDenied()
+                keychainDenied = true
             }
+            if keychainDenied { break }
         }
 
-        do {
-            return try readFileWithRetries(at: antigravityFileURL) {
-                try GeminiCredentials.parseAntigravityJSON($0, fallbackAccount: activeAccount())
-            }
-        } catch GeminiAuthError.notFound {}
-
-        do {
-            return try readFileWithRetries(at: fileURL) {
-                try GeminiCredentials.parseFile($0, fallbackAccount: activeAccount())
-            }
-        } catch GeminiAuthError.notFound {}
-
-        switch queryKeychain(service: Self.keychainService, account: Self.keychainAccount) {
-        case .found(let data):
-            return try GeminiCredentials.parseKeychain(data, fallbackAccount: activeAccount())
-        case .denied:
-            keychainDenied = true
-        case .notFound:
-            break
+        if let expiredKeychainFallback {
+            return expiredKeychainFallback
         }
-
         if keychainDenied {
             throw GeminiAuthError.accessDenied
+        }
+        if let firstKeychainError {
+            throw firstKeychainError
         }
         if GeminiCredentials.hasUnsupportedAuthType(at: settingsURL) {
             throw GeminiAuthError.unsupportedAuthType
@@ -360,12 +504,14 @@ enum GeminiCredentials {
         let selectedAuthType: String?
     }
 
-    static func parseAntigravityKeychain(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
+    static func parseAntigravityKeychain(_ data: Data, fallbackAccount: String? = nil,
+                                         includeEmail: Bool = false) throws -> GeminiAuth {
         let decoded = try decodeKeychainSecret(data)
-        return try parseAntigravityJSON(decoded, fallbackAccount: fallbackAccount)
+        return try parseAntigravityJSON(decoded, fallbackAccount: fallbackAccount, includeEmail: includeEmail)
     }
 
-    static func parseAntigravityJSON(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
+    static func parseAntigravityJSON(_ data: Data, fallbackAccount: String? = nil,
+                                     includeEmail: Bool = false) throws -> GeminiAuth {
         let payload: AntigravityPayload
         do {
             payload = try JSONDecoder().decode(AntigravityPayload.self, from: data)
@@ -382,10 +528,10 @@ enum GeminiCredentials {
         let rawEmail = (payload.idTokenEmail ?? payload.email ?? payload.account)?
             .trimmingCharacters(in: .whitespacesAndNewlines)
         let nonEmptyEmail = rawEmail.flatMap { $0.isEmpty ? nil : $0 }
-        let displayEmail = nonEmptyEmail ?? idToken.flatMap(jwtEmail) ?? fallbackAccount
-        let resolvedEmail = nonEmptyEmail.map { "email:\($0.lowercased())" }
-        let resolvedFallback = fallbackAccount.map { "email:\($0)" }
-        let account = idToken.flatMap(jwtAccount) ?? resolvedEmail ?? resolvedFallback
+        let displayEmail = includeEmail ? (nonEmptyEmail ?? idToken.flatMap(jwtEmail) ?? fallbackAccount) : nil
+        let account = idToken.flatMap(jwtAccount)
+            ?? normalizedEmailIdentity(nonEmptyEmail)
+            ?? normalizedEmailIdentity(fallbackAccount)
         let rawTrack = payload.authMethod?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let accountTrack = (rawTrack == "business" || rawTrack == "enterprise") ? "business" : "consumer"
         return GeminiAuth(accessToken: token,
@@ -397,7 +543,8 @@ enum GeminiCredentials {
                           accountTrack: accountTrack)
     }
 
-    static func parseFile(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
+    static func parseFile(_ data: Data, fallbackAccount: String? = nil,
+                          includeEmail: Bool = false) throws -> GeminiAuth {
         let payload: FilePayload
         do {
             payload = try JSONDecoder().decode(FilePayload.self, from: data)
@@ -408,8 +555,8 @@ enum GeminiCredentials {
             throw GeminiAuthError.malformed
         }
         let expiresAt = try parseExpiry(payload.expiryDate)
-        let account = payload.idToken.flatMap(jwtAccount) ?? fallbackAccount
-        let displayEmail = payload.idToken.flatMap(jwtEmail) ?? fallbackAccount
+        let account = payload.idToken.flatMap(jwtAccount) ?? normalizedEmailIdentity(fallbackAccount)
+        let displayEmail = includeEmail ? (payload.idToken.flatMap(jwtEmail) ?? fallbackAccount) : nil
         return GeminiAuth(accessToken: token,
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.keychainService)::\(FileGeminiAuthReader.keychainAccount)",
@@ -418,7 +565,8 @@ enum GeminiCredentials {
                           accountEmail: displayEmail)
     }
 
-    static func parseKeychain(_ data: Data, fallbackAccount: String? = nil) throws -> GeminiAuth {
+    static func parseKeychain(_ data: Data, fallbackAccount: String? = nil,
+                              includeEmail: Bool = false) throws -> GeminiAuth {
         let decoded = try decodeKeychainSecret(data)
         let payload: KeychainPayload
         do {
@@ -430,12 +578,14 @@ enum GeminiCredentials {
             throw GeminiAuthError.malformed
         }
         let expiresAt = try parseExpiry(payload.token?.expiresAt)
+        let account = normalizedEmailIdentity(fallbackAccount)
+        let displayEmail = includeEmail ? fallbackAccount : nil
         return GeminiAuth(accessToken: token,
                           expiresAt: expiresAt,
                           accountFingerprint: fingerprint(prefix: "\(FileGeminiAuthReader.keychainService)::\(FileGeminiAuthReader.keychainAccount)",
-                                                          account: fallbackAccount),
+                                                          account: account),
                           source: .geminiCLI,
-                          accountEmail: fallbackAccount)
+                          accountEmail: displayEmail)
     }
 
     static func parseActiveAccount(_ data: Data) -> String? {
@@ -546,7 +696,7 @@ enum GeminiCredentials {
     private static func jwtAccount(from jwt: String) -> String? {
         guard let object = jwtPayload(from: jwt) else { return nil }
         if let sub = object["sub"] as? String, !sub.isEmpty { return "sub:\(sub)" }
-        if let email = object["email"] as? String, !email.isEmpty { return "email:\(email.lowercased())" }
+        if let email = object["email"] as? String, !email.isEmpty { return normalizedEmailIdentity(email) }
         return nil
     }
 
@@ -557,8 +707,15 @@ enum GeminiCredentials {
         return email
     }
 
-    private static func fingerprint(prefix: String, account: String?) -> String {
-        let identity = "\(prefix)\n\(account ?? "")"
+    private static func normalizedEmailIdentity(_ email: String?) -> String? {
+        guard let trimmed = email?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty else { return nil }
+        return "email:\(trimmed.lowercased())"
+    }
+
+    private static func fingerprint(prefix: String, account: String?) -> String? {
+        guard let account, !account.isEmpty else { return nil }
+        let identity = "\(prefix)\n\(account)"
         return SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

@@ -171,4 +171,34 @@ final class GeminiUsageMapperTests: XCTestCase {
         let summary = try JSONDecoder().decode(GeminiQuotaSummaryResponse.self, from: Data(json.utf8))
         XCTAssertFalse(GeminiUsageMapper.hasGeminiGroup(summary.resolvedGroups))
     }
+
+    func testMapAntigravityPerModelKeepsWeeklySeparateNearWeeklyResetForSameModel() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-09T05:00:00Z")!
+        let buckets = [
+            GeminiQuotaResponse.Bucket(modelId: "gemini-4-pro", remainingFraction: 0.90,
+                                       resetTime: "2026-12-09T07:00:00Z", tokenType: nil),
+            GeminiQuotaResponse.Bucket(modelId: "gemini-4-pro", remainingFraction: 0.05,
+                                       resetTime: "2026-12-09T10:00:00Z", tokenType: nil)
+        ]
+        let limits = GeminiUsageMapper.mapAntigravityPerModel(buckets, now: now, warning: 80, critical: 95)
+        XCTAssertEqual(limits.map(\.id), ["session", "weekly_all"])
+        XCTAssertEqual(limits[0].displayPercent, 10)
+        XCTAssertEqual(limits[1].displayPercent, 95)
+    }
+
+    func testMapAntigravityPerModelPrefersExplicitWindowOrBucketIDOverResetTime() {
+        let now = ISO8601DateFormatter().date(from: "2026-12-09T05:00:00Z")!
+        let buckets = [
+            GeminiQuotaResponse.Bucket(modelId: "gemini-4-pro", remainingFraction: 0.05,
+                                       resetTime: "2026-12-09T06:00:00Z", tokenType: nil,
+                                       bucketId: "gemini-weekly"),
+            GeminiQuotaResponse.Bucket(modelId: "gemini-4-pro", remainingFraction: 0.90,
+                                       resetTime: "2026-12-09T09:00:00Z", tokenType: nil,
+                                       window: "5h")
+        ]
+        let limits = GeminiUsageMapper.mapAntigravityPerModel(buckets, now: now, warning: 80, critical: 95)
+        XCTAssertEqual(limits.map(\.id), ["session", "weekly_all"])
+        XCTAssertEqual(limits[0].displayPercent, 10)
+        XCTAssertEqual(limits[1].displayPercent, 95)
+    }
 }

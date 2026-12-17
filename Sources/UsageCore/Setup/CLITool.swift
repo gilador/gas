@@ -45,13 +45,15 @@ public enum CLITool: String, CaseIterable {
         }
     }
 
+    public var installPageURL: URL? {
+        self == .gemini ? URL(string: "https://github.com/google-gemini/gemini-cli")! : nil
+    }
+
     public var installerShell: String { self == .codex ? "/bin/sh" : "/bin/bash" }
 
-    public var installCommand: String {
-        if let installerURL {
-            return "set -o pipefail; /usr/bin/curl -fsSL \(installerURL.absoluteString) | \(installerShell)"
-        }
-        return "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"; if command -v brew >/dev/null 2>&1; then brew install gemini-cli; elif command -v npm >/dev/null 2>&1; then npm install -g @google/gemini-cli; else echo 'Install Homebrew or Node.js first' >&2; exit 1; fi"
+    public var installCommand: String? {
+        guard let installerURL else { return nil }
+        return "set -o pipefail; /usr/bin/curl -fsSL \(installerURL.absoluteString) | \(installerShell)"
     }
 
     public var loginArguments: [String] {

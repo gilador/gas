@@ -3,19 +3,50 @@ import Foundation
 struct CodexCredentials: Decodable, Sendable {
     struct Tokens: Decodable, Sendable {
         let accessToken: String?
-        let idToken: String?
         let accountId: String?
 
         enum CodingKeys: String, CodingKey {
             case accessToken = "access_token"
-            case idToken = "id_token"
             case accountId = "account_id"
         }
     }
 
+    private struct FullCredentials: Decodable, Sendable {
+        struct Tokens: Decodable, Sendable {
+            let accessToken: String?
+            let idToken: String?
+            let accountId: String?
+
+            enum CodingKeys: String, CodingKey {
+                case accessToken = "access_token"
+                case idToken = "id_token"
+                case accountId = "account_id"
+            }
+        }
+
+        let tokens: Tokens?
+    }
+
     let tokens: Tokens?
 
-    static func parse(_ data: Data) throws -> CodexAuth {
+    static func parse(_ data: Data, includeEmail: Bool = false) throws -> CodexAuth {
+        if includeEmail {
+            let credentials: FullCredentials
+            do {
+                credentials = try JSONDecoder().decode(FullCredentials.self, from: data)
+            } catch {
+                throw TokenReaderError.malformed
+            }
+            guard let token = credentials.tokens?.accessToken, !token.isEmpty else {
+                throw TokenReaderError.notFound
+            }
+            let email = credentials.tokens?.idToken.flatMap(JWTClaims.email) ?? JWTClaims.email(of: token)
+            return CodexAuth(accessToken: token,
+                             accountID: credentials.tokens?.accountId,
+                             expiresAt: JWTClaims.expiry(of: token),
+                             accountEmail: email)
+        }
+
         let credentials: CodexCredentials
         do {
             credentials = try JSONDecoder().decode(CodexCredentials.self, from: data)
@@ -25,11 +56,9 @@ struct CodexCredentials: Decodable, Sendable {
         guard let token = credentials.tokens?.accessToken, !token.isEmpty else {
             throw TokenReaderError.notFound
         }
-        let email = credentials.tokens?.idToken.flatMap(JWTClaims.email) ?? JWTClaims.email(of: token)
         return CodexAuth(accessToken: token,
                          accountID: credentials.tokens?.accountId,
-                         expiresAt: JWTClaims.expiry(of: token),
-                         accountEmail: email)
+                         expiresAt: JWTClaims.expiry(of: token))
     }
 }
 

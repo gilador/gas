@@ -3,11 +3,27 @@ import Foundation
 public struct OpenAIUsageProvider: UsageProvider {
     public let id: ProviderID = .openai
 
+    private final class AccountNameCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var name: String?
+
+        var value: String? {
+            lock.lock(); defer { lock.unlock() }
+            return name
+        }
+
+        func set(_ next: String?) {
+            lock.lock(); defer { lock.unlock() }
+            name = next
+        }
+    }
+
     private let authReader: CodexAuthReader
     private let httpClient: UsageHTTPClient
     private let baseURL: URL
     private let warningThreshold: Double
     private let criticalThreshold: Double
+    private let accountNameCache = AccountNameCache()
 
     public init(authReader: CodexAuthReader, httpClient: UsageHTTPClient, baseURL: URL,
                 warningThreshold: Double = 80, criticalThreshold: Double = 95) {
@@ -24,9 +40,12 @@ public struct OpenAIUsageProvider: UsageProvider {
         let auth: CodexAuth
         do {
             auth = try authReader.readCodexAuth()
+            accountNameCache.set(auth.accountEmail)
         } catch TokenReaderError.notFound {
+            accountNameCache.set(nil)
             return notSent(now, .needsSignIn)
         } catch {
+            accountNameCache.set(nil)
             return notSent(now, .error(message: "Can't read Codex credentials"))
         }
 
@@ -53,7 +72,18 @@ public struct OpenAIUsageProvider: UsageProvider {
     }
 
     public func accountDisplayName() -> String? {
-        (try? authReader.readCodexAuth())?.accountEmail
+        accountNameCache.value
+    }
+
+    public func resolveAccountDisplayName() -> String? {
+        if let cached = accountNameCache.value { return cached }
+        let resolved = (try? authReader.readCodexAuth())?.accountEmail
+        accountNameCache.set(resolved)
+        return resolved
+    }
+
+    public func clearAccountDisplayName() {
+        accountNameCache.set(nil)
     }
 
     private static func account(of auth: CodexAuth) -> String? {

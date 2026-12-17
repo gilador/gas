@@ -7,18 +7,11 @@ public struct GeminiUsageProvider: UsageProvider {
 
     static let renewReason = "Open Gemini CLI to renew its sign-in"
     static let antigravityRenewReason = "Open agy to renew its sign-in"
-    static let expiryMargin: TimeInterval = 60
+    static let expiryMargin: TimeInterval = GeminiAuth.expiryMargin
 
-    static let antigravityUserAgent: String = antigravityUserAgent(authMethod: "consumer")
-
-    static func antigravityUserAgent(authMethod: String) -> String {
-        #if arch(arm64)
-        let arch = "arm64"
-        #else
-        let arch = "amd64"
-        #endif
-        return "antigravity/cli/1.5.30 (aidev_client; os_type=darwin; arch=\(arch); cl=1010700967; auth_method=\(authMethod))"
-    }
+    static let antigravityClientVersion = "1.5.30"
+    // daily-cloudcode-pa returns 403 for a plain gas UA and omits Gemini Models without a versioned prefix (see ADR 0011).
+    static let antigravityUserAgent = "antigravity/cli/\(antigravityClientVersion) (gas)"
 
     private struct QuotaRequest: Encodable {
         let project: String?
@@ -47,15 +40,32 @@ public struct GeminiUsageProvider: UsageProvider {
         private let lock = NSLock()
         private var entry: (fingerprint: String, projectID: String)?
 
-        func projectID(for fingerprint: String) -> String? {
+        func projectID(for fingerprint: String?) -> String? {
+            guard let fingerprint else { return nil }
             lock.lock(); defer { lock.unlock() }
             guard let entry, entry.fingerprint == fingerprint else { return nil }
             return entry.projectID
         }
 
-        func set(_ projectID: String?, for fingerprint: String) {
+        func set(_ projectID: String?, for fingerprint: String?) {
+            guard let fingerprint else { return }
             lock.lock(); defer { lock.unlock() }
             entry = projectID.map { (fingerprint, $0) }
+        }
+    }
+
+    private final class AccountNameCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var name: String?
+
+        var value: String? {
+            lock.lock(); defer { lock.unlock() }
+            return name
+        }
+
+        func set(_ next: String?) {
+            lock.lock(); defer { lock.unlock() }
+            name = next
         }
     }
 
@@ -63,6 +73,7 @@ public struct GeminiUsageProvider: UsageProvider {
     private let httpClient: UsageHTTPClient
     private let configuredProjectID: String?
     private let projectCache = ProjectCache()
+    private let accountNameCache = AccountNameCache()
     private let now: @Sendable () -> Date
     private let warningThreshold: Double
     private let criticalThreshold: Double
@@ -91,18 +102,23 @@ public struct GeminiUsageProvider: UsageProvider {
         let auth: GeminiAuth
         do {
             auth = try authReader.readGeminiAuth()
+            accountNameCache.set(auth.accountEmail)
         } catch GeminiAuthError.notFound {
+            accountNameCache.set(nil)
             return notSent(start, .needsSignIn)
         } catch GeminiAuthError.accessDenied {
+            accountNameCache.set(nil)
             return notSent(start, .keychainDenied)
         } catch GeminiAuthError.unsupportedAuthType {
+            accountNameCache.set(nil)
             return notSent(start, .error(message: "Gemini requires Google sign-in"))
         } catch {
+            accountNameCache.set(nil)
             return notSent(start, .error(message: "Can't read Gemini sign-in"))
         }
 
         let renew = auth.source == .antigravity ? Self.antigravityRenewReason : Self.renewReason
-        if let expiresAt = auth.expiresAt, expiresAt <= start.addingTimeInterval(Self.expiryMargin) {
+        if auth.isExpired(at: start, margin: Self.expiryMargin) {
             return notSent(start, .stale(reason: renew, fix: .signIn))
         }
 
@@ -113,7 +129,7 @@ public struct GeminiUsageProvider: UsageProvider {
         ]
         if auth.source == .antigravity {
             let track = auth.accountTrack ?? "consumer"
-            headers["User-Agent"] = Self.antigravityUserAgent(authMethod: track)
+            headers["User-Agent"] = Self.antigravityUserAgent
             headers["X-Aicode-Account-Track"] = track
         }
 
@@ -137,8 +153,23 @@ public struct GeminiUsageProvider: UsageProvider {
         (try? authReader.readGeminiAuth())?.accountFingerprint
     }
 
+    public func prepareForManualRefresh() {
+        authReader.resetKeychainDenial()
+    }
+
     public func accountDisplayName() -> String? {
-        (try? authReader.readGeminiAuth())?.accountEmail
+        accountNameCache.value
+    }
+
+    public func resolveAccountDisplayName() -> String? {
+        if let cached = accountNameCache.value { return cached }
+        let resolved = (try? authReader.readGeminiAuth())?.accountEmail
+        accountNameCache.set(resolved)
+        return resolved
+    }
+
+    public func clearAccountDisplayName() {
+        accountNameCache.set(nil)
     }
 
     private enum QuotaCallResult {
@@ -159,7 +190,7 @@ public struct GeminiUsageProvider: UsageProvider {
     }
 
     private func fetchAntigravityQuota(headers: [String: String], projectID: String?,
-                                       accountFingerprint: String, renewReason: String,
+                                       accountFingerprint: String?, renewReason: String,
                                        start: Date) async -> FetchOutcome {
         var resolvedProject = projectID
         var anyRequestSent = false
@@ -329,7 +360,7 @@ public struct GeminiUsageProvider: UsageProvider {
         }
     }
 
-    private func clearCachedProjectIfNeeded(projectID: String?, failure: FetchFailure?, accountFingerprint: String) {
+    private func clearCachedProjectIfNeeded(projectID: String?, failure: FetchFailure?, accountFingerprint: String?) {
         if projectID != nil, configuredProjectID == nil,
            case .http(let code)? = failure, code == 400 || code == 403 {
             projectCache.set(nil, for: accountFingerprint)
@@ -337,7 +368,7 @@ public struct GeminiUsageProvider: UsageProvider {
     }
 
     private func fetchQuota(headers: [String: String], projectID: String?,
-                            accountFingerprint: String, renewReason: String,
+                            accountFingerprint: String?, renewReason: String,
                             start: Date) async -> FetchOutcome {
         let first = await requestQuota(headers: headers, projectID: projectID,
                                        allowProjectFallback: projectID == nil,

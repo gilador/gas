@@ -20,9 +20,12 @@ public protocol CodexAuthReader: Sendable {
 
 public struct FileCodexAuthReader: CodexAuthReader {
     private let fileURL: URL
+    private let includeAccountEmail: @Sendable () -> Bool
 
-    public init(fileURL: URL = FileCodexAuthReader.defaultURL) {
+    public init(fileURL: URL = FileCodexAuthReader.defaultURL,
+                includeAccountEmail: @escaping @Sendable () -> Bool = { false }) {
         self.fileURL = fileURL
+        self.includeAccountEmail = includeAccountEmail
     }
 
     public static var defaultURL: URL { defaultURL(environment: ProcessInfo.processInfo.environment) }
@@ -39,6 +42,6 @@ public struct FileCodexAuthReader: CodexAuthReader {
         let fm = FileManager.default
         guard fm.fileExists(atPath: fileURL.path) else { throw TokenReaderError.notFound }
         guard let data = fm.contents(atPath: fileURL.path) else { throw TokenReaderError.accessDenied }
-        return try CodexCredentials.parse(data)
+        return try CodexCredentials.parse(data, includeEmail: includeAccountEmail())
     }
 }

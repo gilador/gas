@@ -55,9 +55,11 @@ final class DesktopPanelController {
         guard let panel, scope != appliedScope else { return }
         appliedScope = scope
         panel.collectionBehavior = scope.collectionBehavior
-        if scope == .mainScreenOnly, let primary = NSScreen.screens.first, panel.screen != primary {
+        if scope == .mainScreenOnly, let primary = NSScreen.screens.first {
             let fitted = Self.fitted(panel.frame.origin, size: panel.frame.size, in: primary.visibleFrame)
-            panel.setFrameOrigin(fitted)
+            if fitted != panel.frame.origin {
+                panel.setFrameOrigin(fitted)
+            }
         }
         if panel.isVisible {
             // Re-ordering makes WindowServer apply the updated space/full-screen behavior immediately.
@@ -262,8 +264,12 @@ final class DesktopPanelController {
     private func continueDrag() {
         guard let panel, let dragStart else { return }
         let mouse = NSEvent.mouseLocation
-        panel.setFrameOrigin(NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
-                                     y: dragStart.origin.y + mouse.y - dragStart.mouse.y))
+        var origin = NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
+                             y: dragStart.origin.y + mouse.y - dragStart.mouse.y)
+        if PanelSpaceScope.current() == .mainScreenOnly, let primary = NSScreen.screens.first {
+            origin = Self.fitted(origin, size: panel.frame.size, in: primary.visibleFrame)
+        }
+        panel.setFrameOrigin(origin)
     }
 
     /// AppKit keeps the bottom-left corner when the content changes size; a layout flip keeps the top-right one,
@@ -272,7 +278,10 @@ final class DesktopPanelController {
         guard let panel, let topRight else { return }
         var frame = panel.frame
         frame.origin = NSPoint(x: topRight.x - frame.width, y: topRight.y - frame.height)
-        if let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
+        let boundsScreen = PanelSpaceScope.current() == .mainScreenOnly
+            ? NSScreen.screens.first
+            : (panel.screen ?? NSScreen.main)
+        if let visible = boundsScreen?.visibleFrame {
             frame.origin = Self.fitted(frame.origin, size: frame.size, in: visible)
         }
         if frame.origin != panel.frame.origin { panel.setFrameOrigin(frame.origin) }

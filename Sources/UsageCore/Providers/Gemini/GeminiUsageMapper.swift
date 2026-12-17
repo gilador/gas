@@ -80,10 +80,16 @@ enum GeminiUsageMapper {
     static func mapAntigravityPerModel(_ buckets: [GeminiQuotaResponse.Bucket]?, now: Date,
                                        warning: Double, critical: Double) -> [UsageLimit] {
         guard let buckets else { return [] }
-        var mainFiveHour: (remaining: Double, resetsAt: Date?)?
-        var mainWeekly: (remaining: Double, resetsAt: Date?)?
-        var argonFiveHour: (remaining: Double, resetsAt: Date?)?
-        var argonWeekly: (remaining: Double, resetsAt: Date?)?
+        struct ParsedBucket {
+            let modelKey: String
+            let isArgon: Bool
+            let remaining: Double
+            let resetsAt: Date?
+            let explicitWindow: SummaryWindow
+        }
+
+        var parsed: [ParsedBucket] = []
+        var earliestResetByModel: [String: Date] = [:]
         for bucket in buckets {
             guard let modelID = bucket.modelId else { continue }
             let lower = modelID.lowercased()
@@ -99,23 +105,53 @@ enum GeminiUsageMapper {
             } else {
                 continue
             }
-            let isFiveHour: Bool
-            if let resetsAt {
-                let delta = resetsAt.timeIntervalSince(now)
-                isFiveHour = delta > 0 && delta <= 6 * 3600
-            } else {
-                isFiveHour = false
-            }
-            if lower.contains("argon") {
-                if isFiveHour {
-                    argonFiveHour = pickTighter(argonFiveHour, candidate: (remaining, resetsAt))
+            let explicitWindow = classifyWindow(window: bucket.window, displayName: bucket.displayName,
+                                                name: bucket.name, bucketId: bucket.bucketId, id: bucket.id)
+            parsed.append(ParsedBucket(modelKey: lower, isArgon: lower.contains("argon"),
+                                       remaining: remaining, resetsAt: resetsAt, explicitWindow: explicitWindow))
+            if explicitWindow != .weekly, let resetsAt {
+                if let current = earliestResetByModel[lower] {
+                    if resetsAt < current { earliestResetByModel[lower] = resetsAt }
                 } else {
-                    argonWeekly = pickTighter(argonWeekly, candidate: (remaining, resetsAt))
+                    earliestResetByModel[lower] = resetsAt
+                }
+            }
+        }
+
+        var mainFiveHour: (remaining: Double, resetsAt: Date?)?
+        var mainWeekly: (remaining: Double, resetsAt: Date?)?
+        var argonFiveHour: (remaining: Double, resetsAt: Date?)?
+        var argonWeekly: (remaining: Double, resetsAt: Date?)?
+        for bucket in parsed {
+            let isFiveHour: Bool
+            switch bucket.explicitWindow {
+            case .fiveHour:
+                isFiveHour = true
+            case .weekly:
+                isFiveHour = false
+            case .other:
+                // Near the weekly reset, both windows can be within 6h; a later reset for the same model is weekly.
+                if let resetsAt = bucket.resetsAt,
+                   let earliest = earliestResetByModel[bucket.modelKey],
+                   resetsAt > earliest {
+                    isFiveHour = false
+                } else if let resetsAt = bucket.resetsAt {
+                    let delta = resetsAt.timeIntervalSince(now)
+                    isFiveHour = delta > 0 && delta <= 6 * 3600
+                } else {
+                    isFiveHour = false
+                }
+            }
+            if bucket.isArgon {
+                if isFiveHour {
+                    argonFiveHour = pickTighter(argonFiveHour, candidate: (bucket.remaining, bucket.resetsAt))
+                } else {
+                    argonWeekly = pickTighter(argonWeekly, candidate: (bucket.remaining, bucket.resetsAt))
                 }
             } else if isFiveHour {
-                mainFiveHour = pickTighter(mainFiveHour, candidate: (remaining, resetsAt))
+                mainFiveHour = pickTighter(mainFiveHour, candidate: (bucket.remaining, bucket.resetsAt))
             } else {
-                mainWeekly = pickTighter(mainWeekly, candidate: (remaining, resetsAt))
+                mainWeekly = pickTighter(mainWeekly, candidate: (bucket.remaining, bucket.resetsAt))
             }
         }
         var limits: [UsageLimit] = []
@@ -317,8 +353,14 @@ enum GeminiUsageMapper {
     }
 
     private static func classifyWindow(_ bucket: GeminiQuotaSummaryResponse.Bucket) -> SummaryWindow {
-        let window = bucket.window?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
-        let combined = [bucket.displayName, bucket.name, bucket.bucketId, bucket.id]
+        classifyWindow(window: bucket.window, displayName: bucket.displayName,
+                       name: bucket.name, bucketId: bucket.bucketId, id: bucket.id)
+    }
+
+    private static func classifyWindow(window rawWindow: String?, displayName: String?,
+                                       name: String?, bucketId: String?, id: String?) -> SummaryWindow {
+        let window = rawWindow?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+        let combined = [displayName, name, bucketId, id]
             .compactMap { $0?.lowercased() }
             .joined(separator: " ")
         if window == "5h" || window == "5hr" || window.contains("five") || window.contains("5h")

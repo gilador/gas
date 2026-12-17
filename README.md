@@ -18,7 +18,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Remaining or Used:** show the percent left (the default), or the percent used.
 - **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
-- **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Gemini CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
+- **First-time setup:** if Claude Code, Codex CLI or Grok CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click. For Gemini, Setup opens Google's official install page when missing and opens `agy` or Gemini CLI in Terminal to sign in.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
 - **Copy diagnostics:** Settings → About copies a report with no tokens in it.
 
@@ -50,7 +50,7 @@ Either way, gas is not notarized, so macOS asks you to confirm it the first time
 
 | | Claude | OpenAI | Grok | Gemini |
 |---|---|---|---|---|
-| Sign-in it reads | Claude Code's Keychain entry, through `/usr/bin/security` | `~/.codex/auth.json` (or `$CODEX_HOME`) | `~/.grok/auth.json` (read-only) | Antigravity (`agy`) Keychain (`gemini`/`antigravity`) or `~/.gemini/antigravity-cli/antigravity-oauth-token`, falling back to `~/.gemini/oauth_creds.json` (read-only) |
+| Sign-in it reads | Claude Code's Keychain entry, through `/usr/bin/security` | `~/.codex/auth.json` (or `$CODEX_HOME`) | `~/.grok/auth.json` (read-only) | `~/.gemini/antigravity-cli/antigravity-oauth-token` or `~/.gemini/oauth_creds.json` first, probing Keychain only when no token file exists (read-only) |
 | Usage endpoint | `api.anthropic.com/api/oauth/usage` | `chatgpt.com/backend-api/wham/usage` | `cli-chat-proxy.grok.com/v1/billing` | `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary` (for `agy`) or `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota` |
 
 - gas refreshes every 5 minutes. A manual refresh is possible once a minute. A provider that is about to run out is refreshed every 2 minutes, so the warning comes in time (Claude and OpenAI only).

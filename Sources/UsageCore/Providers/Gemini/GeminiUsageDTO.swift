@@ -5,14 +5,26 @@ struct GeminiQuotaResponse: Decodable, Sendable {
 
     struct Bucket: Decodable, Sendable {
         let modelId: String?
+        let bucketId: String?
+        let id: String?
+        let displayName: String?
+        let name: String?
+        let window: String?
         let remainingFraction: Double?
         let remaining: GeminiQuotaSummaryResponse.Remaining?
         let resetTime: String?
         let tokenType: String?
 
         init(modelId: String?, remainingFraction: Double?, resetTime: String?, tokenType: String?,
-             remaining: GeminiQuotaSummaryResponse.Remaining? = nil) {
+             remaining: GeminiQuotaSummaryResponse.Remaining? = nil,
+             bucketId: String? = nil, id: String? = nil,
+             displayName: String? = nil, name: String? = nil, window: String? = nil) {
             self.modelId = modelId
+            self.bucketId = bucketId
+            self.id = id
+            self.displayName = displayName
+            self.name = name
+            self.window = window
             self.remainingFraction = remainingFraction
             self.remaining = remaining
             self.resetTime = resetTime

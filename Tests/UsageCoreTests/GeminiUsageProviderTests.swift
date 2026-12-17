@@ -350,6 +350,60 @@ final class GeminiUsageProviderTests: XCTestCase {
         let outcome = try await provider(.success(agyAuth), client: client, projectID: "agy-proj-1").fetch()
         XCTAssertEqual(outcome.snapshot.status, .ok)
         XCTAssertEqual(client.calls[0].headers["X-Aicode-Account-Track"], "business")
-        XCTAssertTrue(client.calls[0].headers["User-Agent"]?.contains("auth_method=business") == true)
+        XCTAssertEqual(client.calls[0].headers["User-Agent"], GeminiUsageProvider.antigravityUserAgent)
+    }
+
+    func testUnknownAccountFingerprintDoesNotCacheProjectID() async throws {
+        let quotaData = try quota()
+        let client = RoutingHTTPClient { call in
+            if call.url == GeminiHTTPClient.loadCodeAssistURL {
+                return (Data(#"{"cloudaicompanionProject":"managed-proj-anon"}"#.utf8), 200, [:])
+            }
+            if let body = call.body,
+               let json = try? JSONSerialization.jsonObject(with: body) as? [String: String],
+               json["project"] == "managed-proj-anon" {
+                return (quotaData, 200, [:])
+            }
+            return (Data("{}".utf8), 200, [:])
+        }
+        let anonAuth = GeminiAuth(accessToken: "SECRET-MARKER-1",
+                                  expiresAt: now.addingTimeInterval(3600),
+                                  accountFingerprint: nil)
+        let gemini = provider(.success(anonAuth), client: client)
+
+        _ = try await gemini.fetch()
+        _ = try await gemini.fetch()
+        let discoveries = client.calls.filter { $0.url == GeminiHTTPClient.loadCodeAssistURL }
+        XCTAssertEqual(discoveries.count, 2)
+    }
+
+    func testAccountDisplayNameReusesAuthReadDuringFetchWithoutReReadingStore() async throws {
+        final class CountingReader: GeminiAuthReader, @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            let auth: GeminiAuth
+            init(auth: GeminiAuth) { self.auth = auth }
+            var calls: Int { lock.lock(); defer { lock.unlock() }; return count }
+            func readGeminiAuth() throws -> GeminiAuth {
+                lock.lock(); count += 1; lock.unlock()
+                return auth
+            }
+        }
+        let reader = CountingReader(auth: GeminiAuth(accessToken: "SECRET-MARKER-1",
+                                                     expiresAt: now.addingTimeInterval(3600),
+                                                     accountFingerprint: "acct",
+                                                     accountEmail: "dev@example.com"))
+        let gemini = GeminiUsageProvider(authReader: reader, httpClient: SpyHTTPClient(data: try quota()),
+                                         projectID: nil, now: { [now] in now })
+        XCTAssertNil(gemini.accountDisplayName())
+        XCTAssertEqual(reader.calls, 0)
+
+        _ = try await gemini.fetch()
+        XCTAssertEqual(reader.calls, 1)
+        XCTAssertEqual(gemini.accountDisplayName(), "dev@example.com")
+        XCTAssertEqual(reader.calls, 1)
+
+        gemini.clearAccountDisplayName()
+        XCTAssertNil(gemini.accountDisplayName())
     }
 }

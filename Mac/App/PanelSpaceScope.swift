@@ -22,7 +22,8 @@ enum PanelSpaceScope: String, CaseIterable {
         case .allScreens:
             return [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
         case .mainScreenOnly:
-            return [.stationary, .ignoresCycle]
+            // Keep .canJoinAllSpaces so switching desktops on the main display keeps the panel visible.
+            return [.canJoinAllSpaces, .stationary, .ignoresCycle]
         }
     }
 }
