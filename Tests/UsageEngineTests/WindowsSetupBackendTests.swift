@@ -76,6 +76,37 @@ final class WindowsSetupBackendTests: XCTestCase {
         XCTAssertEqual(backend.installPage(.codex), CLITool.codex.windowsInstallPageForFixtures)
     }
 
+    func testTheDownloadedInstallerSeesNoSecretFromTheEnvironment() async throws {
+        let secrets = ["ANTHROPIC_API_KEY": "SECRET-MARKER-ANTHROPIC", "openai_api_key": "SECRET-MARKER-OPENAI",
+                       "XAI_API_KEY": "SECRET-MARKER-XAI", "GITHUB_TOKEN": "SECRET-MARKER-GITHUB",
+                       "FOO_SECRET": "SECRET-MARKER-FOO", "HTTPS_PROXY": "http://user:SECRET-MARKER-PROXY@proxy.invalid:8080"]
+        for (name, value) in secrets { _ = SetEnvironmentVariableW(name.wide, value.wide) }
+        defer { for name in secrets.keys { _ = SetEnvironmentVariableW(name.wide, nil) } }
+        var environment = ProcessInfo.processInfo.environment.merging(secrets) { _, new in new }
+        environment["GROK_BIN_DIR"] = #"C:\Tools\grok"#
+        let recorder = EnvironmentRecorder()
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment) { _, _, variables, _ in
+            recorder.record(variables)
+            return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
+        }
+        let shell = URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\cmd.exe")
+        for tool in CLITool.allCases {
+            _ = await backend.install(tool)
+            let variables = try XCTUnwrap(recorder.last, "\(tool)")
+            let names = Set(variables.keys.map { $0.uppercased() })
+            for name in secrets.keys { XCTAssertFalse(names.contains(name.uppercased()), "\(tool) \(name)") }
+            XCTAssertTrue(names.isSuperset(of: ["SYSTEMROOT", "PATH", "TEMP", "USERPROFILE", "LOCALAPPDATA"]), "\(tool)")
+            XCTAssertEqual(variables["CODEX_NON_INTERACTIVE"], tool == .codex ? "1" : nil, "\(tool)")
+            XCTAssertEqual(variables["GROK_BIN_DIR"], tool == .grok ? #"C:\Tools\grok"# : nil, "\(tool)")
+            let child = await HiddenChild.run(executable: shell, arguments: ["/d", "/c", "set"], environment: variables,
+                                              timeout: 10, captureOutput: true)
+            XCTAssertEqual(child.exitCode, 0)
+            XCTAssertTrue(child.output.uppercased().contains("SYSTEMROOT="), "\(tool)")
+            for value in secrets.values { XCTAssertFalse(child.output.contains(value), "\(tool)") }
+            XCTAssertFalse(child.output.contains("SECRET-MARKER"), "\(tool)")
+        }
+    }
+
     func testGrokLoginIsReadFromItsSignInFileWithoutRunningGrok() async throws {
         let home = temporaryDirectory().appendingPathComponent("grok home", isDirectory: true)
         try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
@@ -135,5 +166,16 @@ final class WindowsSetupBackendTests: XCTestCase {
         XCTAssertEqual(result, .unavailable)
         XCTAssertEqual(backend.log, ["locate claude"])
     }
+}
+private final class EnvironmentRecorder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: [String: String]?
+
+    func record(_ environment: [String: String]?) { lock.lock(); stored = environment; lock.unlock() }
+    var last: [String: String]? { lock.lock(); defer { lock.unlock() }; return stored }
+}
+
+private extension String {
+    var wide: [UInt16] { Array(utf16) + [0] }
 }
 #endif

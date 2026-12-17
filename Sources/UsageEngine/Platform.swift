@@ -124,18 +124,22 @@ public enum ProviderFactory {
     }
 
     /// Where each provider's sign-in lives, for diagnostics; only whether the file exists is reported.
-    public static func credentialFiles(environment: [String: String], platform: EnginePlatform) -> [CredentialFileSummary] {
+    public static func credentialFiles(environment: [String: String], platform: EnginePlatform,
+                                       home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [CredentialFileSummary] {
         let files: [(ProviderID, URL)] = [
             (.claude, FileClaudeTokenReader.defaultURL(environment: environment)),
             (.openai, FileCodexAuthReader.defaultURL(environment: environment)),
             (.xai, FileGrokAuthReader.defaultURL(environment: environment))
         ].filter { platform.providers.contains($0.0) }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
         return files.map { provider, url in
-            var path = url.path
-            if !home.isEmpty, path.hasPrefix(home) { path = "~" + path.dropFirst(home.count) }
-            return CredentialFileSummary(client: provider.clientName, path: path,
-                                         exists: FileManager.default.fileExists(atPath: url.path))
+            CredentialFileSummary(client: provider.clientName, path: displayPath(url.path, home: home, platform: platform),
+                                  exists: FileManager.default.fileExists(atPath: url.path))
         }
+    }
+
+    static func displayPath(_ path: String, home: String, platform: EnginePlatform) -> String {
+        guard platform != .windows else { return DiagnosticsPath.windows(path, home: home) }
+        guard !home.isEmpty, path.hasPrefix(home) else { return path }
+        return "~" + path.dropFirst(home.count)
     }
 }

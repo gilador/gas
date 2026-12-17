@@ -49,13 +49,14 @@ final class DiagnosticsReportTests: XCTestCase {
     }
 
     func testFileReportNamesTheSystemAndSaysWhichCredentialFilesExist() {
-        let files = [CredentialFileSummary(client: "Claude Code", path: "C:\\Users\\dana\\.claude\\.credentials.json", exists: true),
+        let files = [CredentialFileSummary(client: "Claude Code", path: "~\\.claude\\.credentials.json", exists: true),
                      CredentialFileSummary(client: "Codex CLI", path: "C:\\Users\\dana\\.codex\\auth.json", exists: false)]
         let report = DiagnosticsReport.render(appVersion: "1.0.40", system: "Windows", osVersion: "10.0.26200", now: now,
                                               credentialFiles: files, board: UsageBoard(), recentLog: ["claude HTTP 200 ok"])
         XCTAssertTrue(report.contains("gas 1.0.40 · Windows 10.0.26200 · 1970-01-12T13:46:40Z"))
-        XCTAssertTrue(report.contains("Claude Code · C:\\Users\\dana\\.claude\\.credentials.json · found"))
-        XCTAssertTrue(report.contains("Codex CLI · C:\\Users\\dana\\.codex\\auth.json · not found"))
+        XCTAssertTrue(report.contains("Claude Code · ~\\.claude\\.credentials.json · found"))
+        XCTAssertTrue(report.contains("Codex CLI · custom folder · not found"))
+        XCTAssertFalse(report.contains("dana"))
         XCTAssertFalse(report.contains("Keychain"))
         XCTAssertTrue(report.contains("== State"))
         XCTAssertTrue(report.contains("claude HTTP 200 ok"))

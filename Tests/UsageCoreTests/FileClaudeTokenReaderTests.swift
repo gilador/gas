@@ -20,6 +20,9 @@ final class FileClaudeTokenReaderTests: XCTestCase {
 
     private func write(_ text: String) throws {
         try Data(text.utf8).write(to: fileURL)
+        #if os(Windows)
+        try WindowsFileACL.restrictToCurrentUser(fileURL)
+        #endif
     }
 
     private func assertThrows(_ expected: TokenReaderError, file: StaticString = #filePath, line: UInt = #line) {
@@ -108,4 +111,74 @@ final class FileClaudeTokenReaderTests: XCTestCase {
         let url = FileClaudeTokenReader.defaultURL(environment: ["CLAUDE_CONFIG_DIR": custom.path])
         XCTAssertEqual(url.standardizedFileURL, custom.appendingPathComponent(".credentials.json").standardizedFileURL)
     }
+
+    #if os(Windows)
+    private let validFile = #"{"claudeAiOauth":{"accessToken":"fake-access","expiresAt":1}}"#
+
+    func testAPrivateFileWithSystemAndAdministratorsIsRead() throws {
+        try write(validFile)
+        try WindowsFileACL.restrictToCurrentUser(fileURL, also: [WindowsFileACL.system, WindowsFileACL.administrators])
+        XCTAssertEqual(try reader().readClaudeToken().accessToken, "fake-access")
+    }
+
+    func testAFileAnotherAccountCanReadIsAccessDenied() throws {
+        for others in [WindowsFileACL.everyone, WindowsFileACL.users, WindowsFileACL.authenticatedUsers] {
+            try write(validFile)
+            try WindowsFileACL.grant(fileURL, others)
+            assertThrows(.accessDenied)
+        }
+    }
+
+    func testInheritedAccessForOthersIsAccessDenied() throws {
+        try WindowsFileACL.icacls([dir.path, "/inheritance:r", "/grant:r", "*\(WindowsFileACL.currentUserSID):(OI)(CI)F",
+                                   "/grant", "*\(WindowsFileACL.users):(OI)(CI)R"])
+        try Data(validFile.utf8).write(to: fileURL)
+        assertThrows(.accessDenied)
+    }
+
+    func testAFileOwnedByAnotherAccountIsAccessDenied() throws {
+        try write(validFile)
+        try WindowsFileACL.restrictToCurrentUser(fileURL, also: [WindowsFileACL.administrators])
+        guard (try? WindowsFileACL.run("icacls.exe", [fileURL.path, "/setowner", "*\(WindowsFileACL.administrators)"]).status) == 0 else {
+            throw XCTSkip("Giving a file to another owner needs admin rights")
+        }
+        assertThrows(.accessDenied)
+    }
+
+    func testASymlinkIsAccessDenied() throws {
+        let target = dir.appendingPathComponent("real.json")
+        try Data(validFile.utf8).write(to: target)
+        try WindowsFileACL.restrictToCurrentUser(target)
+        do {
+            try FileManager.default.createSymbolicLink(at: fileURL, withDestinationURL: target)
+        } catch {
+            throw XCTSkip("Creating a file symlink needs Developer Mode or admin rights on Windows")
+        }
+        assertThrows(.accessDenied)
+    }
+
+    func testAJunctionInPlaceOfTheFileIsAccessDenied() throws {
+        let target = dir.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        let made = try WindowsFileACL.run("cmd.exe", ["/c", "mklink", "/J", WindowsFileACL.nativePath(fileURL), WindowsFileACL.nativePath(target)])
+        guard made.status == 0 else { throw XCTSkip("mklink /J failed") }
+        assertThrows(.accessDenied)
+    }
+
+    func testADeviceIsAccessDenied() {
+        XCTAssertThrowsError(try FileClaudeTokenReader(fileURL: URL(fileURLWithPath: #"\\.\NUL"#)).readClaudeToken()) {
+            XCTAssertEqual($0 as? TokenReaderError, .accessDenied)
+        }
+    }
+
+    func testARefusedFileShowsTheSignInFileStatus() async throws {
+        try write(validFile)
+        try WindowsFileACL.grant(fileURL, WindowsFileACL.everyone)
+        let spy = SpyHTTPClient()
+        let claude = ClaudeUsageProvider(tokenReader: reader(), httpClient: spy, baseURL: URL(string: "https://example.invalid")!)
+        let outcome = try await claude.fetch()
+        XCTAssertEqual(outcome.snapshot.status, .keychainDenied)
+        XCTAssertTrue(spy.calls.isEmpty)
+    }
+    #endif
 }

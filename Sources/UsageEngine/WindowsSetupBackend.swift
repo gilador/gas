@@ -9,12 +9,23 @@ public struct WindowsSetupBackend: SetupBackend {
     public static let installTimeout: TimeInterval = 300
     public static let statusTimeout: TimeInterval = 10
 
+    typealias HiddenRun = @Sendable (_ executable: URL, _ arguments: [String], _ environment: [String: String]?,
+                                     _ timeout: TimeInterval) async -> HiddenRunResult
+
     private let signInFolder: URL
     private let environment: [String: String]
+    private let runHidden: HiddenRun
 
     public init(stateDirectory: URL, environment: [String: String]) {
+        self.init(stateDirectory: stateDirectory, environment: environment) { executable, arguments, environment, timeout in
+            await HiddenChild.run(executable: executable, arguments: arguments, environment: environment, timeout: timeout)
+        }
+    }
+
+    init(stateDirectory: URL, environment: [String: String], runHidden: @escaping HiddenRun) {
         self.signInFolder = stateDirectory.appendingPathComponent("sign-in", isDirectory: true)
         self.environment = environment
+        self.runHidden = runHidden
     }
 
     public func locate(_ tool: CLITool) async -> URL? {
@@ -31,10 +42,9 @@ public struct WindowsSetupBackend: SetupBackend {
 
     public func install(_ tool: CLITool) async -> ProcessOutput {
         guard let arguments = tool.windowsInstallArguments() else { return InstallText.output(exitCode: nil, started: false) }
-        var variables = ProcessInfo.processInfo.environment
-        variables.merge(tool.windowsInstallEnvironment) { _, new in new }
-        let result = await HiddenChild.run(executable: CLITool.windowsPowerShell(environment: environment),
-                                           arguments: arguments, environment: variables, timeout: Self.installTimeout)
+        let variables = tool.windowsInstallEnvironment(from: environment)
+        let result = await runHidden(CLITool.windowsPowerShell(environment: environment), arguments, variables,
+                                     Self.installTimeout)
         return InstallText.output(exitCode: result.exitCode, started: result.started)
     }
 

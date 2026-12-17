@@ -2,16 +2,20 @@
 import Foundation
 import WinSDK
 
-enum GrokAuthFileWindows {
-    enum Outcome {
+/// Reads another tool's sign-in file through one handle, and only when it is a plain file that only the user,
+/// SYSTEM and Administrators can open, owned by the user.
+enum SignInFileWindows {
+    enum Outcome: Equatable {
         case data(Data)
-        case transient(GrokAuthError)
-        case final(GrokAuthError)
+        case notFound
+        case busy
+        case tooLarge
+        case refused
     }
 
     static func read(_ url: URL, maximumSize: Int) -> Outcome {
         guard let path = url.withUnsafeFileSystemRepresentation({ $0.map { String(cString: $0) } }) else {
-            return .final(.unreadable)
+            return .refused
         }
         // SQOS keeps a planted named pipe from impersonating gas; it is ignored for files.
         let flags = DWORD(FILE_FLAG_OPEN_REPARSE_POINT) | DWORD(SECURITY_SQOS_PRESENT) | DWORD(SecurityAnonymous.rawValue) << 16
@@ -21,13 +25,13 @@ enum GrokAuthFileWindows {
         }
         guard let handle, handle != INVALID_HANDLE_VALUE else {
             switch Int32(GetLastError()) {
-            case ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: return .transient(.notFound)
-            case ERROR_SHARING_VIOLATION: return .transient(.unreadable)
-            default: return .final(.unreadable)
+            case ERROR_FILE_NOT_FOUND, ERROR_PATH_NOT_FOUND: return .notFound
+            case ERROR_SHARING_VIOLATION: return .busy
+            default: return .refused
             }
         }
         defer { CloseHandle(handle) }
-        guard isSafe(handle, maximumSize: maximumSize) else { return .final(.unreadable) }
+        if let refusal = check(handle, maximumSize: maximumSize) { return refusal }
 
         var data = Data()
         var buffer = [UInt8](repeating: 0, count: 16 * 1024)
@@ -36,24 +40,23 @@ enum GrokAuthFileWindows {
             var count: DWORD = 0
             let read = buffer.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD(wanted), &count, nil) }
             guard read else {
-                return Int32(GetLastError()) == ERROR_LOCK_VIOLATION ? .transient(.unreadable) : .final(.unreadable)
+                return Int32(GetLastError()) == ERROR_LOCK_VIOLATION ? .busy : .refused
             }
             if count == 0 { break }
             data.append(contentsOf: buffer[0..<Int(count)])
         }
-        guard data.count <= maximumSize else { return .final(.unreadable) }
-        guard !data.isEmpty else { return .transient(.unreadable) }
+        guard data.count <= maximumSize else { return .tooLarge }
         return .data(data)
     }
 
-    private static func isSafe(_ handle: HANDLE, maximumSize: Int) -> Bool {
-        guard GetFileType(handle) == DWORD(FILE_TYPE_DISK) else { return false }
+    private static func check(_ handle: HANDLE, maximumSize: Int) -> Outcome? {
+        guard GetFileType(handle) == DWORD(FILE_TYPE_DISK) else { return .refused }
         var info = BY_HANDLE_FILE_INFORMATION()
-        guard GetFileInformationByHandle(handle, &info) else { return false }
-        guard info.dwFileAttributes & DWORD(FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY) == 0 else { return false }
+        guard GetFileInformationByHandle(handle, &info) else { return .refused }
+        guard info.dwFileAttributes & DWORD(FILE_ATTRIBUTE_REPARSE_POINT | FILE_ATTRIBUTE_DIRECTORY) == 0 else { return .refused }
+        guard isPrivate(handle) else { return .refused }
         let size = UInt64(info.nFileSizeHigh) << 32 | UInt64(info.nFileSizeLow)
-        guard size <= UInt64(maximumSize) else { return false }
-        return isPrivate(handle)
+        return size <= UInt64(maximumSize) ? nil : .tooLarge
     }
 
     private static func isPrivate(_ handle: HANDLE) -> Bool {

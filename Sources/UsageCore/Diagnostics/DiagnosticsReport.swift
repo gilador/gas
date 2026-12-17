@@ -27,6 +27,31 @@ public struct CredentialFileSummary: Equatable, Sendable {
     }
 }
 
+/// How a sign-in file appears in a report people paste into public issues: never a full path or the user's name.
+public enum DiagnosticsPath {
+    public static let customFolder = "custom folder"
+
+    /// Windows paths ignore case and take either slash, so both sides are compared as component lists.
+    public static func windows(_ path: String, home: String) -> String {
+        guard let target = components(path), let base = components(home), let name = base.last?.lowercased(),
+              target.count > base.count,
+              zip(base, target).allSatisfy({ $0.lowercased() == $1.lowercased() }) else { return customFolder }
+        let rest = target.dropFirst(base.count)
+        guard !rest.contains(where: { $0 == "." || $0 == ".." || $0.lowercased().contains(name) }) else { return customFolder }
+        return "~\\" + rest.joined(separator: "\\")
+    }
+
+    private static func components(_ path: String) -> [String]? {
+        var text = path.replacingOccurrences(of: "/", with: "\\")
+        if text.hasPrefix("\\"), text.dropFirst().dropFirst().hasPrefix(":") { text.removeFirst() }
+        let unc = text.hasPrefix("\\\\") && !text.hasPrefix("\\\\?\\") && !text.hasPrefix("\\\\.\\")
+        let drive = text.count >= 3 && text.first!.isLetter && text.first!.isASCII && text.dropFirst().hasPrefix(":\\")
+        guard unc || drive else { return nil }
+        let parts = text.split(separator: "\\").map(String.init)
+        return parts.count >= (unc ? 3 : 2) ? parts : nil
+    }
+}
+
 /// A plain-text report a user can paste into a chat; holds no tokens.
 public enum DiagnosticsReport {
     public static func tokenStatus(_ result: Result<ClaudeToken, Error>, now: Date) -> String {
@@ -59,7 +84,8 @@ public enum DiagnosticsReport {
                               board: UsageBoard, recentLog: [String]) -> String {
         var lines = ["gas \(appVersion) · \(system) \(osVersion) · \(iso(now))", "", "== Sign-in files (presence only)"]
         for file in credentialFiles {
-            lines.append("\(file.client) · \(file.path) · \(file.exists ? "found" : "not found")")
+            let path = file.path.hasPrefix("~") ? file.path : DiagnosticsPath.customFolder
+            lines.append("\(file.client) · \(path) · \(file.exists ? "found" : "not found")")
         }
         lines += ["", "== State", boardJSON(board), "", "== Requests since launch (newest last)"]
         lines += recentLog.isEmpty ? ["no requests since launch"] : recentLog

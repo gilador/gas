@@ -79,10 +79,13 @@ public struct FileGrokAuthReader: GrokAuthReader {
 
     private func readOnce() throws -> Data {
         #if os(Windows)
-        switch GrokAuthFileWindows.read(fileURL, maximumSize: Self.maximumSize) {
-        case .data(let data): return data
-        case .transient(let error): throw Failure.transient(error)
-        case .final(let error): throw Failure.final(error)
+        switch SignInFileWindows.read(fileURL, maximumSize: Self.maximumSize) {
+        case .data(let data):
+            guard !data.isEmpty else { throw Failure.transient(.unreadable) }
+            return data
+        case .notFound: throw Failure.transient(.notFound)
+        case .busy: throw Failure.transient(.unreadable)
+        case .tooLarge, .refused: throw Failure.final(.unreadable)
         }
         #else
         var info = stat()

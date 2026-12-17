@@ -20,13 +20,7 @@ public struct FileClaudeTokenReader: TokenReader {
     }
 
     public func readClaudeToken() throws -> ClaudeToken {
-        let fm = FileManager.default
-        guard fm.fileExists(atPath: fileURL.path) else { throw TokenReaderError.notFound }
-        if let size = (try? fm.attributesOfItem(atPath: fileURL.path))?[.size] as? NSNumber,
-           size.intValue > Self.maxFileSize {
-            throw TokenReaderError.malformed
-        }
-        guard let data = fm.contents(atPath: fileURL.path) else { throw TokenReaderError.accessDenied }
+        let data = try readData()
         guard let object = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
             throw TokenReaderError.malformed
         }
@@ -34,4 +28,26 @@ public struct FileClaudeTokenReader: TokenReader {
         guard object["claudeAiOauth"] != nil else { throw TokenReaderError.notFound }
         return try ClaudeCredentials.parse(data)
     }
+
+    #if os(Windows)
+    private func readData() throws -> Data {
+        switch SignInFileWindows.read(fileURL, maximumSize: Self.maxFileSize) {
+        case .data(let data): return data
+        case .notFound: throw TokenReaderError.notFound
+        case .tooLarge: throw TokenReaderError.malformed
+        case .busy, .refused: throw TokenReaderError.accessDenied
+        }
+    }
+    #else
+    private func readData() throws -> Data {
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: fileURL.path) else { throw TokenReaderError.notFound }
+        if let size = (try? fm.attributesOfItem(atPath: fileURL.path))?[.size] as? NSNumber,
+           size.intValue > Self.maxFileSize {
+            throw TokenReaderError.malformed
+        }
+        guard let data = fm.contents(atPath: fileURL.path) else { throw TokenReaderError.accessDenied }
+        return data
+    }
+    #endif
 }

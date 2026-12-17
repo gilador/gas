@@ -72,29 +72,34 @@ gas runs only on macOS. People who use Claude Code, Codex CLI or Grok CLI on Win
 
 | Mac-only today | On Windows |
 |---|---|
-| `SecurityCLITokenReader` (Claude token through `/usr/bin/security`) | A file reader for `%USERPROFILE%\.claude\.credentials.json` (or `CLAUDE_CONFIG_DIR`), read-only. Same JSON, so `ClaudeCredentials.parse` is reused. |
+| `SecurityCLITokenReader` (Claude token through `/usr/bin/security`) | A file reader for `%USERPROFILE%\.claude\.credentials.json` (or `CLAUDE_CONFIG_DIR`), read-only, through the same checks as Grok's file (`SignInFileWindows`, at most 1 MB). Same JSON, so `ClaudeCredentials.parse` is reused. |
 | `CryptoKit` SHA-256 (3 files) | One small `sha256` helper: CryptoKit on Apple, the Windows hash API on Windows. No new package dependency. |
 | `import Security`, `import os` | Wrapped in `#if canImport`. On Windows the log keeps only its in-memory lines. |
 | `URLSession` | `import FoundationNetworking` where it exists. |
 | `CLITool` paths, `/bin/zsh` lookup, install commands | Windows paths (`%USERPROFILE%\.local\bin\claude.exe` and so on), `where.exe`, and the official Windows installers. |
 | `SignInScript` (a zsh script opened in Terminal) | A PowerShell script opened in a console window, with its own quoting rule and tests. |
 | `ReleaseClient` picks `gas-<version>.pkg` | On Windows it picks `gas-<version>-windows-x64.exe` and its `.sha256`. A release without them is "no usable release", so nothing is offered. |
-| Keychain entries in diagnostics | Whether each credentials file exists. |
+| Keychain entries in diagnostics | Whether each credentials file exists. Its folder is shown relative to the user folder (`~\.claude\.credentials.json`), compared without case and with either slash; a folder outside it, or one whose path holds the user's folder name, shows as "custom folder". The report never holds a full path or the user name. |
 
-The Codex reader (`~/.codex/auth.json`) already uses the home folder and needs no change. The Grok reader has a Windows version of its file checks (`GrokAuthFileWindows`), and the Grok HTTP client refuses redirects and caps the body on Windows too, so Grok is offered on Windows as on the Mac: an "xAI (Grok)" toggle in Settings, off by default, with the Grok CLI's official PowerShell installer and `grok login` in a console window for setup.
+The Codex reader (`~/.codex/auth.json`) already uses the home folder. On Windows the Claude, Codex and Grok readers all read their file through `SignInFileWindows` (the checks below; caps: Claude 1 MB, Codex 256 KB, Grok 64 KB); the Mac readers are unchanged. The Grok reader uses those file checks, and the Grok HTTP client refuses redirects and caps the body on Windows too, so Grok is offered on Windows as on the Mac: an "xAI (Grok)" toggle in Settings, off by default, with the Grok CLI's official PowerShell installer and `grok login` in a console window for setup.
 
 ### Grok on Windows and the security baseline
 
 How the Windows path meets each point of ADR 0004, read from the code on 2026-12-16:
 
 - **No server text in logs or diagnostics. Met.** `XAIUsageProvider` turns every answer into a fixed gas text or `HTTP <code>`; `UsageLog` keeps only the status, its category, a checked `Retry-After` and the body size. The engine passes every status, label and the diagnostics board through `Sanitizer`, and the sign-in file's reader returns only an error kind, never file text. Setup never reads the installer's output or `grok login`'s output. Tests: `XAIUsageLogTests`, `GrokHTTPClientTests` and `EngineLeakTests.testNothingFromGrokReachesTheUIOrDiagnosticsOnWindows`, which run on Windows.
-- **Read-only credentials. Met.** `GrokAuthFileWindows` opens `auth.json` once with `GENERIC_READ` and `OPEN_EXISTING`, and reads it only if it is a plain disk file (not a link or folder), at most 64 KB, owned by the current user, with an access list that lets in only the user, SYSTEM and Administrators. Setup reads the same file to know whether Grok is signed in and never runs `grok` for that. The engine writes nothing under `.grok`; the files there are written by xAI's installer and by `grok login`, as on the Mac. `GROK_HOME` moves the folder the same way it does on the Mac (reader, `version.json` and setup's login check).
+- **Read-only credentials. Met.** `SignInFileWindows` opens `auth.json` once with `GENERIC_READ` and `OPEN_EXISTING`, and reads it only if it is a plain disk file (not a link or folder), at most 64 KB, owned by the current user, with an access list that lets in only the user, SYSTEM and Administrators. Setup reads the same file to know whether Grok is signed in and never runs `grok` for that. The engine writes nothing under `.grok`; the files there are written by xAI's installer and by `grok login`, as on the Mac. `GROK_HOME` moves the folder the same way it does on the Mac (reader, `version.json` and setup's login check).
 - **Request floor. Met.** The engine uses the shared `UsageRefresher`, so Grok is asked at most once every 4.5 minutes, manual refresh included, and never on the fast schedule (`XAIRefresherTests`, which run on Windows).
 - **Rate-limit waits per account. Met.** The fingerprint of the account in `auth.json` keeps a 429 wait across token refreshes and ends it only when the account changes; the board, with the wait, is saved in `%LOCALAPPDATA%\gas`. Same shared code and tests as on the Mac.
 - **Fixed HTTPS endpoints. Met.** `GrokHTTPClient` sends only to the fixed billing URL and has no environment override (the debug overrides in `ServiceEndpoints` cover Claude and OpenAI only). On Windows it refuses a redirect, so the token stays on the first host, and stops reading a body over 256 KB while it arrives (`GrokHTTPClientLoopbackTests`, against a local server).
 - **Leak tests. Met, with one gap.** The reader, HTTP client, provider, log and engine leak tests above run on Windows. `GrokHTTPClientTests.testRedirectIsNotFollowed` is skipped there because FoundationNetworking traps on a stubbed redirect; the loopback tests cover the same rule over a real socket.
 
+The downloaded install scripts (`irm <fixed url> | iex`) run with an allow-list environment only: the Windows variables PowerShell and a download need (`SystemRoot`, `windir`, `SystemDrive`, `ComSpec`, `PATHEXT`, `PATH`, `TEMP`, `TMP`, `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `ProgramData`, the `ProgramFiles` and `CommonProgramFiles` variants, `PUBLIC`, `ALLUSERSPROFILE`, `USERNAME`, `USERDOMAIN`, `COMPUTERNAME`, `OS`, `PROCESSOR_ARCHITECTURE`, `PROCESSOR_ARCHITEW6432`, `NUMBER_OF_PROCESSORS`, `PSModulePath`), plus each tool's own folders (`CLAUDE_CONFIG_DIR`; `CODEX_HOME` and `CODEX_NON_INTERACTIVE=1`; `GROK_HOME` and `GROK_BIN_DIR`), names matched without case. API keys, tokens and anything else in gas's environment do not reach them. The CLI checks, sign-in consoles and the Claude token renewal run the user's own CLIs and keep gas's environment.
+
 Known limits on Windows:
+
+- Proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `NO_PROXY`) are not passed to the install scripts, because a proxy URL can hold a password. An install behind a proxy that only works through those variables fails; the system proxy settings still apply.
+- The Claude and Codex sign-in files get the same owner and access-list checks as Grok's, so a file written from an elevated console (owned by Administrators) or shared with another account is refused: Claude shows "Sign-in file access denied", Codex "Can't read Codex credentials".
 
 - The reader refuses a sign-in file owned by Administrators, which is what a Grok CLI run from an elevated console writes. Grok then shows "Can't read Grok sign-in" until `grok login` is run again from a normal console.
 - A link (junction or symbolic link) in place of a parent folder of `auth.json`, such as `.grok` itself, is followed; only the file itself must not be a link. The Mac reader behaves the same way.
@@ -129,7 +134,19 @@ Known limits on Windows:
 - Installer: a per-user installer (Inno Setup) into `%LOCALAPPDATA%\Programs\gas`. No admin rights. .NET and the Swift runtime are bundled, so the user installs nothing else.
 - The installer is not signed, so SmartScreen warns the first time ("More info → Run anyway"), like Gatekeeper on the Mac. Updates downloaded by gas itself do not show the warning.
 - Update: the engine checks GitHub as today, downloads the installer, checks its SHA-256, and `Gas.exe` runs it. The installer closes gas and starts it again.
-- Requirements: Windows 10 22H2 or Windows 11, x64.
+- Requirements: Windows 10 22H2 or Windows 11, x64. The installer itself refuses anything older than Windows 10 1809 and anything that is not x64 (ARM64 included).
+
+### Installer
+
+- Built by `scripts/windows/make-installer.ps1` (the last step of `build.ps1`) from `Windows/Installer/gas.iss`. The version comes from `Windows/Directory.Build.props`, the same place the zip name uses; the script takes it as a parameter. Output next to the zip: `gas-<version>-windows-x64.exe` and `gas-<version>-windows-x64.exe.sha256` (`<hash>  <name>`, as the Mac `.sha256`). The compiler is found through `GAS_ISCC`, then `ISCC.exe` on PATH, then `C:\gas-build\tools\InnoSetup\ISCC.exe`.
+- Per user, no UAC, into `%LOCALAPPDATA%\Programs\gas` (the folder `install-local.ps1` uses, so it replaces that copy). The folder page is hidden. Start Menu shortcut "gas", no desktop icon, an entry in Apps. English only, no license, ready or components page.
+- Before copying it asks the running gas to quit (the `Local\gas.ui.quit` event, then waits up to 10 s), stops any `Gas.exe` or `gas-engine.exe` left in the install folder, and empties the folder, so a file that no longer ships does not stay.
+- After install the last page has a checked "Start gas" box. In silent mode it starts gas by itself, unless `/NORUN` is given. It never asks for a reboot.
+- Silent install and update: `gas-<version>-windows-x64.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` (add `/NORUN` to not start gas). Silent uninstall: `%LOCALAPPDATA%\Programs\gas\unins000.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART`.
+- Uninstall quits gas, removes the app folder and the shortcut, and removes the `Run` value `gas` if it points into the app folder. It keeps the user's settings and state in `%LOCALAPPDATA%\gas` (delete that folder by hand for a clean slate) and never touches `.claude`, `.codex` or `.grok`.
+- SmartScreen: public builds are unsigned and carry no developer name, so Windows shows "Windows protected your PC" on the first run of the downloaded installer (More info, then Run anyway). This is a known limit, not worked around.
+- `*.pdb` files are left out. Compression is LZMA2 solid.
+- Test build: `make-installer.ps1 -TestBuild` has another AppId, the name "gas (installer test)", its own default folder, and never starts or stops gas or writes a `Run` value, so it cannot touch a real install.
 
 ### Repo layout
 
@@ -141,8 +158,8 @@ Tests/UsageEngineTests/
 Windows/Gas.sln
 Windows/Gas/                   the WPF app
 Windows/Gas.Tests/             xUnit: message decoding, tray icon text, view mapping
-Windows/installer/gas.iss
-scripts/windows/               build and package scripts (PowerShell)
+Windows/Installer/gas.iss
+scripts/windows/               build, installer and local install scripts (PowerShell)
 ```
 
 ## Tests

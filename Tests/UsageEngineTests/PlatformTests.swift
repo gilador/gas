@@ -30,6 +30,65 @@ final class PlatformTests: XCTestCase {
         XCTAssertTrue(files[2].path.hasSuffix("auth.json"))
     }
 
+    func testWindowsDiagnosticsShowASignInFolderInHomeRelativeToHomeWhateverItsSpelling() {
+        let environment = ["CLAUDE_CONFIG_DIR": #"c:\users\ava\.claude"#,
+                           "CODEX_HOME": #"C:/Users/AVA/.codex/"#,
+                           "GROK_HOME": #"C:\Users\Ava\\.grok\"#]
+        let files = ProviderFactory.credentialFiles(environment: environment, platform: .windows, home: #"C:\Users\Ava"#)
+        XCTAssertEqual(files.map(\.path), [#"~\.claude\.credentials.json"#, #"~\.codex\auth.json"#, #"~\.grok\auth.json"#])
+        let slashedHome = ProviderFactory.credentialFiles(environment: ["CLAUDE_CONFIG_DIR": #"C:\Users\Ava\.claude"#],
+                                                          platform: .windows, home: "/C:/Users/Ava/")
+        XCTAssertEqual(slashedHome[0].path, #"~\.claude\.credentials.json"#)
+    }
+
+    func testWindowsDiagnosticsShowNoPathForASignInFolderOutsideHome() {
+        let home = #"C:\Users\Ava"#
+        let outside = [#"D:\Ava\claude"#, #"\\server\Ava\codex"#, #"C:\Users\Ava\..\Bob\.grok"#, #"C:\Users\Ava2\.claude"#,
+                       #"\\?\C:\Users\Ava\.claude"#, #"C:\Users\Ava\Ava-notes\.claude"#, "relative\\Ava", ""]
+        for folder in outside {
+            let environment = ["CLAUDE_CONFIG_DIR": folder, "CODEX_HOME": folder, "GROK_HOME": folder]
+            for file in ProviderFactory.credentialFiles(environment: environment, platform: .windows, home: home) {
+                XCTAssertEqual(file.path, DiagnosticsPath.customFolder, folder)
+            }
+        }
+        XCTAssertEqual(DiagnosticsPath.windows(#"C:\Users\Ava\.claude\.credentials.json"#, home: ""), DiagnosticsPath.customFolder)
+    }
+
+    func testTheWindowsReportNeverCarriesTheUserNameOrAFullPath() async {
+        let marker = "ZqMarkerUser"
+        let home = #"C:\Users\"# + marker
+        let environment = ["USERPROFILE": home, "HOMEDRIVE": "C:", "HOMEPATH": #"\Users\"# + marker,
+                           "LOCALAPPDATA": home + #"\AppData\Local"#, "APPDATA": home + #"\AppData\Roaming"#,
+                           "TEMP": home + #"\AppData\Local\Temp"#, "USERNAME": marker,
+                           "GAS_STATE_DIR": home + #"\gas-state"#, "GROK_BIN_DIR": home + #"\bin"#,
+                           "CLAUDE_CONFIG_DIR": #"c:\USERS\"# + marker.lowercased() + #"\.claude"#,
+                           "CODEX_HOME": #"D:\"# + marker + #"\codex"#,
+                           "GROK_HOME": #"\\server\"# + marker + #"\grok"#]
+        UsageLog.note("engine could not save settings, will try again")
+        let files = ProviderFactory.credentialFiles(environment: environment, platform: .windows, home: home)
+        let report = DiagnosticsReport.render(appVersion: "1.0.40", system: "Windows", osVersion: "10.0.26200", now: Date(),
+                                              credentialFiles: files, board: UsageBoard(), recentLog: UsageLog.recentLines())
+        XCTAssertFalse(report.lowercased().contains(marker.lowercased()), report)
+        XCTAssertFalse(report.contains(":\\"), report)
+        XCTAssertFalse(report.contains("\\\\"), report)
+        XCTAssertTrue(report.contains(#"Claude Code · ~\.claude\.credentials.json · "#), report)
+        XCTAssertTrue(report.contains("Codex CLI · \(DiagnosticsPath.customFolder) · "), report)
+        XCTAssertTrue(report.contains("Grok CLI · \(DiagnosticsPath.customFolder) · "), report)
+
+        #if os(Windows)
+        let realHome = FileManager.default.homeDirectoryForCurrentUser.path
+        let state = temporaryDirectory().appendingPathComponent(marker, isDirectory: true)
+        var live = environment
+        live["CLAUDE_CONFIG_DIR"] = realHome.uppercased() + #"\.claude"#
+        let engine = EngineBootstrap.make(options: EngineOptions(stateDirectory: state, appVersion: "1", demo: false),
+                                          environment: live, sink: RecordingSink(), platform: .windows)
+        let text = await engine.diagnosticsReport()
+        XCTAssertFalse(text.lowercased().contains(marker.lowercased()), text)
+        XCTAssertFalse(text.contains(":\\") || text.contains(":/"), text)
+        XCTAssertTrue(text.contains(#"Claude Code · ~\.claude\.credentials.json · "#), text)
+        #endif
+    }
+
     func testGrokIsReadOnlyAfterItIsTurnedOnInSettings() async {
         let clock = TestClock()
         let xai = ScriptedProvider(.xai) { _ in okOutcome(.xai, at: clock.now, [makeLimit("monthly", "Monthly (Grok CLI)", 50)]) }

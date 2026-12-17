@@ -68,6 +68,20 @@ final class CLIToolWindowsTests: XCTestCase {
         XCTAssertEqual(CLITool.grok.windowsInstallEnvironment, [:])
     }
 
+    func testTheInstallerEnvironmentKeepsOnlyAllowedNamesInAnyCase() {
+        let environment = ["SystemRoot": #"C:\Windows"#, "Path": #"C:\Windows\System32"#, "temp": #"C:\t"#,
+                           "ProgramFiles(x86)": #"C:\PF86"#, "PSModulePath": "m", "CODEX_HOME": #"C:\c"#,
+                           "claude_config_dir": #"C:\k"#, "GROK_HOME": #"C:\g"#, "Grok_Bin_Dir": #"C:\b"#,
+                           "codex_non_interactive": "0", "ANTHROPIC_API_KEY": "x", "OPENAI_API_KEY": "x", "XAI_API_KEY": "x",
+                           "GITHUB_TOKEN": "x", "FOO_SECRET": "x", "HTTPS_PROXY": "x", "http_proxy": "x", "NO_PROXY": "x"]
+        let common: Set<String> = ["SystemRoot", "Path", "temp", "ProgramFiles(x86)", "PSModulePath"]
+        XCTAssertEqual(Set(CLITool.claude.windowsInstallEnvironment(from: environment).keys), common.union(["claude_config_dir"]))
+        XCTAssertEqual(Set(CLITool.grok.windowsInstallEnvironment(from: environment).keys), common.union(["GROK_HOME", "Grok_Bin_Dir"]))
+        let codex = CLITool.codex.windowsInstallEnvironment(from: environment)
+        XCTAssertEqual(Set(codex.keys), common.union(["CODEX_HOME", "CODEX_NON_INTERACTIVE"]))
+        XCTAssertEqual(codex["CODEX_NON_INTERACTIVE"], "1")
+    }
+
     func testOfficialInstallersRunInWindowsPowerShell() {
         XCTAssertEqual(CLITool.claude.windowsInstallCommand, "irm https://claude.ai/install.ps1 | iex")
         XCTAssertEqual(CLITool.codex.windowsInstallCommand, "irm https://chatgpt.com/codex/install.ps1 | iex")
