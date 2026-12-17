@@ -21,4 +21,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0013](0013-launch-at-login-on-by-default.md) | gas launches at login by default | Accepted |
 | [0014](0014-settings-sidebar-scrolls-one-page.md) | The Settings sidebar scrolls one page, and a clicked item stays highlighted | Accepted |
 | [0015](0015-mac-and-windows-folders.md) | The Mac app and the Windows app live in separate folders | Accepted |
-| [0016](0016-windows-engine-starts-the-installer.md) | On Windows the engine starts the checked installer | Proposed |
+| [0018](0018-windows-engine-starts-the-installer.md) | On Windows the engine starts the checked installer | Proposed |
