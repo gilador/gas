@@ -22,7 +22,10 @@ They live in `scripts/mac/`.
 | `make-dmg.sh` | Wraps the app in a DMG. Builds it first, or reuses a built app path given as `$1`. |
 | `make-pkg.sh` | Wraps the app in a `.pkg` installer. Builds it first, or reuses a built app path given as `$1`. |
 | `package.sh` | The one entry point above: checks prerequisites, resolves signing, calls the scripts above. |
-| `update-tap.sh` | Points the Homebrew cask in `gilador/homebrew-tap` at a published release's `.dmg`. `release.sh` runs it. |
+| `release.sh` | Releases the latest `main` as a draft GitHub release with the Mac files. See below. |
+| `publish.sh` | Tags the pushed version bump and creates the draft release with the Mac files. `release.sh` runs it. |
+| `finish-release.sh` | Publishes the draft once it has the Mac and Windows files, then runs `update-tap.sh`. |
+| `update-tap.sh` | Points the Homebrew cask in `gilador/homebrew-tap` at a published release's `.dmg`. `finish-release.sh` runs it. |
 
 Run `build-release.sh`, `make-dmg.sh`, or `make-pkg.sh` directly if you only need that one step.
 
@@ -53,15 +56,20 @@ signature does not change Keychain access. A certificate puts its name, often an
 
 A Developer ID certificate + notarization (paid Apple Developer Program) removes the Open Anyway step (and enables macOS notifications).
 
-## Release (one command)
+## Release
 
-`scripts/mac/release.sh` takes the latest `main` from GitHub, bumps the version (1.0.25 → 1.0.26, or the version you give), runs the tests, commits and pushes the bump, builds and signs ad-hoc, and publishes the GitHub release. After publishing, it points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg` (`scripts/mac/update-tap.sh <version>`; if that step fails, the release stays out and the script prints the command to rerun). Run `scripts/mac/release.sh --dry-run` first: it runs the checks and prints the new version, but changes nothing. In Claude Code, the `release` skill runs these steps for you.
+Releases on GitHub are immutable once published, and every release carries both apps, so a release is a draft until it has the Mac and the Windows files (ADR 0020). In Claude Code, the `release` skill runs these steps for you.
 
-## Publish a release (by hand)
+1. `scripts/mac/release.sh --dry-run` runs the checks and prints the new version and the release notes, but changes nothing. The new version counts on from the highest version tag (1.0.25 → 1.0.26), or is the version you give. `--notes-since <tag>` writes the notes from that tag instead of from the latest release.
+2. `scripts/mac/release.sh` takes the latest `main` from GitHub, runs the tests, commits and pushes the version bump, tags that commit `v<version>` and pushes the tag, builds and signs ad-hoc, and creates a draft release with the pkg, the dmg and the `.sha256` file. It prints the tag, the commit, the draft's URL and the next steps.
+3. On the Windows PC, `scripts/windows/publish.ps1 -Tag v<version>` uploads the installer and its `.sha256` to the draft.
+4. `scripts/mac/finish-release.sh <version>` (try `--dry-run` first) checks that the draft has the 5 files and that `dist/gas-<version>.pkg` matches its `.sha256`, publishes the release as the latest, and points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg` (`scripts/mac/update-tap.sh <version>`; if that step fails, the release stays out and the script prints the command to rerun). Run it on the Mac that ran `release.sh`. `--mac-only` publishes without the Windows files, only with the owner's OK.
 
-1. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, and commit.
+## Make the draft by hand
+
+1. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, commit, and push `main`.
 2. Run `scripts/mac/package.sh all`. It writes the pkg, the dmg and `gas-<version>.pkg.sha256` to `dist/`.
-3. Push `main`, then run `scripts/mac/publish.sh <version>`. It checks the checksum, then creates the GitHub release `v<version>` with the three files.
-   To publish with a gh account that is not the active one: `GH_TOKEN="$(gh auth token --user <account>)" scripts/mac/publish.sh <version>`.
+3. Run `scripts/mac/publish.sh <version>`. It checks the checksum, tags the pushed commit `v<version>`, and creates the draft release with the three files. Then go on with steps 3 and 4 above.
+   To use a gh account that is not the active one: `GH_TOKEN="$(gh auth token --user <account>)" scripts/mac/publish.sh <version>`.
 
 gas checks the latest release on GitHub. It installs a release only if the release has both `gas-<version>.pkg` and `gas-<version>.pkg.sha256`.

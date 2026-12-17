@@ -41,11 +41,12 @@ These rules apply to everyone who works on this repo, people and coding agents (
 
 Releases are public: every installed gas offers a new release as an update. Only **repo admins** release, and always the same way.
 
-- Release only with `scripts/mac/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
-- Both apps share one version, one tag and one release. Every release carries the Mac files and the Windows files, also when only one app changed. The Mac script creates the release, and the Windows PC then adds its files to it.
+- Release only with `scripts/mac/release.sh` and `scripts/mac/finish-release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
+- Both apps share one version, one tag and one release. Every release carries the Mac files and the Windows files, also when only one app changed. Releases on GitHub are immutable once published, so a release stays a draft until it has both apps (ADR 0020).
 - A release needs the PostHog key in `scripts/posthog-key.local` or `GAS_POSTHOG_KEY`. The build stops without it.
 - A release must contain at least one new commit after the latest release. The script stops when there is none.
 - The script stops when there are new features but the What's new revision is the same. Use `--no-whats-new` only with the owner's OK.
 - The script releases `origin/main` only, from a clean working tree. Never release from another branch or with local changes.
-- Steps: dry run → tell the owner the version and the commit and wait for a yes → release → check that the GitHub API reports the new version with 3 assets (pkg, dmg, `.sha256`). The Windows files bring it to 5.
+- Steps: dry run → tell the owner the version and the commit and wait for a yes → `release.sh` tags the version bump and makes a draft release with the 3 Mac files (pkg, dmg, `.sha256`) → the Windows PC uploads its 2 files (installer, `.sha256`) to the draft → `finish-release.sh` checks the 5 files, publishes the release as the latest and updates Homebrew → check that the GitHub API reports the new version as the latest with 5 assets.
+- `finish-release.sh --mac-only` publishes without the Windows files. Use it only with the owner's OK.
 - Never publish a release by hand, and never delete or re-tag a published release, without the repo owner's OK.
