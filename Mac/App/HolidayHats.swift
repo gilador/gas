@@ -42,12 +42,24 @@ struct SantaHat: View {
                     .stroke(Color(red: 0.42, green: 0.02, blue: 0.06).opacity(0.55), lineWidth: max(0.6, w / 70))
                 SantaHatHighlight()
                     .stroke(.white.opacity(0.32), style: StrokeStyle(lineWidth: w / 22, lineCap: .round))
-                Brim(rect: rect, top: 0.74, inset: 0.02)
-                Pom(color: .white, shade: Color(white: 0.80), diameter: w * 0.22)
-                    .position(rect.at(0.86, 0.50))
+                Brim(rect: rect, frame: Self.brim(in: rect))
+                Pom(color: .white, shade: Color(white: 0.80), diameter: w * Self.pomSize)
+                    .position(rect.at(Self.pom.x, Self.pom.y))
             }
         }
-        .shadow(color: .black.opacity(0.35), radius: 1.2, y: 0.8)
+        .shadow(color: .black.opacity(0.35), radius: HatShadow.radius, y: HatShadow.offset)
+    }
+
+    private static let pom = CGPoint(x: 0.86, y: 0.50)
+    private static let pomSize: CGFloat = 0.22
+
+    private static func brim(in rect: CGRect) -> CGRect { Brim.frame(in: rect, top: 0.74, inset: 0.02) }
+
+    static func outline(in rect: CGRect) -> Path {
+        var path = SantaHatBody().path(in: rect)
+        path.addRect(brim(in: rect))
+        path.addEllipse(in: pomFrame(at: rect.at(pom.x, pom.y), diameter: rect.width * pomSize))
+        return path
     }
 }
 
@@ -106,30 +118,60 @@ struct PartyHat: View {
                     .fill(LinearGradient(colors: [Self.gold, Color(red: 0.85, green: 0.55, blue: 0.08)],
                                          startPoint: .top, endPoint: .bottom))
                     .overlay(Capsule().stroke(Color(red: 0.55, green: 0.32, blue: 0.02).opacity(0.6), lineWidth: max(0.5, w / 90)))
-                    .frame(width: w * 0.74, height: rect.height * 0.13)
-                    .position(rect.at(0.50, 0.88))
+                    .frame(width: Self.band(in: rect).width, height: Self.band(in: rect).height)
+                    .position(rect.at(Self.bandCenter.x, Self.bandCenter.y))
                 Pom(color: Color(red: 1.0, green: 0.42, blue: 0.70), shade: Color(red: 0.86, green: 0.20, blue: 0.52),
-                    diameter: w * 0.22)
-                    .position(rect.at(0.50, 0.08))
+                    diameter: w * Self.pomSize)
+                    .position(rect.at(Self.pom.x, Self.pom.y))
             }
         }
-        .shadow(color: .black.opacity(0.35), radius: 1.2, y: 0.8)
+        .shadow(color: .black.opacity(0.35), radius: HatShadow.radius, y: HatShadow.offset)
     }
+
+    private static let pom = CGPoint(x: 0.50, y: 0.08)
+    private static let pomSize: CGFloat = 0.22
+    private static let bandCenter = CGPoint(x: 0.50, y: 0.88)
+
+    private static func band(in rect: CGRect) -> CGRect {
+        let size = CGSize(width: rect.width * 0.74, height: rect.height * 0.13)
+        let center = rect.at(bandCenter.x, bandCenter.y)
+        return CGRect(x: center.x - size.width / 2, y: center.y - size.height / 2, width: size.width, height: size.height)
+    }
+
+    static func outline(in rect: CGRect) -> Path {
+        var path = PartyHatCone().path(in: rect)
+        path.addRect(band(in: rect))
+        path.addEllipse(in: pomFrame(at: rect.at(pom.x, pom.y), diameter: rect.width * pomSize))
+        return path
+    }
+}
+
+enum HatShadow {
+    static let radius: CGFloat = 1.2
+    static let offset: CGFloat = 0.8
+}
+
+private func pomFrame(at center: CGPoint, diameter: CGFloat) -> CGRect {
+    CGRect(x: center.x - diameter / 2, y: center.y - diameter / 2, width: diameter, height: diameter)
 }
 
 private struct Brim: View {
     let rect: CGRect
-    let top: CGFloat
-    let inset: CGFloat
+    let frame: CGRect
+
+    static func frame(in rect: CGRect, top: CGFloat, inset: CGFloat) -> CGRect {
+        let height = rect.height * (0.98 - top)
+        let width = rect.width * (1 - 2 * inset)
+        return CGRect(x: rect.midX - width / 2, y: rect.height * top, width: width, height: height)
+    }
 
     var body: some View {
-        let height = rect.height * (0.98 - top)
         let shape = Capsule()
         shape
             .fill(LinearGradient(colors: [.white, Color(white: 0.84)], startPoint: .top, endPoint: .bottom))
             .overlay(shape.stroke(Color(white: 0.55).opacity(0.6), lineWidth: max(0.5, rect.width / 90)))
-            .frame(width: rect.width * (1 - 2 * inset), height: height)
-            .position(x: rect.midX, y: rect.height * top + height / 2)
+            .frame(width: frame.width, height: frame.height)
+            .position(x: frame.midX, y: frame.midY)
     }
 }
 
