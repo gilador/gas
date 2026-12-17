@@ -55,6 +55,7 @@ public static class SnapshotRunner
             Save(RenderPopup(open, theme), Path.Combine(outDir, $"popup-whatsnew-open-{Name(theme.Kind)}.png"));
             Save(RenderWhatsNewWindow(WhatsNewContent.Build(state.WhatsNew), theme), Path.Combine(outDir, $"whatsnew-window-{Name(theme.Kind)}.png"));
             Save(RenderSettings(state, theme), Path.Combine(outDir, $"settings-{Name(theme.Kind)}.png"));
+            Save(RenderSettingsGeneral(state, theme), Path.Combine(outDir, $"settings-general-{Name(theme.Kind)}.png"));
             foreach (var (size, window) in new[] { ("default", new Size(SettingsWindow.DefaultWidth, SettingsWindow.DefaultHeight)), ("min", new Size(SettingsWindow.MinimumWidth, SettingsWindow.MinimumHeight)) })
             {
                 foreach (var end in new[] { false, true })
@@ -169,6 +170,22 @@ public static class SnapshotRunner
         view.ApplyTheme(theme);
         view.Render(model);
         return RenderElement(view, SettingsScale);
+    }
+
+    private static BitmapSource RenderSettingsGeneral(StateMessage state, ThemePalette theme)
+    {
+        var model = new SettingsModel(_ => { }, () => DateTimeOffset.UtcNow, (_, _) => { });
+        model.Accept(state);
+        var view = new SettingsView { Width = SettingsWidth, ShowSetup = true };
+        view.ApplyTheme(theme);
+        view.Render(model);
+        var full = RenderElement(view, SettingsScale);
+        var section = view.Sections[0];
+        var bottom = section.TranslatePoint(new Point(0, section.ActualHeight), view).Y + 16;
+        var height = Math.Min(full.PixelHeight, (int)Math.Ceiling(bottom * SettingsScale));
+        var cropped = new CroppedBitmap(full, new Int32Rect(0, 0, full.PixelWidth, height));
+        cropped.Freeze();
+        return cropped;
     }
 
     private static BitmapSource RenderSettingsWindow(StateMessage state, ThemePalette theme, Size window, bool end)

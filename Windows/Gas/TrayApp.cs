@@ -263,6 +263,17 @@ public sealed class TrayApp : IDisposable
             _popup.HidePopup();
             OpenLink(FeedbackLinks.Repo);
         };
+        view.UpdateRequested += action => Session.Send(new UpdateCommand(action));
+        view.ReleasePageRequested += () =>
+        {
+            _popup.HidePopup();
+            OpenReleasePage();
+        };
+    }
+
+    private void OpenReleasePage()
+    {
+        if (Session.State?.Update.ReleasePageUrl is { } url && url.StartsWith(FeedbackLinks.Repo + "/releases", StringComparison.Ordinal)) OpenLink(url);
     }
 
     private void OnSessionChanged()

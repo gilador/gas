@@ -24,12 +24,32 @@
         <StackPanel x:Name="GeneralSection">
             <TextBlock Text="General" Style="{StaticResource Gas.SectionHeader}" />
             <Border Style="{StaticResource Gas.Card}">
-                <Grid Style="{StaticResource Row}">
-                    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                    <TextBlock Text="Launch at login" Style="{StaticResource Gas.RowLabel}" />
-                    <CheckBox x:Name="LaunchAtLogin" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="launchAtLogin"
-                              Click="OnToggle" AutomationProperties.Name="Launch at login" />
-                </Grid>
+                <StackPanel>
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Check for updates automatically" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="CheckForUpdates" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="checkForUpdates"
+                                  Click="OnToggle" AutomationProperties.Name="Check for updates automatically" />
+                    </Grid>
+                    <StackPanel x:Name="UpdateRow">
+                        <Border Style="{StaticResource Gas.RowDivider}" />
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition /></Grid.ColumnDefinitions>
+                            <Button x:Name="CheckButton" Style="{StaticResource Gas.Button}" VerticalAlignment="Center" Click="OnCheckForUpdates" />
+                            <TextBlock x:Name="UpdateStatus" Grid.Column="1" Style="{StaticResource Gas.RowHelp}" Margin="16,0,0,0"
+                                       VerticalAlignment="Center" TextAlignment="Right" HorizontalAlignment="Right" />
+                            <Button x:Name="InstallButton" Grid.Column="1" Style="{StaticResource Gas.AccentButton}" HorizontalAlignment="Right"
+                                    VerticalAlignment="Center" Margin="16,0,0,0" Click="OnInstallUpdate" />
+                        </Grid>
+                    </StackPanel>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Launch at login" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="LaunchAtLogin" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="launchAtLogin"
+                                  Click="OnToggle" AutomationProperties.Name="Launch at login" />
+                    </Grid>
+                </StackPanel>
             </Border>
         </StackPanel>
 

@@ -43,6 +43,7 @@ public static class SettingKeys
     public const string PanelOriginY = "desktopPanelOriginY";
     public const string RenewClaudeToken = "renewClaudeToken";
     public const string LaunchAtLogin = "launchAtLogin";
+    public const string CheckForUpdates = "checkForUpdates";
     public const string SetupShown = "setupShown";
 
     public static string ProviderEnabled(string id) => $"providerEnabled.{id}";

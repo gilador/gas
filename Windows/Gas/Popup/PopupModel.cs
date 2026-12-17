@@ -21,6 +21,9 @@ public sealed record PopupModel
     public bool PanelToggleOn { get; init; }
     public bool WhatsNewRow { get; init; }
     public WhatsNewContent? WhatsNew { get; init; }
+    public UpdateBannerView? Update { get; init; }
+    public bool SettingsDot { get; init; }
+    public string ReleasePageUrl { get; init; } = "";
 
     public static PopupModel Build(GasSession session, ThemePalette theme, DateTimeOffset now, bool whatsNewOpen = false)
     {
@@ -60,9 +63,36 @@ public sealed record PopupModel
             PanelToggleOn = panelOn,
             WhatsNewRow = state is { WhatsNew.Unseen: true } && !whatsNewOpen,
             WhatsNew = whatsNewOpen && state is not null ? WhatsNewContent.Build(state.WhatsNew) : null,
+            Update = state?.Update.Banner is { } update ? UpdateBannerView.Build(update, theme) : null,
+            SettingsDot = state is { Update.Dot: true },
+            ReleasePageUrl = state?.Update.ReleasePageUrl ?? "",
         };
     }
 }
+
+public sealed record UpdateBannerView
+{
+    public string Text { get; init; } = "";
+    public bool Bold { get; init; }
+    public bool Busy { get; init; }
+    public Brush TextBrush { get; init; } = Brushes.Transparent;
+    public IReadOnlyList<UpdateButtonView> Buttons { get; init; } = [];
+
+    public static UpdateBannerView Build(UpdateBanner banner, ThemePalette theme)
+    {
+        var warning = banner.Tone == "warning";
+        return new UpdateBannerView
+        {
+            Text = banner.Text,
+            Bold = !warning && !banner.Busy,
+            Busy = banner.Busy,
+            TextBrush = warning ? theme.OrangeText : theme.Text,
+            Buttons = banner.Busy ? [] : banner.Buttons.Select(button => new UpdateButtonView(button.Id, button.Label, button.Style == "primary")).ToList(),
+        };
+    }
+}
+
+public sealed record UpdateButtonView(string Id, string Label, bool Primary);
 
 public sealed record ProviderView
 {

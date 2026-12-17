@@ -126,6 +126,92 @@ public class PopupTests
         Assert.True(model.PanelToggleOn);
     }
 
+    [Fact]
+    public void TheUpdateBannerComesFromTheEngine()
+    {
+        var idle = Build(State("state-healthy.json"));
+        Assert.Null(idle.Update);
+        Assert.False(idle.SettingsDot);
+
+        var available = Build(State("state-update-available.json"));
+        Assert.Equal("gas 1.0.41 is available", available.Update!.Text);
+        Assert.True(available.Update.Bold);
+        Assert.False(available.Update.Busy);
+        Assert.Same(ThemePalette.Dark.Text, available.Update.TextBrush);
+        Assert.Equal([("later", "Later", false), ("install", "Update", true)], available.Update.Buttons.Select(b => (b.Id, b.Label, b.Primary)));
+        Assert.True(available.SettingsDot);
+        Assert.Equal("https://github.com/gilador/gas/releases/latest", available.ReleasePageUrl);
+
+        var failed = Build(State("state-update-failed.json"));
+        Assert.False(failed.Update!.Bold);
+        Assert.Same(ThemePalette.Dark.OrangeText, failed.Update.TextBrush);
+        Assert.Equal(["openReleasePage", "install"], failed.Update.Buttons.Select(b => b.Id));
+
+        foreach (var name in new[] { "state-update-downloading.json", "state-update-installing.json" })
+        {
+            var busy = Build(State(name));
+            Assert.True(busy.Update!.Busy);
+            Assert.Empty(busy.Update.Buttons);
+            Assert.True(busy.SettingsDot);
+        }
+        Assert.Null(Build(State("state-update-check-failed.json")).Update);
+    }
+
+    [Theory]
+    [InlineData("state-update-available.json", true)]
+    [InlineData("state-update-installing.json", true)]
+    [InlineData("state-update-check-failed.json", false)]
+    public void TheTrayAndPanelDotsFollowTrayDot(string fixture, bool dot)
+    {
+        var state = State(fixture);
+        Assert.Equal(dot, state.Tray.Dot);
+        Assert.Equal(dot, Tray.TrayContent.From(state.Tray).Dot);
+        Assert.Equal(dot, Panel.PanelModel.Build(state, ThemePalette.Dark).Dot);
+    }
+
+    [Fact]
+    public void BannerButtonsSendOnlyTheirCommand()
+    {
+        var (sent, opened) = TrayTests.RunOnSta(() =>
+        {
+            var view = new PopupView();
+            var sent = new List<string>();
+            var opened = new List<string>();
+            view.UpdateRequested += action => sent.Add(action);
+            view.ReleasePageRequested += () => opened.Add("page");
+            foreach (var name in new[] { "state-update-available.json", "state-update-failed.json" })
+            {
+                view.Show(Build(State(name)));
+                foreach (var button in view.UpdateButtons.Children.OfType<System.Windows.Controls.Button>().ToList())
+                {
+                    button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, button));
+                }
+            }
+            return (sent, opened);
+        });
+        Assert.Equal(["later", "install", "install"], sent);
+        Assert.Equal(["page"], opened);
+    }
+
+    [Fact]
+    public void TheViewShowsTheBannerAndTheGearDot()
+    {
+        var shown = TrayTests.RunOnSta(() =>
+        {
+            var view = new PopupView();
+            var hooks = new UiHooks { OpenSettings = () => { } };
+            var result = new List<(bool Banner, bool Spinner, bool Dot, int Buttons)>();
+            foreach (var name in new[] { "state-healthy.json", "state-update-available.json", "state-update-downloading.json", "state-update-failed.json" })
+            {
+                view.Show(Build(State(name), hooks: hooks));
+                result.Add((view.UpdateSection.Visibility == Visibility.Visible, view.UpdateSpinner.Visibility == Visibility.Visible,
+                    view.SettingsDot.Visibility == Visibility.Visible, view.UpdateButtons.Children.Count));
+            }
+            return result;
+        });
+        Assert.Equal([(false, false, false, 0), (true, false, true, 2), (true, true, true, 0), (true, false, true, 2)], shown);
+    }
+
     [Theory]
     [InlineData(TaskbarEdge.Bottom, 1800, 1070, 1600, 680)]
     [InlineData(TaskbarEdge.Top, 1800, 10, 1600, 40)]

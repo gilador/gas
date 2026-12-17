@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using Gas.Theme;
 using Gas.WhatsNew;
 
@@ -10,6 +11,8 @@ namespace Gas.Popup;
 
 public partial class PopupView : UserControl
 {
+    private bool _spinning;
+
     public PopupView()
     {
         InitializeComponent();
@@ -27,9 +30,14 @@ public partial class PopupView : UserControl
     public event Action? WhatsNewRequested;
     public event Action? WhatsNewClosed;
     public event Action? StarRequested;
+    public event Action<string>? UpdateRequested;
+    public event Action? ReleasePageRequested;
 
     public void ApplyTheme(ThemePalette theme)
     {
+        Resources["Gas.OnAccent"] = theme.OnAccent;
+        Resources["Gas.ControlFill"] = theme.ControlFill;
+        Resources["Gas.ControlBorder"] = theme.ControlBorder;
         Resources["Gas.Background"] = theme.Background;
         Resources["Gas.Border"] = theme.Border;
         Resources["Gas.Text"] = theme.Text;
@@ -64,9 +72,52 @@ public partial class PopupView : UserControl
         FooterText.Visibility = string.IsNullOrEmpty(model.FooterText) ? Visibility.Collapsed : Visibility.Visible;
         RefreshButton.IsEnabled = model.RefreshEnabled;
         RefreshButton.ToolTip = model.RefreshTip;
-        SettingsButton.Visibility = model.SettingsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        SettingsHolder.Visibility = model.SettingsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        SettingsDot.Visibility = model.SettingsDot ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.Visibility = model.PanelToggleAvailable ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.IsChecked = model.PanelToggleOn;
+        ShowUpdate(model.Update);
+    }
+
+    private void ShowUpdate(UpdateBannerView? update)
+    {
+        UpdateSection.Visibility = update is null ? Visibility.Collapsed : Visibility.Visible;
+        UpdateText.Text = update?.Text ?? "";
+        UpdateText.FontWeight = update is { Bold: true } ? FontWeights.SemiBold : FontWeights.Normal;
+        if (update is not null) UpdateText.Foreground = update.TextBrush;
+        var spinning = update is { Busy: true };
+        UpdateSpinner.Visibility = spinning ? Visibility.Visible : Visibility.Collapsed;
+        if (spinning && SystemParameters.ClientAreaAnimation)
+        {
+            if (!_spinning) SpinnerRotation.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1)) { RepeatBehavior = RepeatBehavior.Forever });
+            _spinning = true;
+        }
+        else if (_spinning)
+        {
+            SpinnerRotation.BeginAnimation(RotateTransform.AngleProperty, null);
+            _spinning = false;
+        }
+        UpdateButtons.Children.Clear();
+        UpdateButtons.Visibility = update is { Buttons.Count: > 0 } ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var model in update?.Buttons ?? [])
+        {
+            var button = new Button
+            {
+                Content = model.Label,
+                Style = (Style)FindResource(model.Primary ? "BannerPrimaryButton" : "BannerButton"),
+                Margin = model.Primary ? new Thickness(8, 0, 0, 0) : new Thickness(0, 0, 8, 0),
+            };
+            DockPanel.SetDock(button, model.Primary ? Dock.Right : Dock.Left);
+            var id = model.Id;
+            button.Click += (_, _) => OnUpdateButton(id);
+            UpdateButtons.Children.Add(button);
+        }
+    }
+
+    private void OnUpdateButton(string id)
+    {
+        if (id == Protocol.UpdateButton.OpenReleasePage) ReleasePageRequested?.Invoke();
+        else if (id is Protocol.UpdateButton.Later or Protocol.UpdateButton.Install) UpdateRequested?.Invoke(id);
     }
 
     private void OnRefresh(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();

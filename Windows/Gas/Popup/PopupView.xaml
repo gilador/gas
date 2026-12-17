@@ -9,213 +9,232 @@
              UseLayoutRounding="True"
              SnapsToDevicePixels="True">
     <UserControl.Resources>
-        <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
-        <BooleanToVisibilityConverter x:Key="Visible" />
-        <local:NullToCollapsedConverter x:Key="NotNull" />
-        <local:TrueToCollapsedConverter x:Key="NotTrue" />
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Gas;component/Theme/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+            <BooleanToVisibilityConverter x:Key="Visible" />
+            <local:NullToCollapsedConverter x:Key="NotNull" />
+            <local:TrueToCollapsedConverter x:Key="NotTrue" />
 
-        <Style x:Key="Divider" TargetType="Border">
-            <Setter Property="Height" Value="1" />
-            <Setter Property="Background" Value="{DynamicResource Gas.Divider}" />
-            <Setter Property="Margin" Value="0,8" />
-        </Style>
+            <Style x:Key="Divider" TargetType="Border">
+                <Setter Property="Height" Value="1" />
+                <Setter Property="Background" Value="{DynamicResource Gas.Divider}" />
+                <Setter Property="Margin" Value="0,8" />
+            </Style>
 
-        <Style x:Key="IconButton" TargetType="Button">
-            <Setter Property="Width" Value="34" />
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Foreground" Value="{DynamicResource Gas.Text}" />
-            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
-            <Setter Property="FontSize" Value="15" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="Chrome" Background="Transparent" CornerRadius="5">
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                        </Border>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Gas.Hover}" />
-                            </Trigger>
-                            <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Gas.Pressed}" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Gas.Text}" />
-                                <Setter TargetName="Chrome" Property="BorderThickness" Value="1" />
-                            </Trigger>
-                            <Trigger Property="IsEnabled" Value="False">
-                                <Setter Property="Opacity" Value="0.38" />
-                                <Setter Property="Cursor" Value="Arrow" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="LinkButton" TargetType="Button">
-            <Setter Property="Foreground" Value="{DynamicResource Gas.Link}" />
-            <Setter Property="FontSize" Value="12" />
-            <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <TextBlock x:Name="Text" Text="{TemplateBinding Content}" Background="Transparent" />
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Text" Property="TextDecorations" Value="Underline" />
-                            </Trigger>
-                            <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Text" Property="TextDecorations" Value="Underline" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
-        <Style x:Key="PanelToggle" TargetType="CheckBox">
-            <Setter Property="Foreground" Value="{DynamicResource Gas.Text}" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal" Background="Transparent">
-                            <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
-                                    BorderBrush="{DynamicResource Gas.SecondaryText}" Background="Transparent">
-                                <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
-                                           Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+            <Style x:Key="IconButton" TargetType="Button">
+                <Setter Property="Width" Value="34" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="Foreground" Value="{DynamicResource Gas.Text}" />
+                <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+                <Setter Property="FontSize" Value="15" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Chrome" Background="Transparent" CornerRadius="5">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
-                            <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
-                        </StackPanel>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True">
-                                <Setter TargetName="Box" Property="Background" Value="{DynamicResource Gas.Accent}" />
-                                <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Gas.Accent}" />
-                                <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Gas.Hover}" />
+                                </Trigger>
+                                <Trigger Property="IsPressed" Value="True">
+                                    <Setter TargetName="Chrome" Property="Background" Value="{DynamicResource Gas.Pressed}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource Gas.Text}" />
+                                    <Setter TargetName="Chrome" Property="BorderThickness" Value="1" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter Property="Opacity" Value="0.38" />
+                                    <Setter Property="Cursor" Value="Arrow" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
 
-        <DataTemplate x:Key="LimitRow" DataType="{x:Type local:LimitView}">
-            <StackPanel Margin="0,3,0,3" ToolTip="{Binding HelpText}" ToolTipService.InitialShowDelay="700">
-                <DockPanel LastChildFill="False">
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Foreground="{Binding LabelBrush}"
-                               FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="150" />
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                        <Path Data="{x:Static local:PopupGeometry.Pump}" Fill="{Binding LowFuelBrush}" Stretch="Uniform"
-                              Width="13" Height="13" Margin="0,1,5,0" VerticalAlignment="Center"
-                              Visibility="{Binding LowFuel, Converter={StaticResource Visible}}"
-                              ToolTip="{Binding LowFuelHint}" ToolTipService.InitialShowDelay="0" />
-                        <TextBlock Text="{Binding PercentText}" Foreground="{Binding LabelBrush}" FontSize="14"
-                                   Typography.NumeralAlignment="Tabular" />
-                        <TextBlock Foreground="{DynamicResource Gas.SecondaryText}" FontSize="14"
-                                   Typography.NumeralAlignment="Tabular"
-                                   Visibility="{Binding ForecastText, Converter={StaticResource NotNull}}">
-                            <Run Text=" · " /><Run Text="{Binding ForecastText, Mode=OneWay}" />
-                        </TextBlock>
-                    </StackPanel>
-                </DockPanel>
-                <Grid Height="6" Margin="0,4,0,0">
-                    <Border Background="{DynamicResource Gas.Track}" CornerRadius="3" />
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="{Binding Fill}" />
-                            <ColumnDefinition Width="{Binding Rest}" />
-                        </Grid.ColumnDefinitions>
-                        <Border Background="{Binding BarBrush}" CornerRadius="3" />
-                    </Grid>
-                </Grid>
-                <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
-                            Visibility="{Binding ResetText, Converter={StaticResource NotNull}}">
-                    <TextBlock Text="{Binding ResetText}" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12" />
-                    <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="5,1,0,0"
-                               VerticalAlignment="Center" Foreground="{DynamicResource Gas.SecondaryText}" Background="Transparent"
-                               ToolTip="{Binding ResetHint}" ToolTipService.InitialShowDelay="0"
-                               Visibility="{Binding ResetHint, Converter={StaticResource NotNull}}" />
-                </StackPanel>
-            </StackPanel>
-        </DataTemplate>
+            <Style x:Key="BannerButton" TargetType="Button" BasedOn="{StaticResource Gas.Button}">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="10,3,10,4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
 
-        <DataTemplate x:Key="ProviderSection" DataType="{x:Type local:ProviderView}">
-            <StackPanel>
-                <Border Style="{StaticResource Divider}" Visibility="{Binding IsFirst, Converter={StaticResource NotTrue}}" />
-                <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                    <Grid Width="13" Height="13" VerticalAlignment="Center">
-                        <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
-                                   Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
-                            <Rectangle.OpacityMask>
-                                <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
-                            </Rectangle.OpacityMask>
-                            <Rectangle.RenderTransform>
-                                <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
-                            </Rectangle.RenderTransform>
-                        </Rectangle>
-                        <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"
-                                   Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
-                    </Grid>
-                    <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
-                               Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
-                </StackPanel>
-                <Grid>
-                    <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource LimitRow}" Focusable="False">
-                        <ItemsControl.Style>
-                            <Style TargetType="ItemsControl">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
-                                        <Setter Property="Opacity" Value="0.7" />
-                                        <Setter Property="Effect">
-                                            <Setter.Value>
-                                                <BlurEffect Radius="10" KernelType="Gaussian" />
-                                            </Setter.Value>
-                                        </Setter>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </ItemsControl.Style>
-                    </ItemsControl>
-                    <Border Background="{DynamicResource Gas.Overlay}" CornerRadius="10" Margin="-4,-2" Padding="10,6"
-                            Visibility="{Binding StatusOverlay, Converter={StaticResource Visible}}">
-                        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                                       Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold">
-                                <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                                <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
+            <Style x:Key="BannerPrimaryButton" TargetType="Button" BasedOn="{StaticResource Gas.AccentButton}">
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="Padding" Value="10,3,10,4" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+
+            <Style x:Key="LinkButton" TargetType="Button">
+                <Setter Property="Foreground" Value="{DynamicResource Gas.Link}" />
+                <Setter Property="FontSize" Value="12" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <TextBlock x:Name="Text" Text="{TemplateBinding Content}" Background="Transparent" />
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Text" Property="TextDecorations" Value="Underline" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Text" Property="TextDecorations" Value="Underline" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <Style x:Key="PanelToggle" TargetType="CheckBox">
+                <Setter Property="Foreground" Value="{DynamicResource Gas.Text}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="CheckBox">
+                            <StackPanel Orientation="Horizontal" Background="Transparent">
+                                <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1"
+                                        BorderBrush="{DynamicResource Gas.SecondaryText}" Background="Transparent">
+                                    <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                               Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed" />
+                                </Border>
+                                <ContentPresenter Margin="8,0,0,0" VerticalAlignment="Center" />
+                            </StackPanel>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Box" Property="Background" Value="{DynamicResource Gas.Accent}" />
+                                    <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Gas.Accent}" />
+                                    <Setter TargetName="Mark" Property="Visibility" Value="Visible" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
+            <DataTemplate x:Key="LimitRow" DataType="{x:Type local:LimitView}">
+                <StackPanel Margin="0,3,0,3" ToolTip="{Binding HelpText}" ToolTipService.InitialShowDelay="700">
+                    <DockPanel LastChildFill="False">
+                        <TextBlock DockPanel.Dock="Left" Text="{Binding Label}" Foreground="{Binding LabelBrush}"
+                                   FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="150" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Path Data="{x:Static local:PopupGeometry.Pump}" Fill="{Binding LowFuelBrush}" Stretch="Uniform"
+                                  Width="13" Height="13" Margin="0,1,5,0" VerticalAlignment="Center"
+                                  Visibility="{Binding LowFuel, Converter={StaticResource Visible}}"
+                                  ToolTip="{Binding LowFuelHint}" ToolTipService.InitialShowDelay="0" />
+                            <TextBlock Text="{Binding PercentText}" Foreground="{Binding LabelBrush}" FontSize="14"
+                                       Typography.NumeralAlignment="Tabular" />
+                            <TextBlock Foreground="{DynamicResource Gas.SecondaryText}" FontSize="14"
+                                       Typography.NumeralAlignment="Tabular"
+                                       Visibility="{Binding ForecastText, Converter={StaticResource NotNull}}">
+                                <Run Text=" · " /><Run Text="{Binding ForecastText, Mode=OneWay}" />
                             </TextBlock>
-                            <TextBlock Text="{Binding DataFromText}" HorizontalAlignment="Center" Margin="0,2,0,0"
-                                       Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
-                                       Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
                         </StackPanel>
-                    </Border>
-                </Grid>
-                <StackPanel Visibility="{Binding StatusInline, Converter={StaticResource Visible}}" Margin="0,2,0,0">
-                    <TextBlock TextWrapping="Wrap" Foreground="{Binding StatusBrush}" FontSize="12">
-                        <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                        <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
-                    </TextBlock>
-                    <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
-                               Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
+                    </DockPanel>
+                    <Grid Height="6" Margin="0,4,0,0">
+                        <Border Background="{DynamicResource Gas.Track}" CornerRadius="3" />
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="{Binding Fill}" />
+                                <ColumnDefinition Width="{Binding Rest}" />
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{Binding BarBrush}" CornerRadius="3" />
+                        </Grid>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="0,4,0,0"
+                                Visibility="{Binding ResetText, Converter={StaticResource NotNull}}">
+                        <TextBlock Text="{Binding ResetText}" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12" />
+                        <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="5,1,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource Gas.SecondaryText}" Background="Transparent"
+                                   ToolTip="{Binding ResetHint}" ToolTipService.InitialShowDelay="0"
+                                   Visibility="{Binding ResetHint, Converter={StaticResource NotNull}}" />
+                    </StackPanel>
                 </StackPanel>
-                <TextBlock Text="{Binding EmptyText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12"
-                           Visibility="{Binding EmptyText, Converter={StaticResource NotNull}}" />
-                <Button Content="Sign in…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
-                        Click="OnSignIn" Tag="{Binding Id}"
-                        Visibility="{Binding OffersSignIn, Converter={StaticResource Visible}}" />
-                <Button Content="Set up…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
-                        Click="OnSetUp" Tag="{Binding Id}"
-                        Visibility="{Binding OffersSetup, Converter={StaticResource Visible}}" />
-            </StackPanel>
-        </DataTemplate>
+            </DataTemplate>
+
+            <DataTemplate x:Key="ProviderSection" DataType="{x:Type local:ProviderView}">
+                <StackPanel>
+                    <Border Style="{StaticResource Divider}" Visibility="{Binding IsFirst, Converter={StaticResource NotTrue}}" />
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
+                        <Grid Width="13" Height="13" VerticalAlignment="Center">
+                            <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
+                                       Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
+                                <Rectangle.OpacityMask>
+                                    <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
+                                </Rectangle.OpacityMask>
+                                <Rectangle.RenderTransform>
+                                    <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
+                                </Rectangle.RenderTransform>
+                            </Rectangle>
+                            <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
+                        </Grid>
+                        <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Grid>
+                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource LimitRow}" Focusable="False">
+                            <ItemsControl.Style>
+                                <Style TargetType="ItemsControl">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
+                                            <Setter Property="Opacity" Value="0.7" />
+                                            <Setter Property="Effect">
+                                                <Setter.Value>
+                                                    <BlurEffect Radius="10" KernelType="Gaussian" />
+                                                </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                        </ItemsControl>
+                        <Border Background="{DynamicResource Gas.Overlay}" CornerRadius="10" Margin="-4,-2" Padding="10,6"
+                                Visibility="{Binding StatusOverlay, Converter={StaticResource Visible}}">
+                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
+                                           Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold">
+                                    <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
+                                    <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
+                                </TextBlock>
+                                <TextBlock Text="{Binding DataFromText}" HorizontalAlignment="Center" Margin="0,2,0,0"
+                                           Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
+                                           Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <StackPanel Visibility="{Binding StatusInline, Converter={StaticResource Visible}}" Margin="0,2,0,0">
+                        <TextBlock TextWrapping="Wrap" Foreground="{Binding StatusBrush}" FontSize="12">
+                            <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
+                            <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
+                        </TextBlock>
+                        <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
+                                   Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
+                    </StackPanel>
+                    <TextBlock Text="{Binding EmptyText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12"
+                               Visibility="{Binding EmptyText, Converter={StaticResource NotNull}}" />
+                    <Button Content="Sign in…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
+                            Click="OnSignIn" Tag="{Binding Id}"
+                            Visibility="{Binding OffersSignIn, Converter={StaticResource Visible}}" />
+                    <Button Content="Set up…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
+                            Click="OnSetUp" Tag="{Binding Id}"
+                            Visibility="{Binding OffersSetup, Converter={StaticResource Visible}}" />
+                </StackPanel>
+            </DataTemplate>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Border x:Name="Card" Margin="16" CornerRadius="8" BorderThickness="1" Width="300"
@@ -234,6 +253,23 @@
             <Border Style="{StaticResource Divider}" />
             <whatsNew:WhatsNewView x:Name="WhatsNewSection" Embedded="True" Margin="0,2,0,2" />
             <StackPanel x:Name="UsagePart">
+                <StackPanel x:Name="UpdateSection">
+                    <DockPanel>
+                        <Grid x:Name="UpdateSpinner" DockPanel.Dock="Left" Width="14" Height="14" Margin="0,0,8,0"
+                              VerticalAlignment="Center" AutomationProperties.Name="Working">
+                            <Ellipse Stroke="{DynamicResource Gas.Track}" StrokeThickness="2" />
+                            <Path Stroke="{DynamicResource Gas.Accent}" StrokeThickness="2" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" Data="M 7,1 A 6,6 0 1 1 1,7" RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform x:Name="SpinnerRotation" />
+                                </Path.RenderTransform>
+                            </Path>
+                        </Grid>
+                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <DockPanel x:Name="UpdateButtons" LastChildFill="False" Margin="0,8,0,0" />
+                    <Border Style="{StaticResource Divider}" />
+                </StackPanel>
                 <TextBlock x:Name="BannerText" TextWrapping="Wrap" FontSize="12" Margin="0,0,0,8"
                            Foreground="{DynamicResource Gas.Warning}" />
                 <TextBlock x:Name="LoadingText" Text="Loading…" Foreground="{DynamicResource Gas.Text}" />
@@ -245,8 +281,12 @@
             <DockPanel LastChildFill="False">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                         Content="&#xE72C;" Click="OnRefresh" AutomationProperties.Name="Refresh" />
-                <Button x:Name="SettingsButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
-                        Content="&#xE713;" Click="OnSettings" ToolTip="Settings" AutomationProperties.Name="Settings" />
+                <Grid x:Name="SettingsHolder" DockPanel.Dock="Left" Margin="6,0,0,0">
+                    <Button x:Name="SettingsButton" Style="{StaticResource IconButton}"
+                            Content="&#xE713;" Click="OnSettings" ToolTip="Settings" AutomationProperties.Name="Settings" />
+                    <Ellipse x:Name="SettingsDot" Width="7" Height="7" Fill="{DynamicResource Gas.Accent}" IsHitTestVisible="False"
+                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,5,0" />
+                </Grid>
                 <Button x:Name="QuitButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                         Content="&#xE7E8;" Click="OnQuit" ToolTip="Quit gas" AutomationProperties.Name="Quit gas" />
                 <CheckBox x:Name="PanelToggle" DockPanel.Dock="Right" Style="{StaticResource PanelToggle}"

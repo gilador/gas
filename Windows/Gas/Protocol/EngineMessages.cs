@@ -40,6 +40,39 @@ public sealed record StateMessage : EngineMessage
     public FirstRunState? FirstRun { get; init; }
     public WhatsNewState WhatsNew { get; init; } = new();
     public FloatingPanelState Panel { get; init; } = new();
+    public UpdateState Update { get; init; } = new();
+}
+
+public sealed record UpdateState
+{
+    public string Phase { get; init; } = "idle";
+    public string? Version { get; init; }
+    public bool Dot { get; init; }
+    public UpdateBanner? Banner { get; init; }
+    public string StatusText { get; init; } = "";
+    public string CheckLabel { get; init; } = "";
+    public bool CheckEnabled { get; init; } = true;
+    public string? InstallLabel { get; init; }
+    public string ReleasePageUrl { get; init; } = "";
+}
+
+public sealed record UpdateBanner
+{
+    public string Text { get; init; } = "";
+    public string Tone { get; init; } = "normal";
+    public bool Busy { get; init; }
+    public IReadOnlyList<UpdateButton> Buttons { get; init; } = [];
+}
+
+public sealed record UpdateButton
+{
+    public const string Later = "later";
+    public const string Install = "install";
+    public const string OpenReleasePage = "openReleasePage";
+
+    public string Id { get; init; } = "";
+    public string Label { get; init; } = "";
+    public string Style { get; init; } = "secondary";
 }
 
 public sealed record FloatingPanelState

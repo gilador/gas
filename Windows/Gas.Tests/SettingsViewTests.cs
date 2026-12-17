@@ -71,7 +71,7 @@ public class SettingsViewTests
         });
         Assert.Equal(new HashSet<string>
         {
-            SettingKeys.LaunchAtLogin, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
+            SettingKeys.LaunchAtLogin, SettingKeys.CheckForUpdates, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
             SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.RenewClaudeToken,
             SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold,
             SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency, SettingKeys.HolidayDecoration,
@@ -84,7 +84,7 @@ public class SettingsViewTests
         var shown = TrayTests.RunOnSta(() =>
         {
             var (view, _) = Rendered(State(
-                (SettingKeys.LaunchAtLogin, false), (SettingKeys.UsageDisplay, "used"), (SettingKeys.ShowResetCountdown, false),
+                (SettingKeys.LaunchAtLogin, false), (SettingKeys.CheckForUpdates, false), (SettingKeys.UsageDisplay, "used"), (SettingKeys.ShowResetCountdown, false),
                 (SettingKeys.ShowTimeToEmpty, false), (SettingKeys.RenewClaudeToken, false), (SettingKeys.PanelMinimized, true),
                 (SettingKeys.PanelExtended, true), (SettingKeys.PanelHorizontal, true), (SettingKeys.WarningThreshold, 40),
                 (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25), (SettingKeys.HolidayDecoration, false)));
@@ -92,14 +92,14 @@ public class SettingsViewTests
             return (
                 Toggles: new[]
                 {
-                    Checked("Launch at login"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
+                    Checked("Launch at login"), Checked("Check for updates automatically"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
                     Checked("Renew Claude token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
                     Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"),
                 },
                 DoubleBarsEnabled: Named<CheckBox>(view, "Double bars").IsEnabled,
                 Sliders: new[] { Named<Slider>(view, "Warning %").Value, Named<Slider>(view, "Critical %").Value, Named<Slider>(view, "Transparency").Value });
         });
-        Assert.Equal([false, false, false, false, false, true, true, true, false, true, true, false], shown.Toggles);
+        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false], shown.Toggles);
         Assert.False(shown.DoubleBarsEnabled);
         Assert.Equal([40, 90, 0.75], shown.Sliders);
     }
@@ -147,6 +147,55 @@ public class SettingsViewTests
         ], fired);
     }
 
+    [Theory]
+    [InlineData("state-healthy.json", true, "Version 1.0.40", null)]
+    [InlineData("state-update-check-failed.json", true, "Couldn't check: GitHub answered HTTP 403", null)]
+    [InlineData("state-update-available.json", true, null, "Update available")]
+    [InlineData("state-update-downloading.json", false, "Downloading…", null)]
+    [InlineData("state-update-installing.json", false, "Installing…", null)]
+    [InlineData("state-update-failed.json", true, "Update failed: the checksum does not match", null)]
+    public void TheUpdateRowShowsTheEngineTexts(string fixture, bool checkEnabled, string? status, string? install)
+    {
+        var shown = TrayTests.RunOnSta(() =>
+        {
+            var (view, _) = Rendered((StateMessage)MessageDecoder.TryDecode(Fixtures.Line(fixture))!);
+            var check = Named<Button>(view, "Check for updates");
+            var statusText = All<TextBlock>(view).Single(text => text.Name == "UpdateStatus");
+            var installButton = All<Button>(view).Single(button => button.Name == "InstallButton");
+            return (
+                CheckEnabled: check.IsEnabled,
+                Status: statusText.Visibility == Visibility.Visible ? statusText.Text : null,
+                Install: installButton.Visibility == Visibility.Visible ? installButton.Content as string : null);
+        });
+        Assert.Equal((checkEnabled, status, install), shown);
+    }
+
+    [Fact]
+    public void TheUpdateButtonsSendTheUpdateCommand()
+    {
+        var sent = TrayTests.RunOnSta(() =>
+        {
+            var (view, sent) = Rendered((StateMessage)MessageDecoder.TryDecode(Fixtures.Line("state-update-available.json"))!);
+            foreach (var button in new[] { Named<Button>(view, "Check for updates"), Named<Button>(view, "Update available") })
+            {
+                button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
+            }
+            return sent.Select(command => command.Encode()).ToList();
+        });
+        Assert.Equal(["""{"type":"update","action":"check"}""", """{"type":"update","action":"install"}"""], sent);
+    }
+
+    [Fact]
+    public void AnEngineWithoutUpdatesHidesTheCheckRow()
+    {
+        var visible = TrayTests.RunOnSta(() =>
+        {
+            var (view, _) = Rendered(State() with { Update = new UpdateState() });
+            return All<StackPanel>(view).Single(panel => panel.Name == "UpdateRow").Visibility;
+        });
+        Assert.Equal(Visibility.Collapsed, visible);
+    }
+
     [Fact]
     public void TheSectionsMatchTheSidebarAndHoldTheirSettings()
     {
@@ -158,6 +207,8 @@ public class SettingsViewTests
             var placed = new Dictionary<string, int>
             {
                 ["Launch at login"] = Of("Launch at login"),
+                ["Check for updates automatically"] = Of("Check for updates automatically"),
+                ["Check for updates"] = Of("Check for updates"),
                 ["Show remaining"] = Of("Show remaining"),
                 ["Show time left until reset"] = Of("Show time left until reset"),
                 ["Show pace forecast"] = Of("Show pace forecast"),
@@ -186,6 +237,8 @@ public class SettingsViewTests
         Assert.Equal(new Dictionary<string, int>
         {
             ["Launch at login"] = 0,
+            ["Check for updates automatically"] = 0,
+            ["Check for updates"] = 0,
             ["Show remaining"] = 1,
             ["Show time left until reset"] = 1,
             ["Show pace forecast"] = 1,

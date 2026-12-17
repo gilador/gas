@@ -171,6 +171,7 @@ public class ProtocolTests
         Assert.Empty(state.Settings);
         Assert.False(state.WhatsNew.Unseen);
         Assert.Empty(state.WhatsNew.Items);
+        Assert.Equal("idle", state.Update.Phase);
     }
 
     [Theory]
@@ -198,7 +199,65 @@ public class ProtocolTests
         { "inbound/setProviderEnabled.json", new SetProviderEnabledCommand("openai", false) },
         { "inbound/setSetting.json", new SetSettingCommand("warningThreshold", JsonValue.Create(70)) },
         { "inbound/whatsNewSeen.json", new WhatsNewSeenCommand() },
+        { "inbound/update-check.json", new UpdateCommand(UpdateCommand.Check) },
+        { "inbound/update-install.json", new UpdateCommand(UpdateCommand.Install) },
+        { "inbound/update-later.json", new UpdateCommand(UpdateCommand.Later) },
     };
+
+    [Fact]
+    public void AStateWithoutUpdateIsIdle()
+    {
+        var state = (StateMessage)MessageDecoder.TryDecode("""{"type":"state"}""")!;
+        Assert.Equal("idle", state.Update.Phase);
+        Assert.False(state.Update.Dot);
+        Assert.Null(state.Update.Banner);
+        Assert.Null(state.Update.InstallLabel);
+        Assert.True(state.Update.CheckEnabled);
+    }
+
+    [Fact]
+    public void AvailableUpdateDecodes()
+    {
+        var update = Assert.IsType<StateMessage>(MessageDecoder.TryDecode(Fixtures.Line("state-update-available.json"))).Update;
+        Assert.Equal("available", update.Phase);
+        Assert.Equal("1.0.41", update.Version);
+        Assert.True(update.Dot);
+        Assert.Equal("gas 1.0.41 is available", update.Banner!.Text);
+        Assert.Equal("normal", update.Banner.Tone);
+        Assert.False(update.Banner.Busy);
+        Assert.Equal([("later", "Later", "secondary"), ("install", "Update", "primary")], update.Banner.Buttons.Select(b => (b.Id, b.Label, b.Style)));
+        Assert.Equal("gas 1.0.41 is available", update.StatusText);
+        Assert.Equal("Check for updates", update.CheckLabel);
+        Assert.True(update.CheckEnabled);
+        Assert.Equal("Update available", update.InstallLabel);
+        Assert.Equal("https://github.com/gilador/gas/releases/latest", update.ReleasePageUrl);
+    }
+
+    [Theory]
+    [InlineData("state-update-check-failed.json", "checkFailed", false, null, true)]
+    [InlineData("state-update-downloading.json", "downloading", true, "normal", false)]
+    [InlineData("state-update-installing.json", "installing", true, "normal", false)]
+    [InlineData("state-update-failed.json", "failed", true, "warning", true)]
+    public void EveryUpdatePhaseDecodes(string fixture, string phase, bool dot, string? tone, bool checkEnabled)
+    {
+        var update = Assert.IsType<StateMessage>(MessageDecoder.TryDecode(Fixtures.Line(fixture))).Update;
+        Assert.Equal(phase, update.Phase);
+        Assert.Equal(dot, update.Dot);
+        Assert.Equal(tone, update.Banner?.Tone);
+        Assert.Equal(dot, update.Banner is not null);
+        Assert.Equal(checkEnabled, update.CheckEnabled);
+        Assert.Null(update.InstallLabel);
+        Assert.False(string.IsNullOrEmpty(update.StatusText));
+        if (update.Banner is { Busy: true } busy) Assert.Empty(busy.Buttons);
+    }
+
+    [Fact]
+    public void FailedUpdateOffersTheReleasePageAndTryAgain()
+    {
+        var banner = ((StateMessage)MessageDecoder.TryDecode(Fixtures.Line("state-update-failed.json"))!).Update.Banner!;
+        Assert.Equal("Update failed: the checksum does not match", banner.Text);
+        Assert.Equal([("openReleasePage", "Open release page", "secondary"), ("install", "Try again", "primary")], banner.Buttons.Select(b => (b.Id, b.Label, b.Style)));
+    }
 
     [Theory]
     [MemberData(nameof(Commands))]

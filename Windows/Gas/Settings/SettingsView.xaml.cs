@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Shapes;
 using Gas.Core;
 using Gas.Popup;
+using Gas.Protocol;
 using Gas.Theme;
 
 namespace Gas.Settings;
@@ -69,6 +70,8 @@ public partial class SettingsView : UserControl
             PanelHorizontal.IsChecked = model.Bool(SettingKeys.PanelHorizontal, false);
             HolidayDecoration.IsChecked = model.Bool(SettingKeys.HolidayDecoration, true);
             LaunchAtLogin.IsChecked = model.Bool(SettingKeys.LaunchAtLogin, Login.LaunchAtLogin.DefaultEnabled);
+            CheckForUpdates.IsChecked = model.Bool(SettingKeys.CheckForUpdates, true);
+            RenderUpdate(model.State?.Update ?? new UpdateState());
             RenderProviders(model);
             SetSlider(WarningSlider, model.Number(SettingKeys.WarningThreshold, 65));
             SetSlider(CriticalSlider, model.Number(SettingKeys.CriticalThreshold, 85));
@@ -84,6 +87,17 @@ public partial class SettingsView : UserControl
 
     public void ShowDiagnosticsCopied(bool copied) =>
         DiagnosticsButton.Content = copied ? "Copied — paste it into a message" : "Copy diagnostics";
+
+    private void RenderUpdate(UpdateState update)
+    {
+        UpdateRow.Visibility = string.IsNullOrEmpty(update.CheckLabel) ? Visibility.Collapsed : Visibility.Visible;
+        CheckButton.Content = update.CheckLabel;
+        CheckButton.IsEnabled = update.CheckEnabled;
+        UpdateStatus.Text = update.StatusText;
+        UpdateStatus.Visibility = update.InstallLabel is null ? Visibility.Visible : Visibility.Collapsed;
+        InstallButton.Content = update.InstallLabel;
+        InstallButton.Visibility = update.InstallLabel is null ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     private void RenderProviders(SettingsModel model)
     {
@@ -210,6 +224,10 @@ public partial class SettingsView : UserControl
         _model.SetProviderEnabled(id, box.IsChecked == true);
         Edited?.Invoke();
     }
+
+    private void OnCheckForUpdates(object sender, RoutedEventArgs e) => _model?.SendUpdate(UpdateCommand.Check);
+
+    private void OnInstallUpdate(object sender, RoutedEventArgs e) => _model?.SendUpdate(UpdateCommand.Install);
 
     private void OnSetup(object sender, RoutedEventArgs e) => SetupRequested?.Invoke();
 

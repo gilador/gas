@@ -61,6 +61,15 @@ public sealed record SetupInspectCommand() : EngineCommand("setupInspect");
 
 public sealed record WhatsNewSeenCommand() : EngineCommand("whatsNewSeen");
 
+public sealed record UpdateCommand(string Action) : EngineCommand("update")
+{
+    public const string Check = "check";
+    public const string Install = "install";
+    public const string Later = "later";
+
+    protected override void WriteFields(JsonObject json) => json["action"] = Action;
+}
+
 public sealed record SignInCommand(string Provider) : EngineCommand("signIn")
 {
     protected override void WriteFields(JsonObject json) => json["provider"] = Provider;

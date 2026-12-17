@@ -90,6 +90,8 @@ public sealed class SettingsModel
         _send(new SetProviderEnabledCommand(id, enabled));
     }
 
+    public void SendUpdate(string action) => _send(new UpdateCommand(action));
+
     internal void Set(string key, JsonNode value)
     {
         _pending[key] = (value.DeepClone(), _clock());

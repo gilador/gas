@@ -20,6 +20,8 @@ internal static class DebugSelfTest
             "setup" => RunSetup,
             "whatsnew" => RunWhatsNew,
             "holiday" => RunHoliday,
+            "update" => RunUpdate,
+            "installerquit" => RunInstallerQuit,
             _ => Run,
         };
         _ = RunLogged(tray, scenario);
@@ -295,6 +297,86 @@ internal static class DebugSelfTest
         UiLog.Write($"selftest: holiday failures={failures}");
         UiLog.Write("selftest: done");
         tray.Quit();
+    }
+
+    private static async Task RunUpdate(TrayApp tray)
+    {
+        var session = tray.Session;
+        var failures = 0;
+        void Report(string label, bool ok, string detail)
+        {
+            if (!ok) failures++;
+            UiLog.Write($"selftest: update[{label}] {detail}{(ok ? "" : " FAIL")}");
+        }
+        session.Sent += command =>
+        {
+            if (command is UpdateCommand) UiLog.Write($"selftest: sent {command.Encode()}");
+        };
+        var available = await Until(() => session.State is { Providers.Count: > 0, Update.Phase: "available" }, TimeSpan.FromSeconds(30));
+        var view = tray.Popup.View;
+        tray.Popup.Open(null);
+        await Task.Delay(700);
+        var before = PopupRect(tray);
+        var banner = view.UpdateSection.IsVisible;
+        var buttons = view.UpdateButtons.Children.OfType<System.Windows.Controls.Button>().Select(button => button.Content as string).ToList();
+        Report("available", available && banner && view.SettingsDot.IsVisible && session.State!.Tray.Dot && buttons.Count == 2,
+            $"phase={session.State?.Update.Phase} version={session.State?.Update.Version} banner={banner} text={view.UpdateText.Text} buttons={string.Join("|", buttons)} gearDot={view.SettingsDot.IsVisible} trayDot={session.State?.Tray.Dot} panelDot={tray.Panel.Window?.View.Dot.IsVisible == true}");
+
+        var later = view.UpdateButtons.Children.OfType<System.Windows.Controls.Button>().First();
+        later.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, later));
+        var idle = await Until(() => session.State?.Update.Phase == "idle", TimeSpan.FromSeconds(5));
+        await Task.Delay(700);
+        var after = PopupRect(tray);
+        var anchored = Math.Abs(before.Bottom - after.Bottom) <= 1 && after.Height < before.Height;
+        var stored = SettingValues.Text(session.State?.Settings, "skippedUpdateVersion", "(not in state)");
+        Report("later", idle && !view.UpdateSection.IsVisible && !view.SettingsDot.IsVisible && anchored,
+            $"phase={session.State?.Update.Phase} bannerHidden={!view.UpdateSection.IsVisible} gearDot={view.SettingsDot.IsVisible} trayDot={session.State?.Tray.Dot} whatsNewUnseen={session.State?.WhatsNew.Unseen} rect={before}->{after} anchored={anchored} skipped={stored}");
+        tray.Popup.HidePopup();
+
+        var stateDir = Environment.GetEnvironmentVariable("GAS_STATE_DIR");
+        var onDisk = Directory.Exists(stateDir) && Directory.EnumerateFiles(stateDir, "settings.json", SearchOption.AllDirectories)
+            .Any(file => File.ReadAllText(file).Contains("\"skippedUpdateVersion\"", StringComparison.Ordinal));
+        Report("skip stored", onDisk, $"settingsJsonHasSkip={onDisk}");
+
+        tray.OpenSettings();
+        await Task.Delay(800);
+        var settings = tray.SettingsWindow!.View;
+        var check = settings.CheckButton;
+        Report("settings idle", check.IsEnabled && settings.UpdateStatus.IsVisible && !settings.InstallButton.IsVisible,
+            $"check={check.Content} enabled={check.IsEnabled} status={settings.UpdateStatus.Text}");
+        check.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, check));
+        var back = await Until(() => session.State?.Update.Phase == "available", TimeSpan.FromSeconds(10));
+        await Task.Delay(500);
+        Report("manual check", back && settings.InstallButton.IsVisible && !settings.UpdateStatus.IsVisible,
+            $"phase={session.State?.Update.Phase} install={settings.InstallButton.Content} installShown={settings.InstallButton.IsVisible} trayDot={session.State?.Tray.Dot}");
+        tray.SettingsWindow?.Close();
+        tray.Popup.Open(null);
+        await Task.Delay(700);
+        Report("banner back", view.UpdateSection.IsVisible && view.SettingsDot.IsVisible, $"banner={view.UpdateSection.IsVisible} gearDot={view.SettingsDot.IsVisible}");
+        tray.Popup.HidePopup();
+
+        UiLog.Write($"selftest: update failures={failures}");
+        UiLog.Write("selftest: done");
+        tray.Quit();
+    }
+
+    private static async Task RunInstallerQuit(TrayApp tray)
+    {
+        var session = tray.Session;
+        await Until(() => session.State is { Providers.Count: > 0 }, TimeSpan.FromSeconds(30));
+        tray.OpenSettings();
+        tray.Popup.Open(null);
+        await Task.Delay(500);
+        var quitEvent = SingleInstance.Names(Environment.GetEnvironmentVariable("GAS_STATE_DIR")).QuitEvent;
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(1500);
+            using var signal = EventWaitHandle.OpenExisting(quitEvent);
+            UiLog.Write($"selftest: installerquit signalling phase={session.State?.Update.Phase} confirmOpen={Application.Current.Dispatcher.Invoke(() => Application.Current.Windows.Count)}");
+            signal.Set();
+        });
+        tray.ConfirmQuit();
+        UiLog.Write("selftest: installerquit confirmation closed");
     }
 
     private static Rect PopupRect(TrayApp tray)
