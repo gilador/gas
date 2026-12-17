@@ -13,10 +13,16 @@ public struct UpdateDownloader: Sendable {
     public typealias Fetch = @Sendable (URL) async throws -> Data
 
     private let directory: URL
+    private let platform: ReleasePlatform
     private let fetch: Fetch
 
     public init(directory: URL, fetch: @escaping Fetch = UpdateDownloader.urlSessionFetch) {
+        self.init(directory: directory, platform: .current, fetch: fetch)
+    }
+
+    public init(directory: URL, platform: ReleasePlatform, fetch: @escaping Fetch = UpdateDownloader.urlSessionFetch) {
         self.directory = directory
+        self.platform = platform
         self.fetch = fetch
     }
 
@@ -27,7 +33,16 @@ public struct UpdateDownloader: Sendable {
 
     /// The saved file and the digest it matched, so a caller can check the file again right before it runs it.
     public func downloadVerified(_ release: ReleaseInfo) async throws -> (file: URL, sha256: String) {
-        let fileName = release.pkgURL.lastPathComponent
+        let fileName = platform.installerName(release.version)
+        guard ReleasePlatform.url(release.pkgURL, endsIn: fileName),
+              ReleasePlatform.url(release.checksumURL, endsIn: fileName + ".sha256") else {
+            throw UpdateDownloadError.download("the download is not the expected file")
+        }
+        let destination = directory.appendingPathComponent(fileName, isDirectory: false)
+        guard destination.deletingLastPathComponent().standardizedFileURL.pathComponents
+                == directory.standardizedFileURL.pathComponents else {
+            throw UpdateDownloadError.download("the download is not the expected file")
+        }
         let checksumData: Data
         do {
             checksumData = try await fetch(release.checksumURL)
@@ -45,7 +60,6 @@ public struct UpdateDownloader: Sendable {
         }
         guard Self.sha256Hex(pkg) == expected else { throw UpdateDownloadError.checksumMismatch }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent(fileName)
         try pkg.write(to: destination, options: .atomic)
         return (destination, expected)
     }
@@ -60,14 +74,12 @@ public struct UpdateDownloader: Sendable {
             return nil
         }
         let fields = line.split(whereSeparator: \.isWhitespace)
-        guard let digest = fields.first?.lowercased(), digest.count == 64, digest.allSatisfy(\.isHexDigit) else {
+        guard fields.count == 2, let digest = fields.first?.lowercased(), digest.count == 64,
+              digest.allSatisfy(\.isHexDigit) else {
             return nil
         }
-        if fields.count > 1 {
-            let name = fields[1].hasPrefix("*") ? String(fields[1].dropFirst()) : String(fields[1])
-            guard name == fileName else { return nil }
-        }
-        return digest
+        let name = fields[1].hasPrefix("*") ? String(fields[1].dropFirst()) : String(fields[1])
+        return name == fileName ? digest : nil
     }
 
     static func sha256Hex(_ data: Data) -> String {

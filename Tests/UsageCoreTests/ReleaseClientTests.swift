@@ -128,6 +128,30 @@ final class ReleaseClientTests: XCTestCase {
         }
     }
 
+    func testTheDownloadURLMustEndInTheExpectedAssetName() throws {
+        let endings = ["..%2F..%2Fevil.exe", "..%2f..%2f{name}", "%2E%2E%5C{name}", "..%5C{name}", "other.exe",
+                       "{name}%00", "x/../{name}", "../{name}", "{name}/", "{name}/..", "%7Bname%7D"]
+        for platform in [ReleasePlatform.macOS, .windows] {
+            let name = platform.installerName(AppVersion("1.0.24")!)
+            for ending in endings {
+                let tail = ending.replacingOccurrences(of: "{name}", with: name)
+                for asset in [name, name + ".sha256"] {
+                    let url = download + (asset == name ? tail : tail + ".sha256")
+                    let data = try release {
+                        $0["assets"] = []
+                        for other in [name, name + ".sha256"] where other != asset {
+                            self.setAsset(other, url: self.download + other, in: &$0)
+                        }
+                        self.setAsset(asset, url: url, in: &$0)
+                    }
+                    XCTAssertThrowsError(try ReleaseClient.parse(data, platform: platform), url) {
+                        XCTAssertEqual($0 as? ReleaseCheckError, .noUsableRelease)
+                    }
+                }
+            }
+        }
+    }
+
     func testTheDefaultPlatformIsTheRunningSystem() {
         #if os(Windows)
         XCTAssertEqual(ReleasePlatform.current, .windows)

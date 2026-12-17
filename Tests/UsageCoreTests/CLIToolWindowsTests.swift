@@ -82,6 +82,11 @@ final class CLIToolWindowsTests: XCTestCase {
         XCTAssertEqual(codex["CODEX_NON_INTERACTIVE"], "1")
     }
 
+    func testTheToolInstallersKeepTheSharedSystemListPlusTheUserAndComputerNames() {
+        XCTAssertEqual(CLITool.windowsInstallAllowList, WindowsEnvironment.installerNames.union(["USERNAME", "USERDOMAIN", "COMPUTERNAME"]))
+        XCTAssertEqual(CLITool.windowsInstallAllowList.count, 30)
+    }
+
     func testOfficialInstallersRunInWindowsPowerShell() {
         XCTAssertEqual(CLITool.claude.windowsInstallCommand, "irm https://claude.ai/install.ps1 | iex")
         XCTAssertEqual(CLITool.codex.windowsInstallCommand, "irm https://chatgpt.com/codex/install.ps1 | iex")

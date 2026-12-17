@@ -20,11 +20,11 @@ public enum ReleaseCheckError: Error, Equatable {
     case noUsableRelease
 }
 
-enum ReleasePlatform: Sendable, Equatable {
+public enum ReleasePlatform: Sendable, Equatable {
     case macOS
     case windows
 
-    static var current: ReleasePlatform {
+    public static var current: ReleasePlatform {
         #if os(Windows)
         return .windows
         #else
@@ -32,11 +32,24 @@ enum ReleasePlatform: Sendable, Equatable {
         #endif
     }
 
-    func installerName(_ version: AppVersion) -> String {
+    public func installerName(_ version: AppVersion) -> String {
         switch self {
         case .macOS: return "gas-\(version).pkg"
         case .windows: return "gas-\(version)-windows-x64.exe"
         }
+    }
+
+    /// The URL's last path segment, as sent, must be exactly `name`, so a server never chooses the saved file's name.
+    static func url(_ url: URL, endsIn name: String) -> Bool {
+        guard isPlainFileName(name), let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              components.query == nil, components.fragment == nil else { return false }
+        let segments = components.percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+        guard segments.last.map(String.init) == name else { return false }
+        return !segments.contains { $0 == "." || $0 == ".." || $0.contains("%") }
+    }
+
+    static func isPlainFileName(_ name: String) -> Bool {
+        !name.isEmpty && !name.contains("..") && !name.contains { "/\\%:".contains($0) }
     }
 }
 
@@ -78,8 +91,9 @@ public struct ReleaseClient: Sendable {
         let pkgName = platform.installerName(version)
         func download(_ name: String) -> URL? {
             guard let asset = release.assets.first(where: { $0.name == name }),
-                  asset.browserDownloadURL.hasPrefix(downloadPrefix) else { return nil }
-            return URL(string: asset.browserDownloadURL)
+                  asset.browserDownloadURL.hasPrefix(downloadPrefix), let url = URL(string: asset.browserDownloadURL),
+                  ReleasePlatform.url(url, endsIn: name) else { return nil }
+            return url
         }
         guard release.htmlURL.hasPrefix(pagePrefix), let page = URL(string: release.htmlURL),
               let pkg = download(pkgName), let checksum = download(pkgName + ".sha256") else {

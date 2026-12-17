@@ -206,17 +206,102 @@ public enum UpdateFetch {
         url.lastPathComponent.hasSuffix(".sha256") ? checksumLimit : installerLimit
     }
 
-    public static func live(session: URLSession = .shared) -> UpdateDownloader.Fetch {
+    public static func live() -> UpdateDownloader.Fetch {
+        live(protocolClasses: nil, limit: limit(for:))
+    }
+
+    static func live(protocolClasses: [AnyClass]?, limit: @escaping @Sendable (URL) -> Int) -> UpdateDownloader.Fetch {
         { url in
             guard url.absoluteString.hasPrefix(ReleaseClient.downloadPrefix) else { throw URLError(.unsupportedURL) }
-            let (data, response) = try await session.data(from: url)
-            guard let http = response as? HTTPURLResponse, http.statusCode == 200,
-                  http.url.map({ $0.scheme?.lowercased() == "https" }) ?? true else {
-                throw URLError(.badServerResponse)
-            }
-            guard data.count <= limit(for: url) else { throw URLError(.dataLengthExceedsMaximum) }
-            return data
+            let configuration = URLSessionConfiguration.default
+            if let protocolClasses { configuration.protocolClasses = protocolClasses }
+            let receiver = CappedReceiver(limit: limit(url))
+            let session = URLSession(configuration: configuration, delegate: receiver, delegateQueue: nil)
+            defer { session.finishTasksAndInvalidate() }
+            return try await receiver.load(URLRequest(url: url), in: session)
         }
+    }
+}
+
+/// Counts the body while it arrives, so a download past its limit stops there instead of after it is all in memory.
+final class CappedReceiver: NSObject, URLSessionDataDelegate, @unchecked Sendable {
+    private let limit: Int
+    private let lock = NSLock()
+    private var continuation: CheckedContinuation<Data, Error>?
+    private var body = Data()
+
+    init(limit: Int) {
+        self.limit = limit
+    }
+
+    func load(_ request: URLRequest, in session: URLSession) async throws -> Data {
+        let task = session.dataTask(with: request)
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                lock.lock()
+                self.continuation = continuation
+                lock.unlock()
+                task.resume()
+            }
+        } onCancel: {
+            task.cancel()
+        }
+    }
+
+    private func finish(_ result: Result<Data, Error>) {
+        lock.lock()
+        let waiting = continuation
+        continuation = nil
+        lock.unlock()
+        waiting?.resume(with: result)
+    }
+
+    private func refuse(_ task: URLSessionTask, _ error: URLError.Code) {
+        finish(.failure(URLError(error)))
+        task.cancel()
+    }
+
+    private static func acceptable(_ response: URLResponse?) -> Bool {
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { return false }
+        return http.url.map { $0.scheme?.lowercased() == "https" } ?? true
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(request.url?.scheme?.lowercased() == "https" ? request : nil)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                    completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        guard Self.acceptable(response) else {
+            completionHandler(.cancel)
+            return refuse(dataTask, .badServerResponse)
+        }
+        guard response.expectedContentLength <= Int64(limit) else {
+            completionHandler(.cancel)
+            return refuse(dataTask, .dataLengthExceedsMaximum)
+        }
+        completionHandler(.allow)
+    }
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock()
+        guard continuation != nil else { return lock.unlock() }
+        guard body.count + data.count <= limit else {
+            lock.unlock()
+            return refuse(dataTask, .dataLengthExceedsMaximum)
+        }
+        body.append(data)
+        lock.unlock()
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        if let error { return finish(.failure(error)) }
+        guard Self.acceptable(task.response) else { return finish(.failure(URLError(.badServerResponse))) }
+        lock.lock()
+        let data = body
+        lock.unlock()
+        finish(.success(data))
     }
 }
 
@@ -290,29 +375,35 @@ enum UpdateFolder {
 }
 
 #if os(Windows)
-/// Starts the installer outside the engine: not in a job of the engine's, with no handles of the engine's,
-/// and away from the UI's job when Windows allows it, so it outlives both processes it is about to replace.
+/// Starts the installer outside the engine: not in a job of the engine's, with no handles of the engine's, only the
+/// system variables of the engine's environment, and away from the UI's job when Windows allows it, so it outlives
+/// both processes it is about to replace.
 enum InstallerLauncher {
     private static let breakawayFromJob: DWORD = 0x0100_0000
     private static let detachedProcess: DWORD = 0x0000_0008
     private static let newProcessGroup: DWORD = 0x0000_0200
     private static let unicodeEnvironment: DWORD = 0x0000_0400
 
-    static func commandLine(_ file: URL) -> String {
-        ([SignInConsole.windowsPath(file)] + UpdateSettings.installerArguments).map(SignInConsole.commandLineArgument)
+    static func commandLine(_ file: URL, arguments: [String] = UpdateSettings.installerArguments) -> String {
+        ([SignInConsole.windowsPath(file)] + arguments).map(SignInConsole.commandLineArgument)
             .joined(separator: " ")
     }
 
     static func start(_ file: URL) -> Bool {
+        start(file, arguments: UpdateSettings.installerArguments, environment: ProcessInfo.processInfo.environment)
+    }
+
+    static func start(_ file: URL, arguments: [String], environment: [String: String]) -> Bool {
         let application = Array(SignInConsole.windowsPath(file).utf16) + [0]
         let folder = Array(SignInConsole.windowsPath(file.deletingLastPathComponent()).utf16) + [0]
         let base = detachedProcess | newProcessGroup | unicodeEnvironment
         for flags in [base | breakawayFromJob, base] {
-            var line = Array(commandLine(file).utf16) + [0]
+            var line = Array(commandLine(file, arguments: arguments).utf16) + [0]
+            var block = WindowsEnvironment.block(WindowsEnvironment.installer(from: environment))
             var startup = STARTUPINFOW()
             startup.cb = DWORD(MemoryLayout<STARTUPINFOW>.size)
             var info = PROCESS_INFORMATION()
-            if CreateProcessW(application, &line, nil, nil, false, flags, nil, folder, &startup, &info) {
+            if CreateProcessW(application, &line, nil, nil, false, flags, &block, folder, &startup, &info) {
                 CloseHandle(info.hThread)
                 CloseHandle(info.hProcess)
                 return true

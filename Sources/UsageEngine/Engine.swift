@@ -116,7 +116,7 @@ public actor Engine {
         self.whatsNewForced = dependencies.whatsNewForced
         let start = dependencies.clock()
         self.installedVersion = AppVersion(dependencies.appVersion) ?? dependencies.updates.fallbackInstalled
-        self.updateDownloader = UpdateDownloader(directory: Self.updatesFolder(dependencies.settings),
+        self.updateDownloader = UpdateDownloader(directory: Self.updatesFolder(dependencies.settings), platform: .windows,
                                                  fetch: dependencies.updates.fetch)
         self.updatePhase = dependencies.updates.initialPhase
         self.updateSchedule = UpdateSchedule(start: start)

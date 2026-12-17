@@ -40,14 +40,8 @@ extension CLITool {
     }
 
     /// What Windows PowerShell and a download need, plus where each tool keeps its files; nothing that can hold a secret.
-    public static let windowsInstallAllowList: Set<String> = [
-        "SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATHEXT", "PATH", "TEMP", "TMP",
-        "USERPROFILE", "HOMEDRIVE", "HOMEPATH", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA",
-        "PROGRAMFILES", "PROGRAMFILES(X86)", "PROGRAMW6432",
-        "COMMONPROGRAMFILES", "COMMONPROGRAMFILES(X86)", "COMMONPROGRAMW6432",
-        "PUBLIC", "ALLUSERSPROFILE", "USERNAME", "USERDOMAIN", "COMPUTERNAME", "OS",
-        "PROCESSOR_ARCHITECTURE", "PROCESSOR_ARCHITEW6432", "NUMBER_OF_PROCESSORS", "PSMODULEPATH"
-    ]
+    public static let windowsInstallAllowList: Set<String> =
+        WindowsEnvironment.installerNames.union(["USERNAME", "USERDOMAIN", "COMPUTERNAME"])
 
     var windowsInstallLocations: Set<String> {
         switch self {
@@ -60,7 +54,7 @@ extension CLITool {
     /// The downloaded install script gets an allow-list environment only, so no API key or token reaches it.
     public func windowsInstallEnvironment(from environment: [String: String]) -> [String: String] {
         let allowed = Self.windowsInstallAllowList.union(windowsInstallLocations)
-        var result = environment.filter { allowed.contains($0.key.uppercased()) }
+        var result = WindowsEnvironment.keeping(allowed, from: environment)
         for (name, value) in windowsInstallEnvironment {
             result = result.filter { $0.key.uppercased() != name.uppercased() }
             result[name] = value

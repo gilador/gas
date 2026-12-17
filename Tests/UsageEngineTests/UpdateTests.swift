@@ -403,6 +403,23 @@ final class UpdateTests: XCTestCase {
         XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: rig.updatesFolder.path)) ?? [], [])
     }
 
+    func testAnInstallerURLNamingAnotherFileIsNeverSavedOrRun() async {
+        let base = ReleaseClient.downloadPrefix + "v1.3.0/"
+        let evil = ReleaseInfo(version: AppVersion("1.3.0")!, pageURL: windowsRelease("1.3.0").pageURL,
+                               pkgURL: URL(string: base + "..%2F..%2Fevil.exe")!, checksumURL: URL(string: base + "..%2F..%2Fevil.exe.sha256")!)
+        let rig = rig(.success(evil))
+        serve(rig, evil)
+        await rig.harness.start()
+        await rig.harness.send(.update(.check))
+        await rig.harness.send(.update(.install))
+        XCTAssertEqual(rig.installer.launched, [])
+        XCTAssertEqual(rig.network.calls, [])
+        XCTAssertEqual(rig.update?.statusText, "Update failed: the download did not finish")
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: rig.updatesFolder.path)) ?? [], [])
+        let escaped = rig.updatesFolder.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("evil.exe")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: escaped.path))
+    }
+
     func testEachDownloadFailureHasAFixedText() async {
         let release = windowsRelease("1.3.0")
         let cases: [(installer: Data?, checksum: String?, text: String)] = [
@@ -587,6 +604,36 @@ final class UpdateTests: XCTestCase {
         let file = URL(fileURLWithPath: #"C:\Users\A B\AppData\Local\gas\updates\gas-1.3.0-windows-x64.exe"#)
         XCTAssertEqual(InstallerLauncher.commandLine(file),
                        #""C:\Users\A B\AppData\Local\gas\updates\gas-1.3.0-windows-x64.exe" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART"#)
+    }
+
+    func testTheStartedProcessSeesOnlyTheAllowListEnvironment() async throws {
+        let folder = temporaryDirectory()
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let out = folder.appendingPathComponent("names.txt")
+        var environment = ProcessInfo.processInfo.environment
+        environment["OPENAI_API_KEY"] = "SECRET-MARKER-1"
+        environment["GH_TOKEN"] = "SECRET-MARKER-2"
+        environment["HTTPS_PROXY"] = "http://SECRET-MARKER-3"
+        let root = environment["SystemRoot"] ?? environment["SYSTEMROOT"] ?? #"C:\Windows"#
+        let cmd = URL(fileURLWithPath: root + #"\System32\cmd.exe"#)
+        let partial = SignInConsole.windowsPath(folder.appendingPathComponent("partial.txt"))
+        XCTAssertTrue(InstallerLauncher.start(cmd, arguments: ["/d", "/c", "set > \(partial) && move \(partial) \(SignInConsole.windowsPath(out)) > nul"],
+                                              environment: environment))
+        var text: String?
+        for _ in 0..<300 {
+            if let data = try? Data(contentsOf: out), !data.isEmpty {
+                text = String(decoding: data, as: UTF8.self)
+                break
+            }
+            try await Task.sleep(nanoseconds: 100_000_000)
+        }
+        let lines = try XCTUnwrap(text, "the started process did not write its environment").split(whereSeparator: \.isNewline)
+        let names = Set(lines.compactMap { $0.split(separator: "=", maxSplits: 1).first.map { $0.uppercased() } })
+        XCTAssertFalse(text!.contains("SECRET-MARKER"))
+        let added: Set<String> = ["PROMPT"]
+        XCTAssertTrue(names.subtracting(added).isSubset(of: WindowsEnvironment.installerNames),
+                      "\(names.subtracting(added).subtracting(WindowsEnvironment.installerNames))")
+        XCTAssertTrue(names.isSuperset(of: ["SYSTEMROOT", "PATH", "TEMP", "LOCALAPPDATA"]))
     }
     #endif
 }
