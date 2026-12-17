@@ -59,6 +59,8 @@ public sealed class PanelWindow : Window
 
     public event Action<Point>? DragEnded;
 
+    public Func<Point, Point> Constrain { get; set; } = origin => origin;
+
     public void ApplyTheme(ThemePalette theme)
     {
         _dark = theme.Kind == ThemeKind.Dark;
@@ -135,24 +137,35 @@ public sealed class PanelWindow : Window
     private void OnMove(object sender, MouseEventArgs e)
     {
         if (!_drag.Pressed) return;
-        if (_drag.Move(NativeMethods.CursorPosition()) is { } origin) MoveTo(origin);
+        if (_drag.Move(NativeMethods.CursorPosition()) is { } origin) MoveTo(Constrain(origin));
     }
 
     private void OnRelease(object sender, MouseButtonEventArgs e)
     {
         if (!_drag.Pressed) return;
         var result = _drag.End(NativeMethods.CursorPosition());
-        var origin = _drag.OriginPx;
+        var origin = Constrain(_drag.OriginPx);
         ReleaseMouseCapture();
         e.Handled = true;
         Finish(result, origin);
     }
 
+#if DEBUG
+    internal void SimulateDrag(Point fromPx, Point toPx)
+    {
+        _pressOn = PanelPart.Body;
+        _drag.Begin(fromPx, RectPx.TopLeft, VisualTreeHelper.GetDpi(this).DpiScaleX);
+        if (_drag.Move(toPx) is { } origin) MoveTo(Constrain(origin));
+        var result = _drag.End(toPx);
+        Finish(result, Constrain(_drag.OriginPx));
+    }
+#endif
+
     private void OnCaptureLost()
     {
         if (!_drag.Pressed) return;
         var dragging = _drag.Dragging;
-        var origin = _drag.OriginPx;
+        var origin = Constrain(_drag.OriginPx);
         _drag.Cancel();
         if (dragging) Finish(PanelPressEnd.Moved, origin);
         View.SetPointerInside(IsMouseOver);

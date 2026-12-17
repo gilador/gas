@@ -52,12 +52,8 @@ public static class HolidayLayout
 
     public static Rect WindowRectPx(Rect panelPx, double dpiScale, bool horizontal)
     {
-        var area = Area(horizontal);
-        return new Rect(
-            Math.Round(panelPx.X + area.X * dpiScale),
-            Math.Round(panelPx.Y + area.Y * dpiScale),
-            Math.Round(area.Width * dpiScale),
-            Math.Round(area.Height * dpiScale));
+        var offset = PanelPlacement.ToPx(Area(horizontal), dpiScale);
+        return new Rect(panelPx.X + offset.X, panelPx.Y + offset.Y, offset.Width, offset.Height);
     }
 }
 

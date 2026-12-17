@@ -115,7 +115,7 @@ Known limits on Windows:
 - **Alerts**: Windows toasts for warning, critical and low fuel, with the same text and the same once-per-window rule. The panel blink works as on the Mac. There is no fallback dialog.
 - **Settings**: the same sections as on the Mac (Updates, Display, Providers, Notifications, Floating panel, Launch at login, Privacy, Troubleshooting, About), without the menu bar size.
 - **Setup, sign-in, token renewal, What's new, privacy notice**: the same flows and texts, with Windows names ("your PC").
-- **Holiday decoration** (ADR 0016): the engine picks the theme with the shared `SeasonalTheme` rule and the local calendar, sends it as `panel.seasonalTheme` while "Holiday decoration" is on, and sends a new `state` at local midnight; the UI only draws the hat. In season What's new opens with the greeting.
+- **Holiday decoration** (ADR 0016): the engine picks the theme with the shared `SeasonalTheme` rule and the local calendar, sends it as `panel.seasonalTheme` while "Holiday decoration" is on, and sends a new `state` at local midnight; the UI only draws the hat. In season What's new opens with the greeting. While the hat is shown it counts as part of the panel for the work-area limit (its 13.6 dip left of and 23.2 dip above the panel's corner), on start, drag, layout, screen and DPI changes and when it appears; a panel pushed only by the hat goes back when it goes away, and the push is never saved.
 - **One instance**: starting gas again closes the old one, as on the Mac.
 
 ### Where things are stored

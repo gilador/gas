@@ -197,7 +197,7 @@ internal static class DebugSelfTest
             if (!ok) failures++;
             UiLog.Write($"selftest: holiday[{label}] {detail}{(ok ? "" : " FAIL")}");
         }
-        StateMessage Variant(bool horizontal, bool extended, bool minimized, string? theme, bool shown = true)
+        StateMessage Variant(bool horizontal, bool extended, bool minimized, string? theme, bool shown = true, Point? saved = null)
         {
             var state = session.State!;
             var settings = state.Settings.ToDictionary(entry => entry.Key, entry => entry.Value);
@@ -205,8 +205,15 @@ internal static class DebugSelfTest
             settings[SettingKeys.PanelExtended] = JsonSerializer.SerializeToElement(extended);
             settings[SettingKeys.PanelMinimized] = JsonSerializer.SerializeToElement(minimized);
             settings[SettingKeys.ShowDesktopPanel] = JsonSerializer.SerializeToElement(shown);
+            if (saved is { } origin)
+            {
+                settings[SettingKeys.PanelOriginX] = JsonSerializer.SerializeToElement((int)origin.X);
+                settings[SettingKeys.PanelOriginY] = JsonSerializer.SerializeToElement((int)origin.Y);
+            }
             return state with { Settings = settings, Panel = new FloatingPanelState { SeasonalTheme = theme }, Alerts = new AlertsState() };
         }
+        Rect Work() => NativeMethods.MonitorAt(new Point(panel.WindowRectPx.X + panel.WindowRectPx.Width / 2, panel.WindowRectPx.Y + panel.WindowRectPx.Height / 2)).WorkArea;
+        bool Inside(Rect rect, Rect work) => rect.Left >= work.Left && rect.Top >= work.Top && rect.Right <= work.Right && rect.Bottom <= work.Bottom;
         Rect Show(StateMessage state)
         {
             panel.Pin(state);
@@ -239,9 +246,11 @@ internal static class DebugSelfTest
                     var screen = new Point(Math.Round(themed.X + probe.X * scale / HolidayLayout.Scale(horizontal)), Math.Round(themed.Y + probe.Y * scale / HolidayLayout.Scale(horizontal)));
                     var hit = NativeMethods.WindowAt(screen);
                     var clickThrough = window is not null && WindowNative.IsClickThrough(window.Handle);
-                    var ok = plain == themed && !plainShown && window?.IsVisible == true && placed == expected && onHat && hit == panel.Window!.Handle && clickThrough
+                    var pushed = PanelPlacement.Place(plain.TopLeft, plain.Size, WindowNative.Screens(), HolidayLayout.Area(horizontal));
+                    var inside = Inside(placed, Work());
+                    var ok = themed.TopLeft == pushed && themed.Size == plain.Size && inside && !plainShown && window?.IsVisible == true && placed == expected && onHat && hit == panel.Window!.Handle && clickThrough
                         && holiday.Animating == SystemParameters.ClientAreaAnimation;
-                    Report(label, ok, $"panel={plain}->{themed} same={plain == themed} shownWithoutTheme={plainShown} decoration={placed} expected={expected} probe={probe} probeOnHat={onHat} hitPanel={hit == panel.Window!.Handle} clickThrough={clickThrough} animating={holiday.Animating}");
+                    Report(label, ok, $"panel={plain}->{themed} expectedPanel={pushed} decorationInside={inside} shownWithoutTheme={plainShown} decoration={placed} expected={expected} probe={probe} probeOnHat={onHat} hitPanel={hit == panel.Window!.Handle} clickThrough={clickThrough} animating={holiday.Animating}");
                 }
             }
         }
@@ -267,6 +276,68 @@ internal static class DebugSelfTest
         panel.Pin(Variant(false, false, false, "christmas") with { Panel = new FloatingPanelState() });
         await Task.Delay(150);
         Report("theme off", holiday.Window?.IsVisible != true && !holiday.Animating, $"decorationVisible={holiday.Window?.IsVisible == true} animating={holiday.Animating}");
+
+        var originSaves = new List<Point>();
+        var pendingX = double.NaN;
+        void OnSent(EngineCommand command)
+        {
+            if (command is not SetSettingCommand { Value: { } value } setting) return;
+            if (setting.Key == SettingKeys.PanelOriginX) pendingX = value.GetValue<int>();
+            if (setting.Key == SettingKeys.PanelOriginY) originSaves.Add(new Point(pendingX, value.GetValue<int>()));
+        }
+        session.Sent += OnSent;
+        var corner = Work().TopLeft;
+        panel.Pin(Variant(false, false, false, "christmas", shown: false, saved: corner));
+        var edge = Show(Variant(false, false, false, "christmas", saved: corner));
+        await Task.Delay(150);
+        var work = Work();
+        var hatRect = holiday.Window?.RectPx ?? Rect.Empty;
+        var reach = PanelPlacement.ToPx(HolidayLayout.Area(false), VisualTreeHelper.GetDpi(panel.Window!).DpiScaleX);
+        Report("edge start", edge.TopLeft == new Point(corner.X - reach.X, corner.Y - reach.Y) && hatRect.TopLeft == corner && Inside(hatRect, work) && hatRect == Expected(false) && panel.AnchorPx == corner,
+            $"saved={corner} panel={edge} decoration={hatRect} work={work} reach={reach} anchor={panel.AnchorPx}");
+        var plainEdge = Show(Variant(false, false, false, null, saved: corner));
+        await Task.Delay(150);
+        Report("edge hat off", plainEdge.TopLeft == corner && holiday.Window?.IsVisible != true && originSaves.Count == 0,
+            $"panel={plainEdge} saved={corner} originSaves={originSaves.Count}");
+        foreach (var (horizontal, minimized) in new[] { (true, false), (false, true), (true, true), (false, false) })
+        {
+            var flipped = Show(Variant(horizontal, false, minimized, "christmas", saved: corner));
+            await Task.Delay(150);
+            var flippedHat = holiday.Window?.RectPx ?? Rect.Empty;
+            var layout = $"{(horizontal ? "horizontal" : "vertical")}{(minimized ? " minimized" : "")}";
+            var unpushed = originSaves.All(save => save.Y == corner.Y);
+            Report($"edge {layout}", Inside(flippedHat, Work()) && Inside(flipped, Work()) && flippedHat == Expected(horizontal) && flippedHat.Top == work.Top && unpushed,
+                $"panel={flipped} decoration={flippedHat} work={Work()} anchor={panel.AnchorPx} saves=[{string.Join(" ", originSaves)}]");
+        }
+        originSaves.Clear();
+        panel.Pin(Variant(false, false, false, "christmas", shown: false, saved: corner));
+        Show(Variant(false, false, false, "christmas", saved: corner));
+        panel.DisplaysChanged();
+        await Task.Delay(150);
+        Report("edge screen change", panel.WindowRectPx.TopLeft == edge.TopLeft && holiday.Window?.RectPx.TopLeft == corner && panel.AnchorPx == corner,
+            $"panel={panel.WindowRectPx} decoration={holiday.Window?.RectPx} anchor={panel.AnchorPx}");
+        var back2 = Show(Variant(false, false, false, null, saved: corner));
+        Report("edge hat off again", back2.TopLeft == corner && originSaves.Count == 0, $"panel={back2} originSaves={originSaves.Count}");
+
+        var middle = new Point(work.Left + work.Width / 2, work.Top + work.Height / 2);
+        panel.Pin(Variant(false, false, false, "christmas", shown: false, saved: middle));
+        var dragFrom = Show(Variant(false, false, false, "christmas", saved: middle));
+        await Task.Delay(150);
+        var grab = new Point(dragFrom.X + 10, dragFrom.Y + 10);
+        panel.Window!.SimulateDrag(grab, new Point(grab.X - 50, work.Top - 200));
+        await Task.Delay(150);
+        var dragged = panel.WindowRectPx;
+        var draggedHat = holiday.Window?.RectPx ?? Rect.Empty;
+        var savedDrag = originSaves.LastOrDefault();
+        Report("edge drag", draggedHat.Top == work.Top && Inside(draggedHat, work) && dragged.X == dragFrom.X - 50 && savedDrag == dragged.TopLeft && panel.AnchorPx == dragged.TopLeft,
+            $"from={dragFrom} panel={dragged} decoration={draggedHat} work={work} saved={savedDrag} saves={originSaves.Count}");
+        var afterDrag = Show(Variant(false, false, false, null, saved: savedDrag));
+        await Task.Delay(150);
+        Report("edge drag hat off", afterDrag.TopLeft == dragged.TopLeft, $"panel={afterDrag} dragged={dragged.TopLeft}");
+        var echoed = await Until(() => SettingValues.OptionalNumber(session.State?.Settings, SettingKeys.PanelOriginY) == savedDrag.Y, TimeSpan.FromSeconds(5));
+        Report("edge drag saved", echoed && SettingValues.OptionalNumber(session.State?.Settings, SettingKeys.PanelOriginX) == savedDrag.X,
+            $"engineSaved={SettingValues.OptionalNumber(session.State?.Settings, SettingKeys.PanelOriginX)},{SettingValues.OptionalNumber(session.State?.Settings, SettingKeys.PanelOriginY)}");
+        session.Sent -= OnSent;
 
         if (int.TryParse(Environment.GetEnvironmentVariable("GAS_UI_SELFTEST_HOLD"), out var hold) && hold > 0)
         {
@@ -531,7 +602,8 @@ internal static class DebugSelfTest
         var saved = SettingValues.OptionalNumber(settings, SettingKeys.PanelOriginX) is { } x && SettingValues.OptionalNumber(settings, SettingKeys.PanelOriginY) is { } y
             ? new Point(x, y)
             : (Point?)null;
-        var placed = (saved ?? PanelPlacement.Default(rect.Size, WindowNative.Screens())) == rect.TopLeft;
+        var screens = WindowNative.Screens();
+        var placed = PanelPlacement.Place(saved ?? PanelPlacement.Default(rect.Size, screens), rect.Size, screens, panel.DecorationDip) == rect.TopLeft;
         UiLog.Write($"selftest: panel[{label}] visible={panel.IsVisible} glass={window.Glass} rect={rect.X},{rect.Y},{rect.Width},{rect.Height} content={content.Width}x{content.Height} fits={fits} topRight={corner.X},{corner.Y} kept={kept} saved={saved?.ToString() ?? "none"} placed={placed}");
         if (!fits || !kept || !placed) UiLog.Write($"selftest: FAIL panel[{label}]");
         return corner;

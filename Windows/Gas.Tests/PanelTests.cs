@@ -60,6 +60,118 @@ public class PanelTests
         Assert.Equal(new Point(1600, 100), origin);
     }
 
+    private static readonly Rect Hat = HolidayLayout.Area(false);
+
+    [Fact]
+    public void TheHatReachesAboveAndLeftOfThePanel()
+    {
+        Assert.Equal(-13.6, Hat.X, 6);
+        Assert.Equal(-23.2, Hat.Y, 6);
+        Assert.Equal(28.8, Hat.Right, 6);
+        Assert.Equal(15.2, Hat.Bottom, 6);
+        Assert.Equal(Hat, HolidayLayout.Area(true));
+        Assert.Equal(new Rect(-20, -35, 64, 58), PanelPlacement.ToPx(Hat, 1.5));
+    }
+
+    [Fact]
+    public void AHatAtTheTopLeftPushesThePanelInside()
+    {
+        var origin = PanelPlacement.Place(new Point(0, 0), PanelSize, [Primary], Hat);
+        Assert.Equal(new Point(20, 35), origin);
+        var hat = HolidayLayout.WindowRectPx(new Rect(origin, PanelSize), 1.5, false);
+        Assert.Equal(new Point(0, 0), hat.TopLeft);
+    }
+
+    [Fact]
+    public void WithoutAHatTheLimitsAreAsBefore()
+    {
+        Assert.Equal(new Point(0, 0), PanelPlacement.Place(new Point(0, 0), PanelSize, [Primary], null));
+        Assert.Equal(new Point(0, 0), PanelPlacement.Place(new Point(-40, -40), PanelSize, [Primary]));
+        Assert.Equal(new Point(2560 - 66 - 30, 30), PanelPlacement.Place(null, PanelSize, [Left, Primary], null));
+    }
+
+    [Fact]
+    public void AHatOnScreenDoesNotMoveThePanel()
+    {
+        Assert.Equal(new Point(400, 300), PanelPlacement.Place(new Point(400, 300), PanelSize, [Left, Primary], Hat));
+        Assert.Equal(new Point(2560 - 66, 1392 - 420), PanelPlacement.Place(new Point(2560 - 66, 1392 - 420), PanelSize, [Primary], Hat));
+    }
+
+    [Fact]
+    public void TheHatUsesTheScaleOfTheScreenThePanelIsOn()
+    {
+        Assert.Equal(new Point(-1920 + 14, 200 + 23), PanelPlacement.Place(new Point(-1920, 200), PanelSize, [Left, Primary], Hat));
+    }
+
+    [Fact]
+    public void AHatWiderThanANarrowPanelStaysInsideOnTheRight()
+    {
+        var narrow = new Size(30, 40);
+        Assert.Equal(new Point(2560 - 44, 500), PanelPlacement.Place(new Point(2560 - 30, 500), narrow, [Primary], Hat));
+    }
+
+    [Fact]
+    public void ADragToTheTopEdgeWithTheHatStopsWhereTheHatFits()
+    {
+        Assert.Equal(new Point(500, 35), PanelPlacement.Place(new Point(500, -50), PanelSize, [Primary], Hat));
+    }
+
+    [Fact]
+    public void ThePanelGoesBackWhenTheHatGoesAway()
+    {
+        var anchor = new PanelAnchor();
+        Assert.Equal(new Point(20, 35), anchor.Start(new Point(0, 0), PanelSize, [Primary], Hat));
+        Assert.Equal(new Point(0, 0), anchor.OriginPx);
+        Assert.Equal(new Point(0, 0), anchor.Shown(PanelSize, [Primary], null));
+        Assert.Equal(new Point(20, 35), anchor.Shown(PanelSize, [Primary], Hat));
+    }
+
+    [Fact]
+    public void ADragWithTheHatIsTheNewPosition()
+    {
+        var anchor = new PanelAnchor();
+        anchor.Start(new Point(0, 0), PanelSize, [Primary], Hat);
+        anchor.Dragged(new Point(100, 35), PanelSize);
+        Assert.Equal(new Point(100, 35), anchor.OriginPx);
+        Assert.Equal(new Point(100, 35), anchor.Shown(PanelSize, [Primary], null));
+    }
+
+    [Fact]
+    public void ALayoutFlipWithTheHatKeepsTheUnpushedCorner()
+    {
+        var anchor = new PanelAnchor();
+        anchor.Start(new Point(0, 0), PanelSize, [Primary], Hat);
+        var wide = new Size(420, 66);
+        Assert.False(anchor.Resized(wide, [Primary]));
+        Assert.Equal(new Point(0, 0), anchor.OriginPx);
+        Assert.Equal(new Point(20, 35), anchor.Shown(wide, [Primary], Hat));
+
+        var saved = new PanelAnchor();
+        saved.Start(new Point(400, 300), PanelSize, [Primary], Hat);
+        Assert.True(saved.Resized(wide, [Primary]));
+        Assert.Equal(new Point(46, 300), saved.OriginPx);
+        Assert.True(saved.Resized(PanelSize, [Primary]));
+        Assert.Equal(new Point(400, 300), saved.OriginPx);
+    }
+
+    [Fact]
+    public void AScreenChangeRefitsTheUnpushedPosition()
+    {
+        var anchor = new PanelAnchor();
+        Assert.Equal(new Point(-1906, 223), anchor.Start(new Point(-1920, 200), PanelSize, [Left, Primary], Hat));
+        anchor.Rescreened(PanelSize, [Primary]);
+        Assert.Equal(new Point(0, 200), anchor.OriginPx);
+        Assert.Equal(new Point(20, 200), anchor.Shown(PanelSize, [Primary], Hat));
+    }
+
+    [Fact]
+    public void WithoutAHatTheAnchorPlacesAsBefore()
+    {
+        var anchor = new PanelAnchor();
+        Assert.Equal(new Point(2560 - 66 - 30, 30), anchor.Start(null, PanelSize, [Left, Primary], null));
+        Assert.Equal(new Point(2560 - 66, 1392 - 420), new PanelAnchor().Start(new Point(2540, 1300), PanelSize, [Primary], null));
+    }
+
     [Fact]
     public void AStillClickIsNotADrag()
     {

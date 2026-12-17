@@ -15,11 +15,12 @@ public sealed class PanelController
     private readonly Func<DateTimeOffset> _clock;
     private readonly DispatcherTimer _blink;
     private readonly HolidayDecoration _holiday;
+    private readonly PanelAnchor _anchor = new();
     private PanelWindow? _window;
     private bool _glassFailed;
     private StateMessage? _state;
     private ThemeKind _theme;
-    private Point? _topRightPx;
+    private Rect? _decoration;
     private bool _pinned;
 
     public PanelController(Action<EngineCommand> send, Action<Rect, bool> openPopupBeside, Func<DateTimeOffset> clock, Dispatcher dispatcher)
@@ -40,6 +41,10 @@ public sealed class PanelController
     public PanelWindow? Window => _window;
 
     internal HolidayDecoration Holiday => _holiday;
+
+    internal Rect? DecorationDip => _decoration;
+
+    internal Point? AnchorPx => _anchor.OriginPx;
 
     public void Update(StateMessage? state)
     {
@@ -67,8 +72,9 @@ public sealed class PanelController
 
     public void DisplaysChanged()
     {
-        if (!IsVisible || _window is null) return;
-        Move(PanelPlacement.Place(_window.RectPx.TopLeft, _window.LayoutSizePx, WindowNative.Screens()));
+        if (!IsVisible || _window is null || _window.Dragging) return;
+        _anchor.Rescreened(_window.LayoutSizePx, WindowNative.Screens());
+        Place();
     }
 
     public void Close()
@@ -91,6 +97,9 @@ public sealed class PanelController
         }
         var window = EnsureWindow();
         var model = PanelModel.Build(_state, ThemePalette.For(_theme));
+        var decoration = model.Seasonal == SeasonalTheme.None ? (Rect?)null : HolidayLayout.Area(model.Horizontal);
+        var decorationChanged = decoration != _decoration;
+        _decoration = decoration;
         window.View.Show(model);
         window.View.Tick(now);
         if (PanelVisibility.AlertShowing(_state?.Alerts, now)) _blink.Start();
@@ -99,7 +108,11 @@ public sealed class PanelController
         {
             window.Show();
             window.UpdateLayout();
-            Move(PanelPlacement.Place(SavedOriginPx(), window.LayoutSizePx, WindowNative.Screens()));
+            window.MoveTo(_anchor.Start(SavedOriginPx(), window.LayoutSizePx, WindowNative.Screens(), _decoration));
+        }
+        else if (decorationChanged)
+        {
+            Place();
         }
         _holiday.Update(window, model, _theme);
     }
@@ -124,9 +137,12 @@ public sealed class PanelController
         window.Clicked += () => _openPopupBeside(window.RectPx, SettingValues.Bool(_state?.Settings, SettingKeys.PanelHorizontal, false));
         window.EdgeClicked += EdgeClicked;
         window.PillClicked += PillClicked;
+        window.Constrain = origin => _decoration is { } decoration
+            ? PanelPlacement.Place(origin, window.LayoutSizePx, WindowNative.Screens(), decoration)
+            : origin;
         window.DragEnded += origin =>
         {
-            RememberTopRight(origin);
+            _anchor.Dragged(origin, window.LayoutSizePx);
             Save(origin);
         };
         window.SizeChanged += (_, _) => KeepTopRight();
@@ -152,25 +168,17 @@ public sealed class PanelController
 
     private void KeepTopRight()
     {
-        if (_window is not { IsVisible: true } window || window.Dragging || _topRightPx is not { } topRight) return;
-        var origin = PanelPlacement.KeepTopRight(topRight, window.LayoutSizePx, WindowNative.Screens());
-        if (origin == window.RectPx.TopLeft) return;
-        Move(origin);
-        if (SavedOriginPx() is { } saved && saved != origin) Save(origin);
+        if (_window is not { IsVisible: true } window || window.Dragging) return;
+        var moved = _anchor.Resized(window.LayoutSizePx, WindowNative.Screens());
+        Place();
+        if (moved && SavedOriginPx() is { } saved && _anchor.OriginPx is { } origin && saved != origin) Save(origin);
     }
 
-    private void Move(Point originPx)
+    private void Place()
     {
-        if (_window is null) return;
-        _window.MoveTo(originPx);
-        RememberTopRight(originPx);
-    }
-
-    private void RememberTopRight(Point originPx)
-    {
-        if (_window is null) return;
-        var size = _window.LayoutSizePx;
-        _topRightPx = new Point(originPx.X + size.Width, originPx.Y);
+        if (_window is not { IsVisible: true } window || window.Dragging || _anchor.OriginPx is null) return;
+        var origin = _anchor.Shown(window.LayoutSizePx, WindowNative.Screens(), _decoration);
+        if (origin != window.RectPx.TopLeft) window.MoveTo(origin);
     }
 
     private void Save(Point originPx)
