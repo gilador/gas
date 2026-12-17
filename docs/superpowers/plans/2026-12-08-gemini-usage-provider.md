@@ -12,10 +12,10 @@
 4. **DTO, Mapper, Provider, Registry, Setup (`UsageCore`)**
    - Implement `GeminiUsageDTO`, `GeminiUsageMapper`, and `GeminiUsageProvider` (including optional `loadCodeAssist` project discovery with per-account in-memory cache).
    - Wire `GeminiUsageProvider` into `ProviderRegistry.makeDefault`.
-   - Add `CLITool.gemini` with `LoginCheck.geminiSignIn`, `installCommand`, and `CLITool.geminiLoginStatus`.
-5. **App & Widget UI (`App/`, `Widget/`)**
+   - Add `CLITool.gemini` with `LoginCheck.geminiSignIn`, `installPageURL`, and `CLITool.geminiLoginStatus`.
+5. **App & Widget UI (`Mac/App/`, `Mac/Widget/`)**
    - Wire `FileGeminiAuthReader` in `UsageViewModel`.
-   - Add `.gemini` handling in `ProviderIcon`, `LimitPalette`, `ProviderStripItem`, `MenuBarLabelView`, `MenuContentView`, `DesktopPanelView`, `PreferencesView`, `SetupView`, `SetupModel`, and `Widget/UsageWidgetView`.
+   - Add `.gemini` handling in `ProviderIcon`, `LimitPalette`, `ProviderStripItem`, `MenuBarLabelView`, `MenuContentView`, `DesktopPanelView`, `PreferencesView`, `SetupView`, `SetupModel`, `WhatsNew`, and `Mac/Widget/UsageWidgetView`.
 6. **Tests (`Tests/UsageCoreTests/`)**
    - Add fixtures `gemini_oauth_creds.json` and `gemini_quota_response.json`.
    - Add `GeminiAuthReaderTests`, `GeminiHTTPClientTests`, `GeminiUsageDTOTests`, `GeminiUsageMapperTests`, `GeminiUsageProviderTests`, `GeminiUsageProviderContractTests`, `GeminiUsageLogTests`, and `GeminiRefresherTests`.

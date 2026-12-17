@@ -61,14 +61,17 @@ public enum ProcessRunner {
                         continuation.resume(returning: ProcessOutput(exitCode: nil, output: ""))
                         return
                     }
+                    if captureOutput { try? pipe.fileHandleForWriting.close() }
                     if box.isCancelled, process.isRunning {
                         process.terminate()
                     }
-                    DispatchQueue.global().asyncAfter(deadline: .now() + timeout) {
+                    let timeoutWork = DispatchWorkItem {
                         if process.isRunning { process.terminate() }
                     }
+                    DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: timeoutWork)
                     let data = captureOutput ? pipe.fileHandleForReading.readDataToEndOfFile() : Data()
                     process.waitUntilExit()
+                    timeoutWork.cancel()
                     let code = process.terminationReason == .exit ? process.terminationStatus : nil
                     continuation.resume(returning: ProcessOutput(exitCode: code, output: String(decoding: data, as: UTF8.self)))
                 }

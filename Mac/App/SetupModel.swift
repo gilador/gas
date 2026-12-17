@@ -39,7 +39,7 @@ final class SetupModel: ObservableObject {
         if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
         tasks[provider] = Task {
             await flows[provider]?.setUp()
-            tasks[provider] = nil
+            if !Task.isCancelled { tasks[provider] = nil }
         }
     }
 
@@ -48,7 +48,7 @@ final class SetupModel: ObservableObject {
         if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
         tasks[provider] = Task {
             await flows[provider]?.tryAgain()
-            tasks[provider] = nil
+            if !Task.isCancelled { tasks[provider] = nil }
         }
     }
 

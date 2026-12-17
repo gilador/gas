@@ -103,6 +103,9 @@ final class UsageViewModel: ObservableObject {
     func start() {
         Task {
             await refresh()
+            if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey), accountNames.isEmpty {
+                accountDisplaySettingChanged(enabled: true)
+            }
             #if DEBUG
             raiseDebugLowFuel()
             #endif

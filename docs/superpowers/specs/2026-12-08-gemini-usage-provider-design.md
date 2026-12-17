@@ -41,16 +41,17 @@ Response fields used (everything else ignored):
 
 ## Credentials — read-only
 
-gas reads credentials in priority order:
-1. Antigravity CLI (`agy`) Keychain item (`service: "gemini"`, `account: "antigravity"` via `/usr/bin/security`, supporting `go-keyring-base64:`, `go-keyring-encoded:`, raw JSON, and bare hex output).
-2. Antigravity token file (`~/.gemini/antigravity-cli/antigravity-oauth-token`, or `$ANTIGRAVITY_APP_DATA_DIR/antigravity-oauth-token`).
-3. Gemini CLI OAuth file (`~/.gemini/oauth_creds.json`, respecting `GEMINI_CLI_HOME`).
-4. Gemini CLI Keychain item (`service: "gemini-cli-oauth"`, `account: "main-account"`).
+gas checks token files first and probes Keychain only when no token file exists on disk:
+1. Antigravity token file (`~/.gemini/antigravity-cli/antigravity-oauth-token`, or `$ANTIGRAVITY_APP_DATA_DIR/antigravity-oauth-token`).
+2. Gemini CLI OAuth file (`~/.gemini/oauth_creds.json`, respecting `GEMINI_CLI_HOME`).
+3. Only when neither file exists: Antigravity Keychain (`service: "gemini"`, accounts `"antigravity-unified"` then `"antigravity"`), then Gemini CLI Keychain (`service: "gemini-cli-oauth"`, account `"main-account"`) via `/usr/bin/security` with a 15-second timeout and in-memory denial memory until manual retry.
 
-- **Read-only and minimal.** gas reads only `access_token`, expiry (ISO-8601 or epoch s/ms), and non-secret account identity (`sub`/`email` from `id_token`, `id_token_email`/`email`/`account`, or `active` from `~/.gemini/google_accounts.json` to compute the SHA-256 account fingerprint). It never extracts or stores `refresh_token`, and never writes, refreshes, repairs, or chmods credential stores.
+Within each tier, if an earlier credential is malformed or locally expired, gas tries the next source and picks the first unexpired credential.
+
+- **Read-only and minimal.** gas reads only `access_token`, expiry (ISO-8601 or epoch s/ms), account track, and non-secret account identity (`sub:` / `email:` from `id_token`, `id_token_email`/`email`/`account`, or `active` from `~/.gemini/google_accounts.json` to compute the SHA-256 account fingerprint). Plaintext account email is extracted only when the opt-in "Show signed-in username" toggle is enabled, reusing the auth read during `fetch()`. It never extracts or stores `refresh_token`, and never writes, refreshes, repairs, or chmods credential stores.
 - **File safety.** Reading token files uses hardened file-descriptor checks: regular file owned by the current user, not a symlink (`O_NOFOLLOW`), not group/world-writable (`mode & 0o022 == 0`), bounded size (64 KB), and short retries for mid-rename reads.
 - **Unsupported auth detection.** If no OAuth credentials exist, gas checks `~/.gemini/settings.json` for `gemini-api-key` or `vertex-ai` so API-key users get a clear message.
-- **Account fingerprint.** SHA-256 of the store key + account identity — never of `access_token` or `refresh_token`. Rate-limit waits stay attached to the account across token refreshes and clear only when the Google account changes.
+- **Account fingerprint.** SHA-256 of the store key + normalized account identity (`sub:` or `email:`) — never of `access_token` or `refresh_token`. Returns `nil` when no account identity is present so rate-limit waits and cached project IDs never carry over across accounts.
 
 ## Design
 
@@ -60,7 +61,7 @@ gas reads credentials in priority order:
   - Primary `Gemini Models` group maps 5-hour bucket → `id: "session"` (`"Session (5h)"`) and weekly bucket → `id: "weekly_all"` (`"Weekly"`).
   - Secondary groups (`Claude and GPT models`, `Gemini 4 Argon`) map to `weekly_scoped#<name>` and never override the primary Gemini headline.
   - Non-disabled buckets with a valid `resetTime` and omitted proto3 zero `remainingFraction` map to `0.0` remaining (`100%` used).
-  - When `daily-cloudcode-pa:retrieveUserQuotaSummary` omits the Gemini group, gas falls back to `daily-cloudcode-pa:retrieveUserQuota`, aggregates `gemini-*` models (separating `argon`) by reset horizon (`<= 6h` → `session`, `> 6h` → `weekly_all`), and merges with the remaining summary groups.
+  - When `daily-cloudcode-pa:retrieveUserQuotaSummary` omits the Gemini group, gas falls back to `daily-cloudcode-pa:retrieveUserQuota`, aggregates `gemini-*` models (separating `argon`) by explicit `window`/`bucketId` when present, or by treating a later-resetting bucket for the same model as weekly before falling back to the 6-hour reset horizon, and merges with the remaining summary groups.
 - **Gemini CLI (`cloudcode-pa:retrieveUserQuota`)**:
   - Group buckets with a non-empty `modelId` and finite `remainingFraction` into tiers: `daily_pro` (`"Pro (24h)"`), `daily_flash` (`"Flash (24h)"`), `daily_flash_lite` (`"Flash Lite (24h)"`), or `daily` (`"Daily (Gemini)"`), picking the tightest bucket per tier.
 - `percentUsed` strips IEEE 754 noise (`(((1 - clamped) * 100) * 10_000).rounded() / 10_000`) so exact fractions do not round off by 1%.
@@ -80,5 +81,5 @@ gas reads credentials in priority order:
 
 - `ProviderID.gemini` added to `displayOrder` after `.xai`, **off by default** (`isEnabledByDefault == false`), enabled in Settings → Providers.
 - `ProviderIcon` renders the vector `GeminiIcon` asset (`gemini.svg`) optically balanced with `OpenAIIcon` and `ClaudeIcon`.
-- `CLITool.gemini` prefers `agy` and falls back to `gemini`, installs Gemini CLI via Homebrew or npm only on user click, opens Terminal for interactive sign-in, and checks login status from `FileGeminiAuthReader` without executing the CLI.
+- `CLITool.gemini` prefers `agy` and falls back to `gemini`, opens Google's official install page (`https://github.com/google-gemini/gemini-cli`) instead of running unpinned package managers when missing, opens Terminal for interactive sign-in, and checks login status from `FileGeminiAuthReader` without executing the CLI.
 - Floating panel clips bar fills and the weekly tick to the outer `Capsule()`, draws only the binding fill on Gemini's compact strip to match Codex's clean track, and shows all buckets in the dropdown menu.
