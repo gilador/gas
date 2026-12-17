@@ -1,11 +1,11 @@
 #!/bin/bash
 # One entry point for packaging gas.app into a DMG and/or a PKG installer.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 usage() {
   cat <<'USAGE'
-Usage: scripts/package.sh [dmg|pkg|all] [--identity "<codesign identity or SHA-1>"] [--help]
+Usage: scripts/mac/package.sh [dmg|pkg|all] [--identity "<codesign identity or SHA-1>"] [--help]
 
 Targets (default: all):
   dmg   dist/gas-<version>.dmg — drag-to-/Applications disk image
@@ -67,20 +67,20 @@ if [ "$IDENTITY" = "-" ]; then
   echo "package.sh: signing ad-hoc (no developer name in the signature)" >&2
 fi
 
-APP=$(scripts/build-release.sh)
+APP=$(scripts/mac/build-release.sh)
 
 DMG=""
 PKG=""
 case "$TARGET" in
   dmg)
-    DMG=$(scripts/make-dmg.sh "$APP")
+    DMG=$(scripts/mac/make-dmg.sh "$APP")
     ;;
   pkg)
-    PKG=$(scripts/make-pkg.sh "$APP")
+    PKG=$(scripts/mac/make-pkg.sh "$APP")
     ;;
   all)
-    DMG=$(scripts/make-dmg.sh "$APP")
-    PKG=$(scripts/make-pkg.sh "$APP")
+    DMG=$(scripts/mac/make-dmg.sh "$APP")
+    PKG=$(scripts/mac/make-pkg.sh "$APP")
     ;;
 esac
 

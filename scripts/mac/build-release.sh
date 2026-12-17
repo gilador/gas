@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds a Release gas.app, signs it, and prints the path of the signed bundle.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 DERIVED=build-release
 STAGE=dist/stage
 mkdir -p dist

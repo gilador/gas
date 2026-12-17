@@ -1,7 +1,7 @@
 #!/bin/bash
 # Wraps a Release gas.app in a drag-to-/Applications DMG under dist/. Builds and signs it first, unless an already-built app path is given as $1.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 VERSION=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml | head -1)
 rm -f "dist/gas-$VERSION.dmg"
 if [ $# -ge 1 ]; then
@@ -11,7 +11,7 @@ if [ $# -ge 1 ]; then
   mkdir -p "$STAGE"
   ditto "$APP" "$STAGE/gas.app"
 else
-  APP=$(scripts/build-release.sh)
+  APP=$(scripts/mac/build-release.sh)
   STAGE=dist/stage
 fi
 ln -s /Applications "$STAGE/Applications"

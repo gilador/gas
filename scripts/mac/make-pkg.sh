@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds a .pkg that installs gas.app to /Applications and launches it. Builds and signs the app first, unless an already-built app path is given as $1.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 VERSION=$(sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml | head -1)
 ROOT=dist/pkgroot
 rm -rf "$ROOT" dist/gas-component.pkg "dist/gas-$VERSION.pkg"
@@ -9,7 +9,7 @@ if [ $# -ge 1 ]; then
   APP="$1"
   KEEP_STAGE=1
 else
-  APP=$(scripts/build-release.sh)
+  APP=$(scripts/mac/build-release.sh)
   KEEP_STAGE=0
 fi
 mkdir -p "$ROOT/Applications"
@@ -27,10 +27,10 @@ while plutil -extract "$i" xml1 -o /dev/null dist/component.plist 2>/dev/null; d
 done
 pkgbuild --root "$ROOT" --component-plist dist/component.plist --install-location / \
   --identifier com.gilad.agentusage --version "$VERSION" \
-  --scripts scripts/pkg/scripts dist/gas-component.pkg >/dev/null
+  --scripts scripts/mac/pkg/scripts dist/gas-component.pkg >/dev/null
 rm -f dist/component.plist
-sed "s/version=\"0.1.0\"/version=\"$VERSION\"/" scripts/pkg/distribution.xml > dist/distribution.xml
-productbuild --distribution dist/distribution.xml --resources scripts/pkg/resources \
+sed "s/version=\"0.1.0\"/version=\"$VERSION\"/" scripts/mac/pkg/distribution.xml > dist/distribution.xml
+productbuild --distribution dist/distribution.xml --resources scripts/mac/pkg/resources \
   --package-path dist "dist/gas-$VERSION.pkg" >/dev/null
 if [ "$KEEP_STAGE" = 1 ]; then
   rm -rf "$ROOT" dist/gas-component.pkg dist/distribution.xml
