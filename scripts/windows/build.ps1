@@ -197,6 +197,10 @@ try {
     Write-Host "zip: $zip"
     Write-Host ("size: {0:N0} bytes" -f $size)
     Write-Host "sha256: $hash"
+
+    Step 'building the installer'
+    Invoke-Native { & (Join-Path $PSScriptRoot 'make-installer.ps1') -Source $dist -Version $version -OutDir $distRoot }
+    Assert-Native 'make-installer.ps1'
 } catch {
     Fail $_.Exception.Message
 }

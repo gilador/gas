@@ -109,8 +109,8 @@
 
 **Blocked on:** the owner's decision about how Windows releases are made (spec, open decision 1), with its ADR.
 
-- [ ] **8.1 Installer**: Inno Setup script, per-user, closes and restarts gas, uninstaller removes the `Run` key.
+- [x] **8.1 Installer**: Inno Setup script, per-user, closes and restarts gas, uninstaller removes the `Run` key. Done: `Windows/Installer/gas.iss`, `scripts/windows/make-installer.ps1`, wired into `build.ps1`. Tested with the test build; the real installer is still to be run by hand.
 - [ ] **8.2 Update**: engine update phases; the UI runs the checked installer; Settings → Updates; the update banner.
-- [ ] **8.3 Build scripts**: `scripts/windows/build.ps1` and `package.ps1`, with the PostHog key rule of the Mac build.
+- [ ] **8.3 Build scripts** (`build.ps1` now ends with the installer step; `package.ps1` and the PostHog key rule are open): `scripts/windows/build.ps1` and `package.ps1`, with the PostHog key rule of the Mac build.
 - [ ] **8.4 Release**: the Windows step of the release, the release skill, and the asset check.
 - [ ] **8.5 Docs**: README (Windows install, requirements, how it works), `docs/packaging.md`, AGENTS.md build commands for Windows, ADR 0011 to Accepted.
