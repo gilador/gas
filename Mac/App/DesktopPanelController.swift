@@ -8,7 +8,8 @@ final class DesktopPanelController {
     var setupModel: SetupModel?
 
     private var panel: NSPanel?
-    private let decoration = HolidayDecorationWindow()
+    // Lazy: a hosting view made before the app finishes launching stops the panel from sizing to its content.
+    private lazy var decoration = HolidayDecorationWindow()
     private var moveObserver: NSObjectProtocol?
     private var resizeObserver: NSObjectProtocol?
     private var topRight: NSPoint?
