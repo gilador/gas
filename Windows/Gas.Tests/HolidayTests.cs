@@ -137,14 +137,21 @@ public class HolidayTests
     }
 
     [Fact]
-    public void TheLargestSparkleIsSevenToEightDipAcross()
+    public void TheLargestSparkleIsAboutSixDipAcross()
     {
         var sizes = TrayTests.RunOnSta(() => HolidayArt.Pieces(new PanelModel { Seasonal = SeasonalTheme.Christmas })
             .Where(piece => piece.Kind == HolidayPieceKind.Sparkle)
             .Select(piece => piece.Footprint.Bounds.Width)
             .ToList());
         Assert.Equal(3, sizes.Count);
-        Assert.InRange(sizes.Max(), 7, 8.5);
+        Assert.InRange(sizes.Max(), 7 * HolidayLayout.LayoutScale, 8.5 * HolidayLayout.LayoutScale);
+    }
+
+    [Fact]
+    public void TheHatIsTheSameSizeInBothLayouts()
+    {
+        Assert.Equal(HolidayLayout.Area(false), HolidayLayout.Area(true));
+        Assert.Equal(0.8, HolidayLayout.Scale(false));
     }
 
     [Fact]

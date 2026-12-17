@@ -27,7 +27,7 @@ public static class HolidayLayout
 {
     public const double HatScale = 1.04;
     public const double PartyHatScale = 0.92;
-    public const double HorizontalScale = 0.8;
+    public const double LayoutScale = 0.8;
     public const double Tilt = -20;
     public static readonly Point BrimCenter = new(5, 1);
     public static readonly (Point Center, double Size, double Delay)[] Sparkles =
@@ -42,7 +42,7 @@ public static class HolidayLayout
     public static readonly Rect FullArea = new(-17, -29, 53, 48);
     public const double FrameMilliseconds = 200;
 
-    public static double Scale(bool horizontal) => horizontal ? HorizontalScale : 1;
+    public static double Scale(bool horizontal) => LayoutScale;
 
     public static Rect Area(bool horizontal)
     {
