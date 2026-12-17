@@ -12,7 +12,7 @@ The GitHub repo has immutable releases turned on: once a release is published, n
 - `scripts/mac/release.sh` pushes the version bump, tags that commit `v<version>` and pushes the tag, then creates the release as a **draft** on that tag with the 3 Mac files. It does not publish and does not touch Homebrew.
 - The Windows PC uploads its installer and `.sha256` to the draft (`scripts/windows/publish.ps1 -Tag v<version>`).
 - `scripts/mac/finish-release.sh <version>` checks that the draft has exactly the 5 files and that the local pkg matches its checksum, publishes the draft as the latest release, and points the Homebrew cask at it.
-- Publishing with only the Mac files (`--mac-only`) needs the owner's OK.
+- Publishing with only the Mac files (`--mac-only`) needs the owner's OK. So does a Windows-only release (`--win-only`), which is never marked as the latest, because the latest release must carry the pkg every Mac updates from.
 - The next version counts on from the highest `v*` tag, so a release that is not the latest (for example a Windows-only `v1.0.40`) still uses up its number.
 
 ## Consequences

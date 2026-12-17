@@ -49,4 +49,5 @@ Releases are public: every installed gas offers a new release as an update. Only
 - The script releases `origin/main` only, from a clean working tree. Never release from another branch or with local changes.
 - Steps: dry run → tell the owner the version and the commit and wait for a yes → `release.sh` tags the version bump and makes a draft release with the 3 Mac files (pkg, dmg, `.sha256`) → the Windows PC uploads its 2 files (installer, `.sha256`) to the draft → `finish-release.sh` checks the 5 files, publishes the release as the latest and updates Homebrew → check that the GitHub API reports the new version as the latest with 5 assets.
 - `finish-release.sh --mac-only` publishes without the Windows files. Use it only with the owner's OK.
+- `finish-release.sh --win-only` publishes a draft with only the 2 Windows files, never as the latest release and without Homebrew. Use it only with the owner's OK.
 - Never publish a release by hand, and never delete or re-tag a published release, without the repo owner's OK.

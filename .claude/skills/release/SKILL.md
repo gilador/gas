@@ -39,7 +39,7 @@ Published releases are immutable on GitHub: no file can be added afterwards. So 
    scripts/mac/finish-release.sh <version>
    ```
 
-   It checks that the draft has exactly the 5 files and that `dist/gas-<version>.pkg` matches its `.sha256`, publishes the release as the latest, and points the Homebrew cask at the new `.dmg`. If the Windows files are missing it stops. `--mac-only` publishes with only the 3 Mac files: use it only when the owner says so.
+   It checks that the draft has exactly the 5 files and that `dist/gas-<version>.pkg` matches its `.sha256`, publishes the release as the latest, and points the Homebrew cask at the new `.dmg`. If the Windows files are missing it stops. `--mac-only` publishes with only the 3 Mac files: use it only when the owner says so. `--win-only` publishes a draft with only the 2 Windows files, not as the latest and without Homebrew: use it only when the owner says so.
 
 7. **Check.**
 
