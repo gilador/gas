@@ -41,5 +41,6 @@ A release is public: it creates a GitHub release that every installed gas offers
 
 **If something fails:** the script stops at the first error and says what to do.
 - No admin rights, no new commits, or a dirty tree: fix the cause. Do not work around the check.
+- What's new is not updated: add the entry in a pull request first. Add `--no-whats-new` only when the owner says no feature needs one.
 - The push worked but publishing failed: run `scripts/publish.sh <version>` after the fix.
 - Never delete or re-tag a published release without the repo owner's OK.

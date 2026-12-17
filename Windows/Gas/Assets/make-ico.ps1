@@ -1,7 +1,7 @@
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
 
-$source = Join-Path $PSScriptRoot '..\..\..\App\Assets.xcassets\AppIcon.appiconset'
+$source = Join-Path $PSScriptRoot '..\..\..\Mac\App\Assets.xcassets\AppIcon.appiconset'
 $target = Join-Path $PSScriptRoot 'gas.ico'
 $frames = @(
     @{ Size = 16;  File = 'icon_16x16.png' },

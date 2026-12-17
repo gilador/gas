@@ -17,8 +17,8 @@
 
   <ItemGroup>
     <Resource Include="Assets\gas.ico" />
-    <Resource Include="..\..\App\Assets.xcassets\ClaudeIcon.imageset\claude@3x.png" Link="Assets\claude.png" />
-    <Resource Include="..\..\App\Assets.xcassets\OpenAIIcon.imageset\openai@2x.png" Link="Assets\openai.png" />
+    <Resource Include="..\..\Mac\App\Assets.xcassets\ClaudeIcon.imageset\claude@3x.png" Link="Assets\claude.png" />
+    <Resource Include="..\..\Mac\App\Assets.xcassets\OpenAIIcon.imageset\openai@2x.png" Link="Assets\openai.png" />
   </ItemGroup>
 
   <ItemGroup>

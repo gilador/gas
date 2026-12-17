@@ -19,3 +19,5 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0011](0011-windows-ui-over-a-swift-engine.md) | The Windows app is a C# UI over a Swift engine process | Proposed |
 | [0012](0012-minimized-floating-panel.md) | The floating panel has a minimized mode on Windows | Accepted |
 | [0013](0013-launch-at-login-on-by-default.md) | gas launches at login by default | Accepted |
+| [0014](0014-settings-sidebar-scrolls-one-page.md) | The Settings sidebar scrolls one page, and a clicked item stays highlighted | Accepted |
+| [0015](0015-mac-and-windows-folders.md) | The Mac app and the Windows app live in separate folders | Accepted |

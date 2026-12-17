@@ -78,12 +78,12 @@ final class DesktopPanelController {
             let hosting = NSHostingController(rootView: PreferencesView(viewModel: viewModel,
                                                                        onSetup: { [weak self] in self?.openSetup() },
                                                                        onWhatsNew: { [weak self] in self?.openWhatsNew() }))
-            hosting.sizingOptions = []
+            hosting.sizingOptions = [.minSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "Settings"
-            window.styleMask = [.titled, .closable]
+            window.styleMask = [.titled, .closable, .resizable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 380, height: 640))
+            window.setContentSize(PreferencesView.defaultSize)
             window.center()
             settingsWindow = window
         }

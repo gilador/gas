@@ -16,7 +16,7 @@
 - No usage logic in C#. If a C# file compares a percent to a threshold, formats a reset time or decides when to refresh, it is wrong.
 - No new Swift package dependency.
 - Every `UsageCore` change keeps the Mac behavior: guard Windows code with `#if os(Windows)` and Apple code with `#if canImport(...)`. Do not change a Mac code path to make Windows easier.
-- The Mac app (`App/`, `Widget/`, `project.yml`) is not touched. Public `UsageCore` names that the Mac app uses keep their names.
+- The Mac app (`Mac/App/`, `Mac/Widget/`, `project.yml`) is not touched. Public `UsageCore` names that the Mac app uses keep their names.
 - Build output goes to a local folder, not the network drive: `swift build --scratch-path C:\gas-build\swift`, and `-o C:\gas-build\dotnet` for .NET.
 - AGENTS.md: tests first for Swift logic; no code comments except one short non-obvious WHY; match the code around the change.
 - Do not commit, push or release. The session owner commits after the owner has tested the build.
@@ -56,7 +56,7 @@
 - [ ] **2.1 Package targets.** `UsageEngine` (library), `gas-engine` (program), `UsageEngineTests`.
 - [ ] **2.2 Messages.** Test first: `Codable` types for every message in the spec, with a protocol version. Golden fixtures in `Tests/UsageEngineTests/Fixtures/protocol/`, one file per message type; the C# tests read the same files later.
 - [ ] **2.3 Settings store.** Test first: `settings.json` with typed keys and the Mac defaults (thresholds 65 and 85, panel on, forecast on, reset countdown on, check for updates on, renew Claude token on, provider defaults from `ProviderID.isEnabledByDefault`). Unknown keys survive a rewrite. A corrupt file starts from defaults and is not overwritten until a setting changes.
-- [ ] **2.4 Engine core.** Test first, with stub providers and a fake clock: the refresh tick (5 minutes, 2 when urgent), manual refresh with its debounce, history recording, threshold and low-fuel alerts with saved alert state, next-refresh times, network recovery on `networkChanged`. Port the rules from `App/UsageViewModel.swift` and `App/ThresholdMonitor.swift` one by one.
+- [ ] **2.4 Engine core.** Test first, with stub providers and a fake clock: the refresh tick (5 minutes, 2 when urgent), manual refresh with its debounce, history recording, threshold and low-fuel alerts with saved alert state, next-refresh times, network recovery on `networkChanged`. Port the rules from `Mac/App/UsageViewModel.swift` and `Mac/App/ThresholdMonitor.swift` one by one.
 - [ ] **2.5 State builder.** Test first: board + history + settings → `state`, with all display text from the `UsageCore` formatters. The leak test from the spec lives here.
 - [ ] **2.6 Program.** `main.swift`: read lines from stdin, write lines to stdout, flush after each, exit on EOF. Nothing but protocol lines on stdout; log lines go to the in-memory buffer.
 - [ ] **2.7 Runtime packaging.** Find out whether the engine can link the Swift runtime statically. If not, list the DLLs to ship.
