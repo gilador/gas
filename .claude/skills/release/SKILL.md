@@ -27,7 +27,7 @@ A release is public: it creates a GitHub release that every installed gas offers
    curl -fsS https://api.github.com/repos/gilador/gas/releases/latest | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['tag_name'], [a['name'] for a in d['assets']])"
    ```
 
-   The tag must be the new version, with 3 assets.
+   The tag must be the new version, with 3 assets. The Windows PC then adds its installer and `.sha256`, which brings it to 5; the release is not complete until it has them.
 
    And the Homebrew cask points at it:
 
