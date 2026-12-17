@@ -294,6 +294,32 @@ internal static class DebugSelfTest
 
         panel.Pin(null);
         panel.Update(session.State);
+        await Task.Delay(300);
+        var forced = Environment.GetEnvironmentVariable("GAS_DEBUG_THEME");
+        var engineTheme = session.State?.Panel.SeasonalTheme;
+        var wanted = forced?.ToLowerInvariant() switch
+        {
+            "christmas" => "christmas",
+            "newyear" => "newYear",
+            "none" => null,
+            _ => engineTheme,
+        };
+        var greeting = wanted switch { "christmas" => "holiday-christmas", "newYear" => "holiday-newyear", _ => "sidebar" };
+        bool Decorated() => holiday.Window?.IsVisible == true;
+        string FirstItem() => session.State?.WhatsNew.Items.FirstOrDefault()?.Icon ?? "-";
+        Report("engine", engineTheme == wanted && Decorated() == (engineTheme is not null) && FirstItem() == greeting,
+            $"forced={forced ?? "-"} engineTheme={engineTheme ?? "none"} decorationVisible={Decorated()} whatsNewFirst={FirstItem()}");
+        var decoration = SettingValues.Bool(session.State?.Settings, SettingKeys.HolidayDecoration, true);
+        tray.Settings.SetBool(SettingKeys.HolidayDecoration, false);
+        var off = await Until(() => !SettingValues.Bool(session.State?.Settings, SettingKeys.HolidayDecoration, true), TimeSpan.FromSeconds(5));
+        await Task.Delay(300);
+        Report("engine switch off", off && session.State?.Panel.SeasonalTheme is null && !Decorated() && !holiday.Animating && FirstItem() == greeting,
+            $"echoed={off} engineTheme={session.State?.Panel.SeasonalTheme ?? "none"} decorationVisible={Decorated()} animating={holiday.Animating} whatsNewFirst={FirstItem()}");
+        tray.Settings.SetBool(SettingKeys.HolidayDecoration, decoration);
+        var on = await Until(() => SettingValues.Bool(session.State?.Settings, SettingKeys.HolidayDecoration, !decoration) == decoration, TimeSpan.FromSeconds(5));
+        await Task.Delay(300);
+        Report("engine switch on", on && session.State?.Panel.SeasonalTheme == engineTheme && Decorated() == (engineTheme is not null),
+            $"echoed={on} engineTheme={session.State?.Panel.SeasonalTheme ?? "none"} decorationVisible={Decorated()}");
         UiLog.Write($"selftest: holiday failures={failures}");
         UiLog.Write("selftest: done");
         tray.Quit();

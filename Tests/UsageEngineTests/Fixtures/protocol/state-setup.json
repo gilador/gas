@@ -32,6 +32,9 @@
   "footerText" : "Updated now · Next refresh in 5 mins",
   "generatedAt" : "2026-12-16T12:00:00Z",
   "loading" : false,
+  "panel" : {
+
+  },
   "providers" : [
     {
       "ageText" : "now",
@@ -111,6 +114,7 @@
     "criticalThreshold" : 85,
     "desktopPanelOriginX" : null,
     "desktopPanelOriginY" : null,
+    "holidayDecoration" : true,
     "launchAtLogin" : true,
     "panelExtended" : false,
     "panelHorizontal" : false,
@@ -219,9 +223,14 @@
         "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
         "icon" : "login",
         "title" : "Launch at login"
+      },
+      {
+        "detail" : "gas tells you when a new version is out and installs it for you.",
+        "icon" : "update",
+        "title" : "Updates"
       }
     ],
-    "revision" : 3,
+    "revision" : 4,
     "title" : "What's new in gas",
     "unseen" : false
   }

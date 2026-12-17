@@ -1,6 +1,6 @@
 # 0012. The floating panel has a minimized mode on Windows
 
-- **Status:** Accepted
+- **Status:** Accepted; the "Windows only" part is changed by [ADR 0019](0019-minimized-panel-on-the-mac.md)
 - **Date:** 2026-12-16
 
 ## Context

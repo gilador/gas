@@ -14,6 +14,8 @@ public class HolidayTests
 
     private static StateMessage Own(string name) => (StateMessage)MessageDecoder.TryDecode(Fixtures.Own(name))!;
 
+    private static StateMessage EngineState(string name) => (StateMessage)MessageDecoder.TryDecode(Fixtures.Line(name))!;
+
     private static StateMessage WithTheme(JsonNode? theme)
     {
         var json = JsonNode.Parse(Fixtures.Read("state-healthy.json"))!.AsObject();
@@ -36,6 +38,7 @@ public class HolidayTests
         Assert.Equal("newYear", Own("state-newyear.json").Panel.SeasonalTheme);
         Assert.Equal(SeasonalTheme.Christmas, SeasonalThemes.Parse(Own("state-christmas.json").Panel.SeasonalTheme));
         Assert.Equal(SeasonalTheme.NewYear, SeasonalThemes.Parse(Own("state-newyear.json").Panel.SeasonalTheme));
+        Assert.Equal(SeasonalTheme.Christmas, PanelModel.Build(EngineState("state-christmas.json"), ThemePalette.Dark).Seasonal);
     }
 
     [Fact]
@@ -67,9 +70,10 @@ public class HolidayTests
     {
         Assert.Equal("holidayDecoration", SettingKeys.HolidayDecoration);
         var model = new Settings.SettingsModel(_ => { }, () => DateTimeOffset.UtcNow, (_, _) => { });
-        model.Accept(Healthy());
-        Assert.False(model.Has(SettingKeys.HolidayDecoration));
         Assert.True(model.Bool(SettingKeys.HolidayDecoration, true));
+        model.Accept(Healthy());
+        Assert.True(model.Has(SettingKeys.HolidayDecoration));
+        Assert.True(model.Bool(SettingKeys.HolidayDecoration, false));
     }
 
     [Fact]

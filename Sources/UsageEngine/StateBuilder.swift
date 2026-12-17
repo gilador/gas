@@ -29,13 +29,14 @@ public struct StateInput {
     public var whatsNew: WhatsNewInput
     public var setup: SetupInput?
     public var update: UpdateInput
+    public var seasonOverride: SeasonOverride?
 
     public init(now: Date, board: UsageBoard, history: UsageHistory, settings: SettingsStore,
                 nextRefresh: [ProviderID: Date] = [:], manualDebounceEnd: Date? = nil, inFlight: Bool = false,
                 alerts: [ProviderID: ActiveAlert] = [:], alertsEndAt: Date? = nil,
                 calendar: Calendar = .current, platform: EnginePlatform = .current,
                 whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil,
-                update: UpdateInput = UpdateInput()) {
+                update: UpdateInput = UpdateInput(), seasonOverride: SeasonOverride? = nil) {
         self.now = now
         self.board = board
         self.history = history
@@ -50,6 +51,7 @@ public struct StateInput {
         self.whatsNew = whatsNew
         self.setup = setup
         self.update = update
+        self.seasonOverride = seasonOverride
     }
 }
 
@@ -74,7 +76,8 @@ public enum StateBuilder {
         let enabled = settings.enabledProviders
         let setup = input.setup.map { SetupRows.block($0, settings: settings, platform: input.platform,
                                                        now: input.now, calendar: input.calendar) }
-        let whatsNew = WhatsNewNotes.state(settings: settings, input: input.whatsNew)
+        let season = SeasonOverride.theme(now: input.now, calendar: input.calendar, override: input.seasonOverride)
+        let whatsNew = WhatsNewNotes.state(settings: settings, input: input.whatsNew, season: season)
         let update = UpdateTexts.state(input.update.phase, installed: input.update.installedVersion)
         return StateMessage(
             generatedAt: input.now,
@@ -96,7 +99,8 @@ public enum StateBuilder {
             setup: setup,
             firstRun: firstRun(input: input, setup: setup),
             whatsNew: whatsNew,
-            update: update)
+            update: update,
+            panel: FloatingPanelState(seasonalTheme: settings.showsHolidayDecoration ? season : nil))
     }
 
     /// Present until the UI reports that it handled the first launch (`setupShown`).
@@ -153,7 +157,7 @@ public enum StateBuilder {
             sessionLimitId: snapshot.sessionLimit.map { Sanitizer.label($0.id) },
             weeklyLimitId: snapshot.weeklyLimit.map { Sanitizer.label($0.id) },
             scopedLimitId: snapshot.scopedLimit.map { Sanitizer.label($0.id) },
-            panel: panel(snapshot, mode: mode, lowFuelText: lowFuelText),
+            panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, now: now),
             lowFuel: lowFuelTime != nil,
             lowFuelText: lowFuelText,
             alert: input.alerts[snapshot.provider].map(alert),
@@ -263,20 +267,21 @@ public enum StateBuilder {
 
     // MARK: panel
 
-    static func panel(_ snapshot: UsageSnapshot, mode: UsageDisplay, lowFuelText: String?) -> PanelState {
+    static func panel(_ snapshot: UsageSnapshot, mode: UsageDisplay, lowFuelTime: Date?, now: Date) -> PanelState {
         let headline = snapshot.headlineLimit
         let pair = [snapshot.sessionLimit, snapshot.weeklyLimit].compactMap { $0 }
         let layered = (pair.isEmpty ? [headline].compactMap { $0 } : pair)
             .sorted { mode.fraction(for: $0) > mode.fraction(for: $1) }
         let slots = pair.isEmpty ? [headline].compactMap { $0 } : pair
         let percentText = headline.map { "\(mode.percent(for: $0))%" } ?? "—"
+        let minimized = MinimizedNumber(percentText: percentText, lowFuelTime: lowFuelTime, now: now)
         return PanelState(
             percentText: percentText,
             backLimitId: layered.count > 1 ? Sanitizer.label(layered[0].id) : nil,
             frontLimitId: (layered.count > 1 ? layered[1] : layered.first).map { Sanitizer.label($0.id) },
             doubleBarLimitIds: slots.map { Sanitizer.label($0.id) },
-            minimizedText: lowFuelText ?? percentText,
-            minimizedLowFuel: lowFuelText != nil)
+            minimizedText: minimized.text,
+            minimizedLowFuel: minimized.lowFuel)
     }
 
     static func alert(_ alert: ActiveAlert) -> ProviderAlert {

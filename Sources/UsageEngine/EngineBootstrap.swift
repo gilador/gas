@@ -36,7 +36,8 @@ public enum EngineBootstrap {
             },
             setupBackend: backend,
             whatsNewForced: WhatsNewNotes.forcedUnseen(environment: environment),
-            updates: updateServices(options: options, environment: environment)))
+            updates: updateServices(options: options, environment: environment),
+            seasonOverride: SeasonOverride.debug(environment: environment)))
     }
 
     /// Demo mode never goes to the network, so it finds no release unless the debug release is set.

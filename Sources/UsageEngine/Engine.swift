@@ -22,6 +22,7 @@ public struct EngineDependencies {
     public var fileWriter: FileWriter
     public var whatsNewForced: Bool
     public var updates: UpdateServices
+    public var seasonOverride: SeasonOverride?
 
     public init(providers: [any UsageProvider], store: SnapshotStore?, settings: SettingsStore,
                 alertStore: AlertStateStore?, clock: @escaping @Sendable () -> Date = { Date() },
@@ -34,7 +35,7 @@ public struct EngineDependencies {
                     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 },
                 fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false,
-                updates: UpdateServices = .disabled) {
+                updates: UpdateServices = .disabled, seasonOverride: SeasonOverride? = nil) {
         self.providers = providers
         self.store = store
         self.settings = settings
@@ -51,6 +52,7 @@ public struct EngineDependencies {
         self.fileWriter = fileWriter
         self.whatsNewForced = whatsNewForced
         self.updates = updates
+        self.seasonOverride = seasonOverride
     }
 
     public static var currentOSVersion: String {
@@ -101,6 +103,7 @@ public actor Engine {
     private var updateCheck: Task<Void, Never>?
     private var updateInstall: Task<Void, Never>?
     private var installingSince: Date?
+    private var nextSeasonChange: Date
 
     public init(_ dependencies: EngineDependencies) {
         self.dependencies = dependencies
@@ -118,6 +121,7 @@ public actor Engine {
         self.updatePhase = dependencies.updates.initialPhase
         self.updateSchedule = UpdateSchedule(start: start)
         if case .installing = dependencies.updates.initialPhase { installingSince = start }
+        self.nextSeasonChange = SeasonalTheme.nextChange(after: start, calendar: dependencies.calendar)
     }
 
     static func updatesFolder(_ settings: SettingsStore) -> URL {
@@ -210,6 +214,10 @@ public actor Engine {
         if setupBoard.version != emittedSetupVersion { changed = true }
         if updateSchedule.due(now) { checkForUpdate(manual: false) }
         if installerTimedOut(now: now) { changed = true }
+        if now >= nextSeasonChange {
+            nextSeasonChange = SeasonalTheme.nextChange(after: now, calendar: dependencies.calendar)
+            changed = true
+        }
         if changed || lastStateAt.map({ now.timeIntervalSince($0) >= Self.heartbeat }) ?? true {
             emitState()
         }
@@ -702,7 +710,8 @@ public actor Engine {
                                              platform: dependencies.platform,
                                              whatsNew: WhatsNewInput(freshInstall: freshInstall, forcedUnseen: whatsNewForced),
                                              setup: setupInput,
-                                             update: UpdateInput(phase: updatePhase, installedVersion: dependencies.appVersion)))
+                                             update: UpdateInput(phase: updatePhase, installedVersion: dependencies.appVersion),
+                                             seasonOverride: dependencies.seasonOverride))
     }
 
     private func emitState() {

@@ -19,6 +19,7 @@ public static class WhatsNewGlyphs
         ["sidebar"] = "",
         ["panel"] = "",
         ["login"] = "",
+        ["update"] = "",
         ["holiday"] = "",
         ["holiday-christmas"] = "",
         ["holiday-newyear"] = "",

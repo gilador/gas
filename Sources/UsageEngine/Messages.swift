@@ -61,6 +61,11 @@ public struct StateMessage: Codable, Equatable, Sendable {
     public var firstRun: FirstRunState?
     public var whatsNew: WhatsNewState
     public var update: UpdateState
+    public var panel: FloatingPanelState
+}
+
+public struct FloatingPanelState: Codable, Equatable, Sendable {
+    public var seasonalTheme: SeasonalTheme?
 }
 
 public struct UpdateState: Codable, Equatable, Sendable {

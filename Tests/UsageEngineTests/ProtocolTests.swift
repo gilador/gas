@@ -99,6 +99,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testSetupStateFixture() throws { try check(.state(ProtocolFixtures.setupState), "state-setup.json") }
     func testSetupBusyStateFixture() throws { try check(.state(ProtocolFixtures.setupBusyState), "state-setup-busy.json") }
     func testGrokStateFixture() throws { try check(.state(ProtocolFixtures.grokState), "state-grok.json") }
+    func testChristmasStateFixture() throws { try check(.state(ProtocolFixtures.christmasState), "state-christmas.json") }
     func testUpdateFixtures() throws {
         try check(.state(ProtocolFixtures.updateAvailableState), "state-update-available.json")
         try check(.state(ProtocolFixtures.updateDownloadingState), "state-update-downloading.json")
@@ -182,11 +183,22 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["sidebar", "panel", "login"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["sidebar", "panel", "login", "update"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 4)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.setupBusyState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.grokState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.grokState.tray.dot, false)
+    }
+
+    func testOnlyTheChristmasFixtureHasASeason() {
+        let christmas = ProtocolFixtures.christmasState
+        XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "sidebar", "panel", "login", "update"])
+        XCTAssertEqual(christmas.whatsNew.unseen, true)
+        for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
+            XCTAssertNil(state.panel.seasonalTheme)
+        }
     }
 
     func testTheGrokStateOnWindowsHasThreeProvidersAndAnXAISetupRow() {
@@ -332,6 +344,19 @@ enum ProtocolFixtures {
             alerts: [.openai: ActiveAlert(start: now, critical: true, lowFuel: true)],
             alertsEndAt: now.addingTimeInterval(AlertBlink.duration),
             calendar: utcCalendar, platform: .macos, update: idleUpdate))
+    }
+
+    static var christmasState: StateMessage {
+        let christmasEve = ISO8601DateFormatter().date(from: "2026-12-24T12:00:00Z")!
+        let claude = UsageSnapshot(provider: .claude, fetchedAt: christmasEve.addingTimeInterval(-120), limits: [
+            makeLimit("session", "Session (5h)", 28, resetsAt: christmasEve.addingTimeInterval(3 * 3600)),
+            makeLimit("weekly_all", "Weekly", 41, resetsAt: christmasEve.addingTimeInterval(5 * 86_400))
+        ], status: .ok)
+        return StateBuilder.build(StateInput(
+            now: christmasEve, board: UsageBoard(snapshots: [claude]), history: UsageHistory(),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: 3),
+            nextRefresh: [.claude: christmasEve.addingTimeInterval(180)],
+            calendar: utcCalendar, platform: .windows, update: idleUpdate))
     }
 
     static let idleUpdate = UpdateInput(installedVersion: "1.0.40")

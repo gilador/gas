@@ -128,7 +128,7 @@ struct EngineHarness {
     init(providers: [any UsageProvider], clock: TestClock = TestClock(), folder: URL = temporaryDirectory(),
          platform: EnginePlatform = .windows, setupBackend: any SetupBackend = UnsupportedSetupBackend(),
          writer: FileWriter = FileWriter(), whatsNewForced: Bool = false, updates: UpdateServices = .disabled,
-         configure: (inout SettingsStore) -> Void = { _ in }) {
+         seasonOverride: SeasonOverride? = nil, configure: (inout SettingsStore) -> Void = { _ in }) {
         self.clock = clock
         self.sink = RecordingSink()
         self.folder = folder
@@ -144,7 +144,8 @@ struct EngineHarness {
                                            credentialFiles: { [CredentialFileSummary(client: "Claude Code", path: "~/.claude/.credentials.json", exists: false)] },
                                            setupBackend: setupBackend,
                                            setupSleep: { [clock] seconds in clock.advance(seconds) },
-                                           fileWriter: writer, whatsNewForced: whatsNewForced, updates: updates))
+                                           fileWriter: writer, whatsNewForced: whatsNewForced, updates: updates,
+                                           seasonOverride: seasonOverride))
     }
 
     func start() async {

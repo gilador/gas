@@ -16,6 +16,7 @@ gas-engine.exe [--state-dir <folder>] [--app-version <version>]
 | `--app-version <v>` | Shown in `hello` and in diagnostics. Default `dev`. |
 | `GAS_DEBUG_DEMO` (env, any non-empty value) | Demo mode: canned numbers, no network, no sign-in files read, no board, history or alert state written. Its settings go to a `demo` folder inside the state folder, so the real `settings.json` is never read or changed. For UI work and screenshots only. |
 | `GAS_DEBUG_WHATSNEW` (env, any non-empty value) | Debug builds only: `whatsNew.unseen` is true at start, whatever is stored, until `whatsNewSeen`. For testing and screenshots. A release engine ignores it. |
+| `GAS_DEBUG_THEME` (env, `christmas`, `newyear` or `none`) | Debug builds only: forces the season instead of the date, for `panel.seasonalTheme` (still off while `holidayDecoration` is off) and the seasonal What's new item. Any other value is ignored. A release engine ignores it. |
 | `GAS_DEBUG_UPDATE` (env, `<version>` or `<version>:<phase>`) | Debug builds only, for the self-test and screenshots: update checks find a made-up release of that version without any network, and a download of it always fails (`Update failed: the download did not finish`); nothing is ever run. With `:available`, `:downloading`, `:installing` or `:failed` the engine starts in that phase. Any other value is ignored. A release engine ignores it. Example: `GAS_DEBUG_UPDATE=9.9.9:available`. |
 | `ANTHROPIC_BASE_URL`, `CHATGPT_BASE_URL` (env) | Debug builds only, for development: an `https` URL, or `http` to `127.0.0.1` or `localhost`. Anything else is ignored. A release engine ignores both and always uses the fixed HTTPS endpoints (ADR 0004). |
 
@@ -38,7 +39,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 - Dates are ISO 8601 strings in UTC, for example `2026-12-16T12:00:00Z`.
 - A field whose value is absent is left out (read a missing field as `null`).
 
-Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `state-update-available.json`, `state-update-downloading.json`, `state-update-installing.json`, `state-update-failed.json`, `state-update-check-failed.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json` and `update-check.json`, `update-install.json`, `update-later.json`) for the UI's commands). Regenerate them with `GAS_UPDATE_FIXTURES=1 swift test --filter UsageEngineTests.ProtocolFixtureTests`. The Swift tests check them, so the C# tests can trust them.
+Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `state-christmas.json`, `state-update-available.json`, `state-update-downloading.json`, `state-update-installing.json`, `state-update-failed.json`, `state-update-check-failed.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json` and `update-check.json`, `update-install.json`, `update-later.json`) for the UI's commands). Regenerate them with `GAS_UPDATE_FIXTURES=1 swift test --filter UsageEngineTests.ProtocolFixtureTests`. The Swift tests check them, so the C# tests can trust them.
 
 ## Engine → UI
 
@@ -84,7 +85,7 @@ The whole picture. Draw from the latest `state` only.
 | `firstRun` | object? | Present until the UI sends `setSetting setupShown true`. See First run. |
 | `whatsNew` | object | What's new. See below. An older engine leaves it out: read that as nothing unseen and no items. |
 | `update` | object | Update checks. See below. An older engine leaves it out: read that as phase `idle`, no dot and no banner. |
-| `panel` | object? | The floating panel as a whole. See below. An older engine leaves it out: read that as no theme. |
+| `panel` | object | The floating panel as a whole. See below. Always sent, `{}` without a theme; an older engine leaves it out: read that as no theme. |
 
 #### `providers[]`
 
@@ -152,7 +153,7 @@ The whole picture. Draw from the latest `state` only.
 
 | Field | Type | Meaning |
 |---|---|---|
-| `seasonalTheme` | string? | The holiday decoration on the panel's top-left corner: `christmas` (a Santa hat), `newYear` (a party hat), or absent or null for none. The engine decides the dates and leaves it out while `holidayDecoration` is off; the UI never looks at the clock. A value the UI does not know means none. The engine sends a new `state` at midnight, so following `state` is enough. |
+| `seasonalTheme` | string? | The holiday decoration on the panel's top-left corner: `christmas` (a Santa hat), `newYear` (a party hat), or absent or null for none. The engine decides it with `SeasonalTheme` from `UsageCore` and the user's local calendar, and leaves it out while `holidayDecoration` is off; the UI never looks at the clock. A value the UI does not know means none. The engine sends a new `state` at local midnight, so following `state` is enough. Example: `"panel":{"seasonalTheme":"christmas"}`. |
 
 #### `setup`
 
@@ -190,8 +191,10 @@ The engine owns the Windows list and decides when it is unseen; the UI only draw
 |---|---|---|
 | `unseen` | bool | Show the "What's new" row in the popup and the dot. |
 | `title` | string | `What's new in gas`. |
-| `revision` | int | The revision of these notes. Now `3`. |
-| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `revision` | int | The revision of these notes. Now `4`. |
+| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`, `update`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+
+In season the first item greets it: `Merry Christmas 🎄` (`holiday-christmas`) or `Happy New Year 🎉` (`holiday-newyear`), with the detail `A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.` It follows the same theme as `panel.seasonalTheme` but not the `holidayDecoration` switch, as on the Mac. Out of season it is left out. Then `Settings sidebar`, `Minimized panel`, `Launch at login` and `Updates`.
 
 The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Mac key). `setSetting` cannot change it; only `whatsNewSeen` and the first-run rule do. `unseen` follows `WhatsNewDecision`: a fresh install (the engine started with `setupShown` false) never shows the notes, and when `setupShown` turns true in that run the engine stores the current revision as seen. An install that already had `setupShown` true shows them while nothing is stored or the stored revision is lower.
 
