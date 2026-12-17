@@ -1,6 +1,6 @@
 import Foundation
 
-public enum SeasonalTheme: String, Sendable {
+public enum SeasonalTheme: String, Codable, Sendable {
     case christmas
     case newYear
 

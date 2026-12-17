@@ -11,6 +11,7 @@ public struct SnapshotStore {
         self.historyURL = containerURL.appendingPathComponent("usage_history.json")
     }
 
+    #if canImport(Darwin)
     public init(appGroupID: String) {
         let fm = FileManager.default
         let container = fm.containerURL(forSecurityApplicationGroupIdentifier: appGroupID)
@@ -18,6 +19,7 @@ public struct SnapshotStore {
         try? fm.createDirectory(at: container, withIntermediateDirectories: true)
         self.init(containerURL: container)
     }
+    #endif
 
     public func save(_ board: UsageBoard) throws {
         try encode(board, to: fileURL)

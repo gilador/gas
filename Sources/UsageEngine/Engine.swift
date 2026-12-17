@@ -1,0 +1,735 @@
+import Foundation
+import UsageCore
+
+public protocol MessageSink: Sendable {
+    func send(_ message: OutboundMessage)
+}
+
+public struct EngineDependencies {
+    public var providers: [any UsageProvider]
+    public var store: SnapshotStore?
+    public var settings: SettingsStore
+    public var alertStore: AlertStateStore?
+    public var clock: @Sendable () -> Date
+    public var sink: any MessageSink
+    public var appVersion: String
+    public var platform: EnginePlatform
+    public var osVersion: String
+    public var calendar: Calendar
+    public var credentialFiles: @Sendable () -> [CredentialFileSummary]
+    public var setupBackend: any SetupBackend
+    public var setupSleep: @Sendable (TimeInterval) async -> Void
+    public var fileWriter: FileWriter
+    public var whatsNewForced: Bool
+    public var updates: UpdateServices
+    public var seasonOverride: SeasonOverride?
+
+    public init(providers: [any UsageProvider], store: SnapshotStore?, settings: SettingsStore,
+                alertStore: AlertStateStore?, clock: @escaping @Sendable () -> Date = { Date() },
+                sink: any MessageSink, appVersion: String, platform: EnginePlatform = .current,
+                osVersion: String = EngineDependencies.currentOSVersion,
+                calendar: Calendar = .current,
+                credentialFiles: @escaping @Sendable () -> [CredentialFileSummary] = { [] },
+                setupBackend: any SetupBackend = UnsupportedSetupBackend(),
+                setupSleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
+                    try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+                },
+                fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false,
+                updates: UpdateServices = .disabled, seasonOverride: SeasonOverride? = nil) {
+        self.providers = providers
+        self.store = store
+        self.settings = settings
+        self.alertStore = alertStore
+        self.clock = clock
+        self.sink = sink
+        self.appVersion = appVersion
+        self.platform = platform
+        self.osVersion = osVersion
+        self.calendar = calendar
+        self.credentialFiles = credentialFiles
+        self.setupBackend = setupBackend
+        self.setupSleep = setupSleep
+        self.fileWriter = fileWriter
+        self.whatsNewForced = whatsNewForced
+        self.updates = updates
+        self.seasonOverride = seasonOverride
+    }
+
+    public static var currentOSVersion: String {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        return "\(version.majorVersion).\(version.minorVersion).\(version.patchVersion)"
+    }
+}
+
+/// What the Mac app's `UsageViewModel`, `ThresholdMonitor` and `AlertCenter` do, without a UI.
+public actor Engine {
+    public static let tick: TimeInterval = 5 * 60
+    public static let urgentTick: TimeInterval = 120
+    public static let heartbeat: TimeInterval = 60
+    public static let saveRetry: TimeInterval = 30
+
+    private let dependencies: EngineDependencies
+    private var settings: SettingsStore
+    private var board: UsageBoard
+    private var history: UsageHistory
+    private var alertState: NotificationState
+    private(set) var nextTick: Date
+    private(set) var tickInterval: TimeInterval = Engine.tick
+    private var urgent: Set<ProviderID> = []
+    private var inFlight: Task<Void, Never>?
+    private var wasConnected = true
+    private var recoveryPending: [ProviderID]?
+    private var recovering: Set<ProviderID> = []
+    private var alerts: [ProviderID: ActiveAlert] = [:]
+    private var alertsEndAt: Date?
+    private var lastStateAt: Date?
+    private var lastManualAllowed = true
+    private let setupBoard = SetupBoard()
+    private var setupCenterTask: Task<SetupCenter, Never>?
+    private var setupTasks: [UUID: Task<Void, Never>] = [:]
+    private var emittedSetupVersion = 0
+    private var openSetupRequest = 0
+    private var firstRunReady = false
+    private let freshInstall: Bool
+    private var whatsNewForced: Bool
+    private var alertSave = SaveStatus("alert state")
+    private var boardSave = SaveStatus("usage board")
+    private var historySave = SaveStatus("usage history")
+    private var nextSaveRetry = Date.distantPast
+    private let installedVersion: AppVersion?
+    private let updateDownloader: UpdateDownloader
+    private var updatePhase: UpdatePhase
+    private var updateSchedule: UpdateSchedule
+    private var updateCheck: Task<Void, Never>?
+    private var updateInstall: Task<Void, Never>?
+    private var installingSince: Date?
+    private var nextSeasonChange: Date
+
+    public init(_ dependencies: EngineDependencies) {
+        self.dependencies = dependencies
+        self.settings = dependencies.settings
+        self.board = dependencies.store?.load() ?? UsageBoard()
+        self.history = dependencies.store?.loadHistory() ?? UsageHistory()
+        self.alertState = dependencies.alertStore?.load() ?? NotificationState()
+        self.nextTick = dependencies.clock().addingTimeInterval(Engine.tick)
+        self.freshInstall = !dependencies.settings.bool(SettingKey.setupShown)
+        self.whatsNewForced = dependencies.whatsNewForced
+        let start = dependencies.clock()
+        self.installedVersion = AppVersion(dependencies.appVersion) ?? dependencies.updates.fallbackInstalled
+        self.updateDownloader = UpdateDownloader(directory: Self.updatesFolder(dependencies.settings), platform: .windows,
+                                                 fetch: dependencies.updates.fetch)
+        self.updatePhase = dependencies.updates.initialPhase
+        self.updateSchedule = UpdateSchedule(start: start)
+        if case .installing = dependencies.updates.initialPhase { installingSince = start }
+        self.nextSeasonChange = SeasonalTheme.nextChange(after: start, calendar: dependencies.calendar)
+    }
+
+    static func updatesFolder(_ settings: SettingsStore) -> URL {
+        settings.fileURL.deletingLastPathComponent().appendingPathComponent(UpdateSettings.folderName, isDirectory: true)
+    }
+
+    private var now: Date { dependencies.clock() }
+
+    private var providers: [any UsageProvider] {
+        dependencies.providers.filter { settings.providers.contains($0.id) }
+    }
+
+    private var enabledProviders: [any UsageProvider] {
+        providers.filter { settings.isEnabled($0.id) }
+    }
+
+    private var activeUrgent: Set<ProviderID> {
+        settings.showsTimeToEmpty ? urgent : []
+    }
+
+    // MARK: lifecycle
+
+    public func start() {
+        send(.hello(HelloMessage(engineVersion: dependencies.appVersion, platform: dependencies.platform.rawValue)))
+        UpdateFolder.empty(Self.updatesFolder(settings))
+        scheduleTimer()
+        emitState()
+        let first = startRefresh(manual: false)
+        if !settings.bool(SettingKey.setupShown) { launch(.firstRun(first)) }
+    }
+
+    /// Returns false when the engine should stop.
+    public func handle(line: String) -> Bool {
+        guard let message = MessageCodec.decodeInbound(line) else {
+            UsageLog.note("engine ignored a line it could not read")
+            return true
+        }
+        return handle(message)
+    }
+
+    @discardableResult
+    public func handle(_ message: InboundMessage) -> Bool {
+        switch message {
+        case .quit:
+            return false
+        case .refresh:
+            startRefresh(manual: true)
+        case .setSetting(let key, let value):
+            applySetting(key, value)
+        case .setProviderEnabled(let provider, let enabled):
+            applySetting(SettingKey.providerEnabled(provider), .bool(enabled))
+        case .copyDiagnostics:
+            send(.diagnostics(DiagnosticsMessage(text: diagnosticsReport())))
+        case .menuOpened:
+            break
+        case .networkChanged(let connected):
+            networkChanged(connected: connected)
+        case .setupInspect:
+            launch(.inspect(settings.providers))
+        case .setup(let provider, let action):
+            setup(provider, action)
+        case .signIn(let provider):
+            if settings.providers.contains(provider) { launch(.signIn(provider)) }
+        case .whatsNewSeen:
+            whatsNewForced = false
+            settings.markWhatsNewSeen(WhatsNewNotes.revision)
+        case .update(let action):
+            update(action)
+        }
+        emitState()
+        return true
+    }
+
+    /// Runs whatever is due: the refresh tick, network recovery, alert expiry and the once-a-minute state.
+    public func poll() {
+        let now = self.now
+        var changed = false
+        if let end = alertsEndAt, now >= end {
+            alerts.removeAll()
+            alertsEndAt = nil
+            changed = true
+        }
+        if now >= nextTick {
+            nextTick = now.addingTimeInterval(tickInterval)
+            startRefresh(manual: false)
+        }
+        if recoveryStep(now: now) { changed = true }
+        retryFailedSaves(now: now)
+        if lastManualAllowed != (manualDebounceEnd(now: now) == nil) { changed = true }
+        if setupBoard.version != emittedSetupVersion { changed = true }
+        if updateSchedule.due(now) { checkForUpdate(manual: false) }
+        if installerTimedOut(now: now) { changed = true }
+        if now >= nextSeasonChange {
+            nextSeasonChange = SeasonalTheme.nextChange(after: now, calendar: dependencies.calendar)
+            changed = true
+        }
+        if changed || lastStateAt.map({ now.timeIntervalSince($0) >= Self.heartbeat }) ?? true {
+            emitState()
+        }
+    }
+
+    public func waitForIdle() async {
+        while true {
+            if let task = inFlight {
+                await task.value
+            } else if let task = setupTasks.values.first {
+                await task.value
+            } else if let task = updateCheck ?? updateInstall {
+                await task.value
+            } else {
+                break
+            }
+        }
+        setupChanged()
+    }
+
+    // MARK: refresh
+
+    @discardableResult
+    private func startRefresh(manual: Bool) -> Task<Void, Never> {
+        if let inFlight { return inFlight }
+        let task = Task { await self.performRefresh(manual: manual) }
+        inFlight = task
+        emitState()
+        return task
+    }
+
+    private func performRefresh(manual: Bool) async {
+        let updated = await UsageRefresher.refresh(board, providers: enabledProviders, now: now,
+                                                   manual: manual, urgent: activeUrgent)
+        board = updated
+        saveBoard()
+        let now = self.now
+        var recorded = history
+        for snapshot in updated.snapshots { recorded.record(snapshot, now: now) }
+        history = recorded
+        saveHistory()
+        let crossings = thresholdCrossings(in: updated)
+        for message in NotificationTexts.messages(for: crossings) { send(.notify(message)) }
+        raise(crossings, at: now)
+        let lowFuel = lowFuelWarnings(in: updated, history: recorded, now: now)
+        for message in NotificationTexts.messages(for: lowFuel, now: now) { send(.notify(message)) }
+        raise(lowFuel: lowFuel, at: now)
+        let wasUrgent = !urgent.isEmpty
+        updateUrgent(now: now)
+        if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+        inFlight = nil
+        emitState()
+    }
+
+    private func scheduleTimer() {
+        tickInterval = urgent.isEmpty ? Self.tick : Self.urgentTick
+        nextTick = now.addingTimeInterval(tickInterval)
+    }
+
+    private func updateUrgent(now: Date) {
+        var next: Set<ProviderID> = []
+        if settings.showsTimeToEmpty {
+            for provider in enabledProviders where provider.fastMinimumInterval != nil {
+                if let snapshot = board.snapshot(for: provider.id),
+                   UsageForecast.isUrgent(snapshot, history: history, now: now) {
+                    next.insert(provider.id)
+                }
+            }
+        }
+        for provider in next.subtracting(urgent).sorted(by: { $0.rawValue < $1.rawValue }) {
+            UsageLog.note("sampling \(provider.rawValue) fast=on")
+        }
+        for provider in urgent.subtracting(next).sorted(by: { $0.rawValue < $1.rawValue }) {
+            UsageLog.note("sampling \(provider.rawValue) fast=off")
+        }
+        urgent = next
+    }
+
+    func nextRefresh(for provider: ProviderID) -> Date {
+        guard let registered = providers.first(where: { $0.id == provider }) else { return nextTick }
+        let eligible = UsageRefresher.nextRequestDate(board, provider: registered, now: now, urgent: activeUrgent)
+        if recovering.contains(provider) { return eligible }
+        guard eligible > nextTick else { return nextTick }
+        // The tick only fetches on its ticks, so a provider waiting past one tick goes on a later one.
+        let ticks = (eligible.timeIntervalSince(nextTick) / tickInterval).rounded(.up)
+        return nextTick.addingTimeInterval(ticks * tickInterval)
+    }
+
+    func manualDebounceEnd(now: Date) -> Date? {
+        guard let next = UsageRefresher.nextRefreshDate(board, providers: enabledProviders, now: now, manual: true),
+              next > now else { return nil }
+        return next
+    }
+
+    // MARK: network recovery
+
+    private func networkChanged(connected: Bool) {
+        guard connected != wasConnected else { return }
+        wasConnected = connected
+        recoveryPending = nil
+        recovering = []
+        if connected {
+            recoveryPending = enabledProviders.map(\.id)
+            recoveryStep(now: now)
+        }
+    }
+
+    /// One pass of the Mac app's `recoverConnection` loop; true when the providers waiting on it changed.
+    @discardableResult
+    private func recoveryStep(now: Date) -> Bool {
+        guard var pending = recoveryPending, inFlight == nil else { return false }
+        let before = recovering
+        pending.removeAll { !settings.isEnabled($0) }
+        let waiting = providers.filter { pending.contains($0.id) }
+        guard !pending.isEmpty,
+              let next = UsageRefresher.nextRefreshDate(board, providers: waiting, now: now, urgent: activeUrgent) else {
+            recoveryPending = nil
+            recovering = []
+            return before != recovering
+        }
+        recovering = Set(pending)
+        if next <= now {
+            pending.removeAll { id in
+                guard let provider = waiting.first(where: { $0.id == id }) else { return true }
+                return UsageRefresher.nextRequestDate(board, provider: provider, now: now, urgent: activeUrgent) <= now
+            }
+            startRefresh(manual: false)
+        }
+        recoveryPending = pending
+        return before != recovering
+    }
+
+    // MARK: alerts
+
+    private func thresholdCrossings(in board: UsageBoard) -> [ThresholdCrossing] {
+        var state = alertState
+        var crossings: [ThresholdCrossing] = []
+        for snapshot in board.snapshots where snapshot.status == .ok && isVisible(snapshot.provider) {
+            crossings += ThresholdEvaluator.evaluate(snapshot, state: &state,
+                                                     warning: settings.warningThreshold,
+                                                     critical: settings.criticalThreshold)
+        }
+        saveAlertState(state)
+        return crossings
+    }
+
+    private func lowFuelWarnings(in board: UsageBoard, history: UsageHistory, now: Date) -> [LowFuelWarning] {
+        guard settings.showsTimeToEmpty else { return [] }
+        var state = alertState
+        var warnings: [LowFuelWarning] = []
+        for snapshot in board.snapshots where isVisible(snapshot.provider) {
+            warnings += LowFuelEvaluator.evaluate(snapshot, history: history, state: &state, now: now)
+        }
+        saveAlertState(state)
+        return warnings
+    }
+
+    private func saveAlertState(_ state: NotificationState) {
+        guard state != alertState else { return }
+        alertState = state
+        saveAlertState()
+    }
+
+    private func saveAlertState() {
+        guard let store = dependencies.alertStore else { return }
+        alertSave.record(saved: store.save(alertState))
+    }
+
+    private func raise(_ crossings: [ThresholdCrossing], at now: Date) {
+        guard !crossings.isEmpty else { return }
+        for crossing in crossings {
+            let existing = alerts[crossing.provider]
+            alerts[crossing.provider] = ActiveAlert(start: now, critical: existing?.critical == true || crossing.level == .critical,
+                                                    lowFuel: existing?.lowFuel == true)
+        }
+        alertsEndAt = now.addingTimeInterval(AlertBlink.duration)
+    }
+
+    private func raise(lowFuel warnings: [LowFuelWarning], at now: Date) {
+        guard !warnings.isEmpty else { return }
+        for warning in warnings {
+            alerts[warning.provider] = ActiveAlert(start: now, critical: alerts[warning.provider]?.critical == true, lowFuel: true)
+        }
+        alertsEndAt = now.addingTimeInterval(AlertBlink.duration)
+    }
+
+    private func isVisible(_ provider: ProviderID) -> Bool {
+        settings.providers.contains(provider) && settings.isEnabled(provider)
+    }
+
+    // MARK: saving
+
+    private var folder: URL { settings.fileURL.deletingLastPathComponent() }
+
+    private func saveBoard() {
+        guard let store = dependencies.store else { return }
+        let board = self.board
+        boardSave.record(saved: dependencies.fileWriter.save(folder.appendingPathComponent(EngineBootstrap.boardFile)) {
+            try store.save(board)
+        })
+    }
+
+    private func saveHistory() {
+        guard let store = dependencies.store else { return }
+        let history = self.history
+        historySave.record(saved: dependencies.fileWriter.save(folder.appendingPathComponent(EngineBootstrap.historyFile)) {
+            try store.saveHistory(history)
+        })
+    }
+
+    /// A save that failed is tried again now and then; the values in memory stay the truth meanwhile.
+    private func retryFailedSaves(now: Date) {
+        guard settings.needsSave || alertSave.failing || boardSave.failing || historySave.failing,
+              now >= nextSaveRetry else { return }
+        nextSaveRetry = now.addingTimeInterval(Self.saveRetry)
+        settings.retrySave()
+        if alertSave.failing { saveAlertState() }
+        if boardSave.failing { saveBoard() }
+        if historySave.failing { saveHistory() }
+    }
+
+    // MARK: settings
+
+    private func applySetting(_ key: String, _ value: JSONValue) {
+        let turnsOn = value == .bool(true) && settings.providers.contains { SettingKey.providerEnabled($0) == key }
+        switch settings.set(key, value) {
+        case .rejected:
+            UsageLog.note("engine rejected a setting value for \(Sanitizer.label(key))")
+        case .changed:
+            if turnsOn { startRefresh(manual: true) }
+            // A new user is never greeted with notes about changes they never saw.
+            if freshInstall, key == SettingKey.setupShown, value == .bool(true) {
+                settings.markWhatsNewSeen(WhatsNewNotes.revision)
+            }
+        case .unchanged:
+            break
+        }
+    }
+
+    // MARK: updates
+
+    private func update(_ action: UpdateAction) {
+        switch action {
+        case .check: checkForUpdate(manual: true)
+        case .install: installUpdate()
+        case .later: skipUpdate()
+        }
+    }
+
+    /// The Mac `UpdateModel.check`: automatic checks follow the setting, a manual one ignores "Later".
+    private func checkForUpdate(manual: Bool) {
+        guard manual || settings.bool(SettingKey.checkForUpdates), let installed = installedVersion, updateCheck == nil else { return }
+        switch updatePhase {
+        case .checking, .downloading, .installing: return
+        default: break
+        }
+        if manual { updatePhase = .checking }
+        let source = dependencies.updates.source
+        updateCheck = Task {
+            let result: Result<ReleaseInfo, Error>
+            do { result = .success(try await source.latest()) } catch { result = .failure(error) }
+            self.finishCheck(result, manual: manual, installed: installed)
+        }
+    }
+
+    private func finishCheck(_ result: Result<ReleaseInfo, Error>, manual: Bool, installed: AppVersion) {
+        updateCheck = nil
+        let before = updatePhase
+        var next: UpdatePhase?
+        switch result {
+        case .success(let latest):
+            UsageLog.note("update check latest=\(latest.version) installed=\(installed)")
+            let skipped = manual ? nil : settings.skippedUpdateVersion
+            switch UpdateDecision.decide(installed: installed, latest: latest, skipped: skipped) {
+            case .available(let release): next = .available(release)
+            case .upToDate, .skipped: next = manual ? .upToDate : .idle
+            }
+        case .failure(ReleaseCheckError.noUsableRelease):
+            // A release without this system's installer is no update for it.
+            UsageLog.note("update check latest=none installed=\(installed)")
+            next = manual ? .upToDate : .idle
+        case .failure(let error):
+            UsageLog.note("update check failed: \(UpdateFailure.logCategory(error))")
+            if manual { next = .checkFailed(UpdateFailure.check(error)) }
+        }
+        switch updatePhase {
+        case .downloading, .installing: return
+        default: break
+        }
+        if let next { updatePhase = next }
+        if updatePhase != before || manual { emitState() }
+    }
+
+    private func installUpdate() {
+        guard updateInstall == nil else { return }
+        let release: ReleaseInfo
+        switch updatePhase {
+        case .available(let candidate), .failed(let candidate, _): release = candidate
+        default: return
+        }
+        updatePhase = .downloading(release)
+        updateInstall = Task { await self.performInstall(release) }
+    }
+
+    private func performInstall(_ release: ReleaseInfo) async {
+        guard UpdateFolder.prepare(Self.updatesFolder(settings)) else {
+            UsageLog.note("update download failed: folder")
+            return finishInstall(.failed(release, .saving))
+        }
+        let verified: (file: URL, sha256: String)
+        do {
+            verified = try await updateDownloader.downloadVerified(release)
+        } catch {
+            UsageLog.note("update download failed: \(UpdateFailure.logCategory(error))")
+            return finishInstall(.failed(release, UpdateFailure.download(error)))
+        }
+        UsageLog.note("update downloaded \(release.version)")
+        // Checked again right before it runs, so a file changed on disk since the download is never started.
+        guard UpdateDownloader.fileMatches(verified.file, sha256: verified.sha256) else {
+            try? FileManager.default.removeItem(at: verified.file)
+            UsageLog.note("update download failed: checksum")
+            return finishInstall(.failed(release, .checksumMismatch))
+        }
+        guard dependencies.updates.launch(verified.file) else {
+            UsageLog.note("update installer did not start")
+            return finishInstall(.failed(release, .installerNotStarted))
+        }
+        UsageLog.note("update installer started \(release.version)")
+        installingSince = now
+        finishInstall(.installing(release))
+    }
+
+    private func finishInstall(_ phase: UpdatePhase) {
+        updateInstall = nil
+        updatePhase = phase
+        emitState()
+    }
+
+    private func skipUpdate() {
+        guard case .available(let release) = updatePhase else { return }
+        settings.skipUpdate(release.version)
+        updatePhase = .idle
+    }
+
+    /// The installer closes gas when it starts copying; one that never does has failed.
+    private func installerTimedOut(now: Date) -> Bool {
+        guard case .installing(let release) = updatePhase, let since = installingSince,
+              now.timeIntervalSince(since) >= UpdateSettings.installTimeout else { return false }
+        UsageLog.note("update installer did not finish")
+        installingSince = nil
+        updatePhase = .failed(release, .installerTimedOut)
+        return true
+    }
+
+    // MARK: setup
+
+    enum SetupOperation {
+        case firstRun(Task<Void, Never>)
+        case inspect([ProviderID])
+        case setUp(ProviderID)
+        case tryAgain(ProviderID)
+        case use(ProviderID)
+        case turnOff(ProviderID)
+        case cancel(ProviderID?)
+        case signIn(ProviderID)
+    }
+
+    private func setup(_ provider: ProviderID?, _ action: SetupAction) {
+        if let provider, !settings.providers.contains(provider) { return }
+        switch (action, provider) {
+        case (.cancel, let provider):
+            launch(.cancel(provider))
+        case (.setUp, let provider?):
+            launch(.setUp(provider))
+        case (.tryAgain, let provider?):
+            launch(.tryAgain(provider))
+        case (.use, let provider?):
+            launch(.use(provider))
+        case (.dontUse, let provider?):
+            applySetting(SettingKey.providerEnabled(provider), .bool(false))
+            if !settings.isEnabled(provider) { launch(.turnOff(provider)) }
+        default:
+            break
+        }
+    }
+
+    /// Setup work runs on the main actor, where `SetupFlow` lives; the engine keeps each task so tests can wait for it.
+    private func launch(_ operation: SetupOperation) {
+        let id = UUID()
+        setupTasks[id] = Task {
+            await self.run(operation)
+            self.setupTasks[id] = nil
+        }
+    }
+
+    private func run(_ operation: SetupOperation) async {
+        let center = await setupCenter().value
+        switch operation {
+        case .firstRun(let refresh):
+            await refresh.value
+            await inspect(settings.providers, center: center)
+            firstRunReady = true
+            emitState()
+        case .inspect(let providers):
+            await inspect(providers, center: center)
+        case .setUp(let provider):
+            await center.setUp(provider)
+        case .tryAgain(let provider):
+            await center.tryAgain(provider)
+        case .use(let provider):
+            applySetting(SettingKey.providerEnabled(provider), .bool(true))
+            emitState()
+            await inFlight?.value
+            await inspect([provider], center: center)
+        case .turnOff(let provider):
+            await center.turnOff(provider)
+        case .cancel(let provider):
+            await center.cancel(provider)
+        case .signIn(let provider):
+            let result = await center.signIn(provider, refresh: refreshCallback())
+            if result.opened {
+                _ = await result.watch?.value
+            } else {
+                openSetupRequest += 1
+                emitState()
+                await inspect(settings.providers, center: center)
+            }
+        }
+    }
+
+    private func inspect(_ providers: [ProviderID], center: SetupCenter) async {
+        for provider in providers {
+            let status = board.snapshot(for: provider).map { Sanitizer.status($0.status) }
+            await center.inspect(provider, enabled: settings.isEnabled(provider), fetchStatus: status)
+        }
+    }
+
+    private func setupCenter() -> Task<SetupCenter, Never> {
+        if let task = setupCenterTask { return task }
+        let tools = settings.providers.compactMap(CLITool.forProvider)
+        let backend = dependencies.setupBackend
+        let board = setupBoard
+        let clock = dependencies.clock
+        let sleep = dependencies.setupSleep
+        let refresh = refreshCallback()
+        let changed: @Sendable () -> Void = { [weak self] in
+            Task { await self?.setupChanged() }
+        }
+        let task = Task { @MainActor in
+            SetupCenter(tools: tools, backend: backend, board: board, refresh: refresh, changed: changed,
+                        now: clock, sleep: sleep)
+        }
+        setupCenterTask = task
+        return task
+    }
+
+    private func refreshCallback() -> SetupCenter.Refresh {
+        { [weak self] provider in await self?.refreshForSetup(provider) ?? nil }
+    }
+
+    func refreshForSetup(_ provider: ProviderID) async -> FetchStatus? {
+        await startRefresh(manual: true).value
+        return board.snapshot(for: provider).map { Sanitizer.status($0.status) }
+    }
+
+    private func setupChanged() {
+        if setupBoard.version != emittedSetupVersion { emitState() }
+    }
+
+    private var setupInput: SetupInput {
+        let tools = settings.providers.compactMap(CLITool.forProvider)
+        let backend = dependencies.setupBackend
+        var pages: [ProviderID: URL] = [:]
+        for tool in tools { pages[tool.provider] = backend.installPage(tool) }
+        return SetupInput(rows: setupBoard.rows,
+                          canInstall: Set(tools.filter(backend.canInstall).map(\.provider)),
+                          installPages: pages, openRequest: openSetupRequest, firstRunReady: firstRunReady)
+    }
+
+    // MARK: output
+
+    func currentState() -> StateMessage {
+        let now = self.now
+        var next: [ProviderID: Date] = [:]
+        for provider in providers { next[provider.id] = nextRefresh(for: provider.id) }
+        return StateBuilder.build(StateInput(now: now, board: board, history: history, settings: settings,
+                                             nextRefresh: next, manualDebounceEnd: manualDebounceEnd(now: now),
+                                             inFlight: inFlight != nil, alerts: alerts, alertsEndAt: alertsEndAt,
+                                             calendar: dependencies.calendar,
+                                             platform: dependencies.platform,
+                                             whatsNew: WhatsNewInput(freshInstall: freshInstall, forcedUnseen: whatsNewForced),
+                                             setup: setupInput,
+                                             update: UpdateInput(phase: updatePhase, installedVersion: dependencies.appVersion),
+                                             seasonOverride: dependencies.seasonOverride))
+    }
+
+    private func emitState() {
+        emittedSetupVersion = setupBoard.version
+        let state = currentState()
+        lastStateAt = state.generatedAt
+        lastManualAllowed = state.refresh.manualAllowed
+        send(.state(state))
+    }
+
+    func diagnosticsReport() -> String {
+        DiagnosticsReport.render(appVersion: dependencies.appVersion, system: dependencies.platform.systemName,
+                                 osVersion: dependencies.osVersion, now: now,
+                                 credentialFiles: dependencies.credentialFiles(),
+                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines())
+    }
+
+    private func send(_ message: OutboundMessage) {
+        dependencies.sink.send(message)
+    }
+}

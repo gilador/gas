@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(Security)
 import Security
+#endif
 
 public struct KeychainEntrySummary: Equatable, Sendable {
     public let service: String
@@ -10,6 +12,43 @@ public struct KeychainEntrySummary: Equatable, Sendable {
         self.service = service
         self.account = account
         self.modified = modified
+    }
+}
+
+public struct CredentialFileSummary: Equatable, Sendable {
+    public let client: String
+    public let path: String
+    public let exists: Bool
+
+    public init(client: String, path: String, exists: Bool) {
+        self.client = client
+        self.path = path
+        self.exists = exists
+    }
+}
+
+/// How a sign-in file appears in a report people paste into public issues: never a full path or the user's name.
+public enum DiagnosticsPath {
+    public static let customFolder = "custom folder"
+
+    /// Windows paths ignore case and take either slash, so both sides are compared as component lists.
+    public static func windows(_ path: String, home: String) -> String {
+        guard let target = components(path), let base = components(home), let name = base.last?.lowercased(),
+              target.count > base.count,
+              zip(base, target).allSatisfy({ $0.lowercased() == $1.lowercased() }) else { return customFolder }
+        let rest = target.dropFirst(base.count)
+        guard !rest.contains(where: { $0 == "." || $0 == ".." || $0.lowercased().contains(name) }) else { return customFolder }
+        return "~\\" + rest.joined(separator: "\\")
+    }
+
+    private static func components(_ path: String) -> [String]? {
+        var text = path.replacingOccurrences(of: "/", with: "\\")
+        if text.hasPrefix("\\"), text.dropFirst().dropFirst().hasPrefix(":") { text.removeFirst() }
+        let unc = text.hasPrefix("\\\\") && !text.hasPrefix("\\\\?\\") && !text.hasPrefix("\\\\.\\")
+        let drive = text.count >= 3 && text.first!.isLetter && text.first!.isASCII && text.dropFirst().hasPrefix(":\\")
+        guard unc || drive else { return nil }
+        let parts = text.split(separator: "\\").map(String.init)
+        return parts.count >= (unc ? 3 : 2) ? parts : nil
     }
 }
 
@@ -40,6 +79,19 @@ public enum DiagnosticsReport {
         return lines.joined(separator: "\n")
     }
 
+    public static func render(appVersion: String, system: String, osVersion: String, now: Date,
+                              credentialFiles: [CredentialFileSummary],
+                              board: UsageBoard, recentLog: [String]) -> String {
+        var lines = ["gas \(appVersion) · \(system) \(osVersion) · \(iso(now))", "", "== Sign-in files (presence only)"]
+        for file in credentialFiles {
+            let path = file.path.hasPrefix("~") ? file.path : DiagnosticsPath.customFolder
+            lines.append("\(file.client) · \(path) · \(file.exists ? "found" : "not found")")
+        }
+        lines += ["", "== State", boardJSON(board), "", "== Requests since launch (newest last)"]
+        lines += recentLog.isEmpty ? ["no requests since launch"] : recentLog
+        return lines.joined(separator: "\n")
+    }
+
     private static func boardJSON(_ board: UsageBoard) -> String {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
@@ -50,6 +102,7 @@ public enum DiagnosticsReport {
     private static func iso(_ date: Date) -> String { ISO8601DateFormatter().string(from: date) }
 }
 
+#if canImport(Security)
 public enum ClaudeKeychainEntries {
     /// Attributes only, so no Keychain prompt; newest change first.
     public static func list() -> [KeychainEntrySummary] {
@@ -68,3 +121,4 @@ public enum ClaudeKeychainEntries {
         .sorted { ($0.modified ?? .distantPast) > ($1.modified ?? .distantPast) }
     }
 }
+#endif

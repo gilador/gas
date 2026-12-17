@@ -1,5 +1,8 @@
 import XCTest
 @testable import UsageCore
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 final class DiagnosticsReportTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_000_000)
@@ -43,6 +46,20 @@ final class DiagnosticsReportTests: XCTestCase {
                                               tokenStatus: "not found", board: UsageBoard(), recentLog: [])
         XCTAssertTrue(report.contains("no Claude Code entries"))
         XCTAssertTrue(report.contains("no requests since launch"))
+    }
+
+    func testFileReportNamesTheSystemAndSaysWhichCredentialFilesExist() {
+        let files = [CredentialFileSummary(client: "Claude Code", path: "~\\.claude\\.credentials.json", exists: true),
+                     CredentialFileSummary(client: "Codex CLI", path: "C:\\Users\\dana\\.codex\\auth.json", exists: false)]
+        let report = DiagnosticsReport.render(appVersion: "1.0.40", system: "Windows", osVersion: "10.0.26200", now: now,
+                                              credentialFiles: files, board: UsageBoard(), recentLog: ["claude HTTP 200 ok"])
+        XCTAssertTrue(report.contains("gas 1.0.40 · Windows 10.0.26200 · 1970-01-12T13:46:40Z"))
+        XCTAssertTrue(report.contains("Claude Code · ~\\.claude\\.credentials.json · found"))
+        XCTAssertTrue(report.contains("Codex CLI · custom folder · not found"))
+        XCTAssertFalse(report.contains("dana"))
+        XCTAssertFalse(report.contains("Keychain"))
+        XCTAssertTrue(report.contains("== State"))
+        XCTAssertTrue(report.contains("claude HTTP 200 ok"))
     }
 }
 

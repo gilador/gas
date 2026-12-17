@@ -1,3 +1,4 @@
+#if canImport(Security)
 import Foundation
 import Security
 
@@ -36,3 +37,4 @@ public struct KeychainTokenReader: TokenReader {
         }
     }
 }
+#endif

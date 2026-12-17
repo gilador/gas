@@ -63,17 +63,29 @@ struct HolidayDecorationView: View {
     static let anchor = CGPoint(x: 24, y: 36)
     private static let hatWidth: CGFloat = 29
     private static let tilt = Angle.degrees(-20)
+    private static let tiltPivot = UnitPoint(x: 0.5, y: 0.86)
+    private static let scale: CGFloat = 0.8
+    private static let confettiSize: CGFloat = 2.5
+    private static let gold = NSColor(red: 1.0, green: 0.84, blue: 0.30, alpha: 1)
+    private static let pink = NSColor(red: 1.0, green: 0.45, blue: 0.72, alpha: 1)
+    private static let teal = NSColor(red: 0.25, green: 0.88, blue: 0.82, alpha: 1)
+    private static let confettiDots: [(CGFloat, CGFloat, Color)] = [
+        (-8, -16, Color(red: 0.25, green: 0.88, blue: 0.82)),
+        (14, -29, Color(red: 1.0, green: 0.84, blue: 0.30)),
+        (28, -19, Color(red: 1.0, green: 0.45, blue: 0.72)),
+        (-16, 3, Color(red: 0.62, green: 0.46, blue: 1.0)),
+        (20, 2, Color(red: 1.0, green: 0.84, blue: 0.30)),
+    ]
 
     @ObservedObject private var clock = HolidayClock.shared
     @AppStorage(HolidaySettings.key) private var enabled = true
-    @AppStorage(DesktopPanelView.horizontalKey) private var horizontal = false
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if enabled, let theme = clock.theme {
-                decoration(theme, scale: horizontal ? 0.8 : 1)
+                decoration(theme)
                     .opacity(1 - 0.9 * panelTransparency)
             }
         }
@@ -81,31 +93,64 @@ struct HolidayDecorationView: View {
         .allowsHitTesting(false)
     }
 
-    private func point(_ x: CGFloat, _ y: CGFloat, _ scale: CGFloat) -> CGPoint {
-        CGPoint(x: Self.anchor.x + x * scale, y: Self.anchor.y + y * scale)
+    /// Everything the theme draws, from the panel's top-left corner with y pointing down.
+    static func drawnBounds(_ theme: SeasonalTheme) -> CGRect {
+        let hat = hatFrame()
+        let pivot = CGPoint(x: hat.minX + hat.width * tiltPivot.x, y: hat.minY + hat.height * tiltPivot.y)
+        let tilted = CGAffineTransform(translationX: pivot.x, y: pivot.y)
+            .rotated(by: tilt.radians)
+            .translatedBy(x: -pivot.x, y: -pivot.y)
+        let outline = theme == .christmas ? SantaHat.outline(in: hat) : PartyHat.outline(in: hat)
+        var bounds = outline.applying(tilted).cgPath.boundingBoxOfPath
+            .insetBy(dx: -HatShadow.radius, dy: -HatShadow.radius)
+        for spot in sparkles(theme) {
+            bounds = bounds.union(square(at: spot.center, size: spot.size).insetBy(dx: -TwinkleView.glow, dy: -TwinkleView.glow))
+        }
+        if theme == .newYear {
+            for dot in confettiDots {
+                bounds = bounds.union(square(at: point(dot.0, dot.1), size: confettiSize * scale))
+            }
+        }
+        return bounds.offsetBy(dx: -anchor.x, dy: -anchor.y)
+    }
+
+    private static func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+        CGPoint(x: anchor.x + x * scale, y: anchor.y + y * scale)
+    }
+
+    private static func square(at center: CGPoint, size: CGFloat) -> CGRect {
+        CGRect(x: center.x - size / 2, y: center.y - size / 2, width: size, height: size)
+    }
+
+    private static func hatFrame() -> CGRect {
+        let width = hatWidth * scale
+        let height = width * 0.92
+        let brim = point(5, 1)
+        return CGRect(x: brim.x - width / 2, y: brim.y - height * 0.36 - height / 2, width: width, height: height)
+    }
+
+    private static func sparkles(_ theme: SeasonalTheme) -> [(color: NSColor, center: CGPoint, size: CGFloat, phase: Double)] {
+        [(theme == .christmas ? gold : pink, point(22, -24), 7.5 * scale, 0),
+         (theme == .christmas ? gold : teal, point(27, -8), 5.5 * scale, 0.9),
+         (gold, point(-11, 12), 6 * scale, 1.7)]
     }
 
     @ViewBuilder
-    private func decoration(_ theme: SeasonalTheme, scale: CGFloat) -> some View {
-        let width = Self.hatWidth * scale
-        let height = width * 0.92
-        let brim = point(5, 1, scale)
-        let gold = NSColor(red: 1.0, green: 0.84, blue: 0.30, alpha: 1)
-        let pink = NSColor(red: 1.0, green: 0.45, blue: 0.72, alpha: 1)
-        let teal = NSColor(red: 0.25, green: 0.88, blue: 0.82, alpha: 1)
+    private func decoration(_ theme: SeasonalTheme) -> some View {
+        let hat = Self.hatFrame()
         ZStack(alignment: .topLeading) {
             if theme == .newYear {
-                confetti(scale)
+                confetti()
             }
             Group {
                 if theme == .christmas { SantaHat() } else { PartyHat() }
             }
-            .frame(width: width, height: height)
-            .rotationEffect(Self.tilt, anchor: UnitPoint(x: 0.5, y: 0.86))
-            .position(x: brim.x, y: brim.y - height * 0.36)
-            sparkle(theme == .christmas ? gold : pink, at: point(22, -24, scale), size: 7.5 * scale, phase: 0)
-            sparkle(theme == .christmas ? gold : teal, at: point(27, -8, scale), size: 5.5 * scale, phase: 0.9)
-            sparkle(gold, at: point(-11, 12, scale), size: 6 * scale, phase: 1.7)
+            .frame(width: hat.width, height: hat.height)
+            .rotationEffect(Self.tilt, anchor: Self.tiltPivot)
+            .position(x: hat.midX, y: hat.midY)
+            ForEach(Array(Self.sparkles(theme).enumerated()), id: \.offset) { _, spot in
+                sparkle(spot.color, at: spot.center, size: spot.size, phase: spot.phase)
+            }
         }
     }
 
@@ -115,18 +160,11 @@ struct HolidayDecorationView: View {
             .position(center)
     }
 
-    private func confetti(_ scale: CGFloat) -> some View {
-        let dots: [(CGFloat, CGFloat, Color)] = [
-            (-8, -16, Color(red: 0.25, green: 0.88, blue: 0.82)),
-            (14, -29, Color(red: 1.0, green: 0.84, blue: 0.30)),
-            (28, -19, Color(red: 1.0, green: 0.45, blue: 0.72)),
-            (-16, 3, Color(red: 0.62, green: 0.46, blue: 1.0)),
-            (20, 2, Color(red: 1.0, green: 0.84, blue: 0.30)),
-        ]
-        return ForEach(Array(dots.enumerated()), id: \.offset) { _, dot in
+    private func confetti() -> some View {
+        ForEach(Array(Self.confettiDots.enumerated()), id: \.offset) { _, dot in
             Circle().fill(dot.2)
-                .frame(width: 2.5 * scale, height: 2.5 * scale)
-                .position(point(dot.0, dot.1, scale))
+                .frame(width: Self.confettiSize * Self.scale, height: Self.confettiSize * Self.scale)
+                .position(Self.point(dot.0, dot.1))
         }
     }
 }
@@ -145,6 +183,7 @@ private struct Twinkle: NSViewRepresentable {
 }
 
 final class TwinkleView: NSView {
+    static let glow: CGFloat = 1.5
     private static let period: CFTimeInterval = 2.6
     private let star = CAShapeLayer()
 
@@ -168,7 +207,7 @@ final class TwinkleView: NSView {
         star.lineWidth = 0.5
         star.shadowColor = color.cgColor
         star.shadowOpacity = 0.8
-        star.shadowRadius = 1.5
+        star.shadowRadius = Self.glow
         star.shadowOffset = .zero
         guard animated else {
             star.removeAnimation(forKey: "twinkle")
@@ -192,7 +231,7 @@ final class HolidayDecorationWindow {
     private let window: NSPanel
 
     init() {
-        window = NSPanel(contentRect: NSRect(origin: .zero, size: HolidayDecorationView.canvas),
+        window = PinnedPanel(contentRect: NSRect(origin: .zero, size: HolidayDecorationView.canvas),
                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         window.backgroundColor = .clear
         window.isOpaque = false
@@ -223,4 +262,9 @@ final class HolidayDecorationWindow {
         let origin = NSPoint(x: panel.frame.minX - anchor.x, y: panel.frame.maxY + anchor.y - canvas.height)
         if window.frame.origin != origin { window.setFrameOrigin(origin) }
     }
+}
+
+/// macOS pushes a window that pokes above the visible frame back down, which would drop the hat onto the panel.
+private final class PinnedPanel: NSPanel {
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
 }

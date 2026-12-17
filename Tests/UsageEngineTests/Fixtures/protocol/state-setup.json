@@ -1,0 +1,237 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "firstRun" : {
+    "openSetup" : true,
+    "ready" : true
+  },
+  "footerText" : "Updated now · Next refresh in 5 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "panel" : {
+
+  },
+  "providers" : [
+    {
+      "ageText" : "now",
+      "dataFromText" : "Data from Dec 16, 12:00 PM",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "helpText" : "Not logged in. Run /login in Claude Code.\nData from Dec 16, 12:00 PM",
+      "id" : "claude",
+      "limits" : [
+
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+
+        ],
+        "minimizedLowFuel" : false,
+        "minimizedText" : "—",
+        "percentText" : "—"
+      },
+      "placeholderLabels" : [
+        "Session (5h)",
+        "Weekly"
+      ],
+      "status" : {
+        "kind" : "needsSignIn",
+        "message" : "Not logged in. Run /login in Claude Code.",
+        "offersSetup" : true,
+        "offersSignIn" : true,
+        "tone" : "warning"
+      }
+    },
+    {
+      "ageText" : "now",
+      "dataFromText" : "Data from Dec 16, 12:00 PM",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "helpText" : "Not logged in. Run codex login in PowerShell.\nData from Dec 16, 12:00 PM",
+      "id" : "openai",
+      "limits" : [
+
+      ],
+      "lowFuel" : false,
+      "name" : "OpenAI",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+
+        ],
+        "minimizedLowFuel" : false,
+        "minimizedText" : "—",
+        "percentText" : "—"
+      },
+      "placeholderLabels" : [
+        "Session (5h)",
+        "Weekly"
+      ],
+      "status" : {
+        "kind" : "needsSignIn",
+        "message" : "Not logged in. Run codex login in PowerShell.",
+        "offersSetup" : true,
+        "offersSignIn" : true,
+        "tone" : "warning"
+      }
+    }
+  ],
+  "refresh" : {
+    "inFlight" : false,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "holidayDecoration" : true,
+    "launchAtLogin" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : false,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "setup" : {
+    "busy" : false,
+    "doneLabel" : "Done",
+    "needsAttention" : true,
+    "openRequest" : 1,
+    "rows" : [
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "tryAgain",
+            "label" : "Try again",
+            "style" : "primary"
+          },
+          {
+            "id" : "openInstallPage",
+            "label" : "Open install page",
+            "style" : "primary"
+          },
+          {
+            "id" : "dontUse",
+            "label" : "Don't use",
+            "style" : "link"
+          }
+        ],
+        "installPageUrl" : "https://code.claude.com/docs/en/setup",
+        "kind" : "installFailed",
+        "name" : "Claude",
+        "needsAttention" : true,
+        "provider" : "claude",
+        "statusText" : "Install failed: the installer stopped with an error",
+        "title" : "Claude",
+        "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Sign in",
+            "style" : "primary"
+          },
+          {
+            "id" : "dontUse",
+            "label" : "Don't use",
+            "style" : "link"
+          }
+        ],
+        "kind" : "notLoggedIn",
+        "name" : "OpenAI",
+        "needsAttention" : true,
+        "provider" : "openai",
+        "statusText" : "Not logged in. Sign in opens the sign-in page in your browser.",
+        "title" : "OpenAI",
+        "tone" : "normal"
+      }
+    ],
+    "subtitle" : "Connect the tools gas uses to read your usage.",
+    "title" : "Set up providers"
+  },
+  "tray" : {
+    "dot" : false,
+    "lowFuel" : false,
+    "severity" : "normal",
+    "text" : "–",
+    "tooltip" : "gas\nClaude: — (not logged in)\nOpenAI: — (not logged in)"
+  },
+  "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
+  "whatsNew" : {
+    "items" : [
+      {
+        "detail" : "Jump to any section from the list on the left.",
+        "icon" : "sidebar",
+        "title" : "Settings sidebar"
+      },
+      {
+        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+        "icon" : "panel",
+        "title" : "Minimized panel"
+      },
+      {
+        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+        "icon" : "login",
+        "title" : "Launch at login"
+      },
+      {
+        "detail" : "gas tells you when a new version is out and installs it for you.",
+        "icon" : "update",
+        "title" : "Updates"
+      }
+    ],
+    "revision" : 4,
+    "title" : "What's new in gas",
+    "unseen" : false
+  }
+}

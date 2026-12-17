@@ -1,3 +1,4 @@
+#if canImport(Security)
 import XCTest
 import Foundation
 @testable import UsageCore
@@ -58,3 +59,4 @@ final class SecurityCLITokenReaderTests: XCTestCase {
         }
     }
 }
+#endif

@@ -21,6 +21,9 @@ final class XAIRefresherTests: XCTestCase {
         try Data(#"{"\#(entryKey)":{"key":"\#(key)","expires_at":"\#(expiry)","user_id":"\#(userID)","refresh_token":"SECRET-MARKER-REFRESH"}}"#.utf8)
             .write(to: url)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        #if os(Windows)
+        try WindowsFileACL.restrictToCurrentUser(url)
+        #endif
     }
 
     private func provider(_ client: UsageHTTPClient) -> XAIUsageProvider {

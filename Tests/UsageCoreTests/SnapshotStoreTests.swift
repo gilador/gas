@@ -94,6 +94,7 @@ final class SnapshotStoreTests: XCTestCase {
         XCTAssertNil(store.load())
     }
 
+    #if canImport(Darwin)
     func testAppGroupInitFallsBackWithoutEntitlement() throws {
         // `containerURL(forSecurityApplicationGroupIdentifier:)` blocks indefinitely in an
         // unentitled `swift test` process, so this real-App-Group path is opt-in only.
@@ -104,6 +105,7 @@ final class SnapshotStoreTests: XCTestCase {
         let store = SnapshotStore(appGroupID: "group.com.gilad.agentusage")
         XCTAssertNil(store.load())
     }
+    #endif
 
     func testLegacyLimitsFillAnEmptyRateLimitedEntry() throws {
         let dir = try tempDir()

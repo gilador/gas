@@ -1,5 +1,7 @@
-import CryptoKit
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public enum UpdateDownloadError: Error, Equatable {
     case download(String)
@@ -11,16 +13,36 @@ public struct UpdateDownloader: Sendable {
     public typealias Fetch = @Sendable (URL) async throws -> Data
 
     private let directory: URL
+    private let platform: ReleasePlatform
     private let fetch: Fetch
 
     public init(directory: URL, fetch: @escaping Fetch = UpdateDownloader.urlSessionFetch) {
+        self.init(directory: directory, platform: .current, fetch: fetch)
+    }
+
+    public init(directory: URL, platform: ReleasePlatform, fetch: @escaping Fetch = UpdateDownloader.urlSessionFetch) {
         self.directory = directory
+        self.platform = platform
         self.fetch = fetch
     }
 
     /// Saves the pkg only after its SHA-256 matches the release's checksum file, so a bad download is never opened.
     public func download(_ release: ReleaseInfo) async throws -> URL {
-        let fileName = release.pkgURL.lastPathComponent
+        try await downloadVerified(release).file
+    }
+
+    /// The saved file and the digest it matched, so a caller can check the file again right before it runs it.
+    public func downloadVerified(_ release: ReleaseInfo) async throws -> (file: URL, sha256: String) {
+        let fileName = platform.installerName(release.version)
+        guard ReleasePlatform.url(release.pkgURL, endsIn: fileName),
+              ReleasePlatform.url(release.checksumURL, endsIn: fileName + ".sha256") else {
+            throw UpdateDownloadError.download("the download is not the expected file")
+        }
+        let destination = directory.appendingPathComponent(fileName, isDirectory: false)
+        guard destination.deletingLastPathComponent().standardizedFileURL.pathComponents
+                == directory.standardizedFileURL.pathComponents else {
+            throw UpdateDownloadError.download("the download is not the expected file")
+        }
         let checksumData: Data
         do {
             checksumData = try await fetch(release.checksumURL)
@@ -38,9 +60,13 @@ public struct UpdateDownloader: Sendable {
         }
         guard Self.sha256Hex(pkg) == expected else { throw UpdateDownloadError.checksumMismatch }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let destination = directory.appendingPathComponent(fileName)
         try pkg.write(to: destination, options: .atomic)
-        return destination
+        return (destination, expected)
+    }
+
+    public static func fileMatches(_ file: URL, sha256: String) -> Bool {
+        guard let data = try? Data(contentsOf: file) else { return false }
+        return sha256Hex(data) == sha256.lowercased()
     }
 
     static func parseChecksum(_ data: Data, fileName: String) -> String? {
@@ -48,18 +74,16 @@ public struct UpdateDownloader: Sendable {
             return nil
         }
         let fields = line.split(whereSeparator: \.isWhitespace)
-        guard let digest = fields.first?.lowercased(), digest.count == 64, digest.allSatisfy(\.isHexDigit) else {
+        guard fields.count == 2, let digest = fields.first?.lowercased(), digest.count == 64,
+              digest.allSatisfy(\.isHexDigit) else {
             return nil
         }
-        if fields.count > 1 {
-            let name = fields[1].hasPrefix("*") ? String(fields[1].dropFirst()) : String(fields[1])
-            guard name == fileName else { return nil }
-        }
-        return digest
+        let name = fields[1].hasPrefix("*") ? String(fields[1].dropFirst()) : String(fields[1])
+        return name == fileName ? digest : nil
     }
 
     static func sha256Hex(_ data: Data) -> String {
-        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+        Hashing.sha256(data).map { String(format: "%02x", $0) }.joined()
     }
 
     public static let urlSessionFetch: Fetch = { url in

@@ -1,0 +1,5 @@
+{
+  "key" : "warningThreshold",
+  "type" : "setSetting",
+  "value" : 70
+}

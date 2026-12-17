@@ -1,3 +1,4 @@
+#if canImport(Security)
 import Foundation
 
 /// Reads Claude Code's token through /usr/bin/security. Claude Code writes the item with that tool,
@@ -48,3 +49,4 @@ public struct SecurityCLITokenReader: TokenReader {
         return (process.terminationStatus, data)
     }
 }
+#endif

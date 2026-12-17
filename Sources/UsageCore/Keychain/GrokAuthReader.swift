@@ -1,4 +1,3 @@
-import CryptoKit
 import Foundation
 
 public struct GrokAuth: Sendable, Equatable, CustomStringConvertible, CustomDebugStringConvertible {
@@ -79,6 +78,16 @@ public struct FileGrokAuthReader: GrokAuthReader {
     }
 
     private func readOnce() throws -> Data {
+        #if os(Windows)
+        switch SignInFileWindows.read(fileURL, maximumSize: Self.maximumSize) {
+        case .data(let data):
+            guard !data.isEmpty else { throw Failure.transient(.unreadable) }
+            return data
+        case .notFound: throw Failure.transient(.notFound)
+        case .busy: throw Failure.transient(.unreadable)
+        case .tooLarge, .refused: throw Failure.final(.unreadable)
+        }
+        #else
         var info = stat()
         guard lstat(fileURL.path, &info) == 0 else {
             throw errno == ENOENT ? Failure.transient(.notFound) : Failure.final(.unreadable)
@@ -107,14 +116,17 @@ public struct FileGrokAuthReader: GrokAuthReader {
         guard data.count <= Self.maximumSize else { throw Failure.final(.unreadable) }
         guard !data.isEmpty else { throw Failure.transient(.unreadable) }
         return data
+        #endif
     }
 
+    #if !os(Windows)
     private static func isSafe(_ info: stat) -> Bool {
         (info.st_mode & S_IFMT) == S_IFREG
             && info.st_uid == getuid()
             && (info.st_mode & 0o077) == 0
             && info.st_size <= maximumSize
     }
+    #endif
 }
 
 enum GrokCredentials {
@@ -179,7 +191,7 @@ enum GrokCredentials {
 
     private static func fingerprint(userID: String?) -> String {
         let identity = "\(FileGrokAuthReader.entryKey)\n\(userID ?? "")"
-        return SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+        return Hashing.sha256(Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 
     private static func occurrences(of needle: String, in data: Data) -> Int {

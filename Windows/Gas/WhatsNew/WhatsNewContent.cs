@@ -1,0 +1,60 @@
+using Gas.Protocol;
+
+namespace Gas.WhatsNew;
+
+public sealed record WhatsNewEntry(string Glyph, string Title, string Detail);
+
+public sealed record WhatsNewContent(string Title, IReadOnlyList<WhatsNewEntry> Items)
+{
+    public static WhatsNewContent Build(WhatsNewState state) =>
+        new(state.Title, state.Items.Select(item => new WhatsNewEntry(WhatsNewGlyphs.For(item.Icon), item.Title, item.Detail)).ToList());
+}
+
+public static class WhatsNewGlyphs
+{
+    public const string Default = "";
+
+    private static readonly Dictionary<string, string> ByIcon = new()
+    {
+        ["sidebar"] = "",
+        ["panel"] = "",
+        ["login"] = "",
+        ["update"] = "",
+        ["holiday"] = "",
+        ["holiday-christmas"] = "",
+        ["holiday-newyear"] = "",
+    };
+
+    public static string For(string? icon) => icon is not null && ByIcon.TryGetValue(icon, out var glyph) ? glyph : Default;
+}
+
+public sealed class WhatsNewTracker
+{
+    private readonly Action<EngineCommand> _send;
+
+    public WhatsNewTracker(Action<EngineCommand> send) => _send = send;
+
+    public bool SectionOpen { get; private set; }
+
+    public bool WindowOpen { get; private set; }
+
+    public bool OpenSection()
+    {
+        if (SectionOpen) return false;
+        SectionOpen = true;
+        _send(new WhatsNewSeenCommand());
+        return true;
+    }
+
+    public void CloseSection() => SectionOpen = false;
+
+    public bool OpenWindow()
+    {
+        if (WindowOpen) return false;
+        WindowOpen = true;
+        _send(new WhatsNewSeenCommand());
+        return true;
+    }
+
+    public void WindowClosed() => WindowOpen = false;
+}

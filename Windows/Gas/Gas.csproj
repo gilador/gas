@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Gas</AssemblyName>
+    <RootNamespace>Gas</RootNamespace>
+    <Product>gas</Product>
+    <ApplicationIcon>Assets\gas.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ApplicationDefinition Remove="App.xaml" />
+    <Page Include="App.xaml" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\gas.ico" />
+    <Resource Include="..\..\Mac\App\Assets.xcassets\ClaudeIcon.imageset\claude@3x.png" Link="Assets\claude.png" />
+    <Resource Include="..\..\Mac\App\Assets.xcassets\OpenAIIcon.imageset\openai@2x.png" Link="Assets\openai.png" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Gas.Tests" />
+  </ItemGroup>
+
+</Project>

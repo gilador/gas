@@ -26,6 +26,10 @@ public struct ClaudeCodeRenewer: TokenRenewer {
         "--strict-mcp-config",
         "--disable-slash-commands"
     ]
+    #if os(Windows)
+    /// Foundation on Windows drops empty arguments, so the empty tool list goes in the `=` form.
+    public static let windowsArguments = arguments.map { $0 == "--tools" ? "--tools=" : $0 }.filter { !$0.isEmpty }
+    #endif
     /// An API key in Claude Code's settings would let the call succeed without a token renewal; this caps the spend.
     public static let minimumGap: TimeInterval = 60 * 60
     private let enabled: @Sendable () -> Bool
@@ -54,7 +58,11 @@ public struct ClaudeCodeRenewer: TokenRenewer {
         }
         let result: RenewResult
         if let claude = await locate() {
+            #if os(Windows)
+            let status = await run(claude, Self.windowsArguments)
+            #else
             let status = await run(claude, Self.arguments)
+            #endif
             UsageLog.note("claude renew exit=\(status.map(String.init) ?? "timeout")")
             result = status.map { $0 == 0 ? .renewed : .failed } ?? .unavailable
         } else {

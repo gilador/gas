@@ -34,7 +34,12 @@ final class ClaudeCodeRenewerTests: XCTestCase {
             XCTAssertTrue(arguments.contains(expected), expected)
         }
         XCTAssertFalse(arguments.contains("--settings"), "the user's hooks must stay on")
+        #if os(Windows)
+        XCTAssertTrue(arguments.contains("--tools="))
+        XCTAssertFalse(arguments.contains(""), "Foundation drops empty arguments on Windows")
+        #else
         XCTAssertEqual(arguments.firstIndex(of: "--tools").map { arguments[$0 + 1] }, "")
+        #endif
     }
 
     func testNonZeroExitMeansClaudeCodeIsNotLoggedIn() async {
@@ -87,7 +92,10 @@ final class ClaudeCodeRenewerTests: XCTestCase {
         XCTAssertTrue(ClaudeCodeRenewer(isEnabled: { true }).isEnabled)
     }
 
-    func testRunProcessReportsTheExitStatus() async {
+    func testRunProcessReportsTheExitStatus() async throws {
+        #if os(Windows)
+        throw XCTSkip("Runs /usr/bin/true and /usr/bin/false")
+        #endif
         let success = await ClaudeCodeRenewer.runProcess(URL(fileURLWithPath: "/usr/bin/true"), [])
         let failure = await ClaudeCodeRenewer.runProcess(URL(fileURLWithPath: "/usr/bin/false"), [])
         let missing = await ClaudeCodeRenewer.runProcess(URL(fileURLWithPath: "/nonexistent/claude"), [])

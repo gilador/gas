@@ -1,0 +1,5 @@
+{
+  "action" : "setUp",
+  "provider" : "claude",
+  "type" : "setup"
+}

@@ -17,6 +17,10 @@ public protocol CodexAuthReader: Sendable {
 }
 
 public struct FileCodexAuthReader: CodexAuthReader {
+    #if os(Windows)
+    public static let maxFileSize = 256 * 1024
+    #endif
+
     private let fileURL: URL
 
     public init(fileURL: URL = FileCodexAuthReader.defaultURL) {
@@ -34,9 +38,18 @@ public struct FileCodexAuthReader: CodexAuthReader {
     }
 
     public func readCodexAuth() throws -> CodexAuth {
+        #if os(Windows)
+        switch SignInFileWindows.read(fileURL, maximumSize: Self.maxFileSize) {
+        case .data(let data): return try CodexCredentials.parse(data)
+        case .notFound: throw TokenReaderError.notFound
+        case .tooLarge: throw TokenReaderError.malformed
+        case .busy, .refused: throw TokenReaderError.accessDenied
+        }
+        #else
         let fm = FileManager.default
         guard fm.fileExists(atPath: fileURL.path) else { throw TokenReaderError.notFound }
         guard let data = fm.contents(atPath: fileURL.path) else { throw TokenReaderError.accessDenied }
         return try CodexCredentials.parse(data)
+        #endif
     }
 }

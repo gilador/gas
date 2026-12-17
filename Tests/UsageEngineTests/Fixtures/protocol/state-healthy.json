@@ -1,0 +1,268 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "footerText" : "Updated now · Next refresh in 3 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "panel" : {
+
+  },
+  "providers" : [
+    {
+      "ageText" : "2m ago",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:58:00Z",
+      "headlineLimitId" : "weekly_all",
+      "helpText" : "Session (5h) · 72% left · resets in 3h 12m\nWeekly · 59% left · resets in 5d 21h\nWeekly (Opus) · 88% left · resets in 5d 21h\nData from Dec 16, 11:58 AM",
+      "id" : "claude",
+      "limits" : [
+        {
+          "barFraction" : 0.72,
+          "barLetter" : "h",
+          "displayPercent" : 72,
+          "helpText" : "Session (5h): 72% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "72% left",
+          "percentUsed" : 28,
+          "resetHint" : "Resets at 3:12pm",
+          "resetText" : "Resets in 3h 12m",
+          "resetsAt" : "2026-12-16T15:12:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "72%"
+        },
+        {
+          "barFraction" : 0.5900000000000001,
+          "barLetter" : "w",
+          "displayPercent" : 59,
+          "helpText" : "Weekly: 59% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "59% left",
+          "percentUsed" : 41,
+          "resetHint" : "Resets on Tuesday at 9am",
+          "resetText" : "Resets in 5d 21h",
+          "resetsAt" : "2026-12-22T09:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "59%"
+        },
+        {
+          "barFraction" : 0.88,
+          "barLetter" : "",
+          "displayPercent" : 88,
+          "helpText" : "Weekly (Opus): 88% left",
+          "id" : "weekly_scoped#Opus",
+          "label" : "Weekly (Opus)",
+          "lowFuel" : false,
+          "palette" : "purple",
+          "percentText" : "88% left",
+          "percentUsed" : 12,
+          "purpleLevel" : 0.12,
+          "resetHint" : "Resets on Tuesday at 9am",
+          "resetText" : "Resets in 5d 21h",
+          "resetsAt" : "2026-12-22T09:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "88%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:03:00Z",
+      "nextRefreshText" : "in 3 mins",
+      "panel" : {
+        "backLimitId" : "session",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "weekly_all",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "59%",
+        "percentText" : "59%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "scopedLimitId" : "weekly_scoped#Opus",
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    },
+    {
+      "ageText" : "now",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "headlineLimitId" : "session",
+      "helpText" : "Session (5h) · 46% left · resets in 4h\nWeekly · 70% left · resets in 3d\nData from Dec 16, 12:00 PM",
+      "id" : "openai",
+      "limits" : [
+        {
+          "barFraction" : 0.45999999999999996,
+          "barLetter" : "h",
+          "displayPercent" : 46,
+          "forecastText" : "empty in 1h 55m",
+          "helpText" : "Session (5h): 46% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "46% left",
+          "percentUsed" : 54,
+          "resetHint" : "Resets at 4pm",
+          "resetText" : "Resets in 4h",
+          "resetsAt" : "2026-12-16T16:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "46%"
+        },
+        {
+          "barFraction" : 0.7,
+          "barLetter" : "w",
+          "displayPercent" : 70,
+          "helpText" : "Weekly: 70% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "70% left",
+          "percentUsed" : 30,
+          "resetHint" : "Resets on Saturday at 12pm",
+          "resetText" : "Resets in 3d",
+          "resetsAt" : "2026-12-19T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "70%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "OpenAI",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "backLimitId" : "weekly_all",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "session",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "46%",
+        "percentText" : "46%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    }
+  ],
+  "refresh" : {
+    "inFlight" : false,
+    "manualAllowed" : false,
+    "manualAllowedAt" : "2026-12-16T12:01:00Z",
+    "manualWaitText" : "Try again in 60 seconds"
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "holidayDecoration" : true,
+    "launchAtLogin" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : false,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "tray" : {
+    "dot" : true,
+    "lowFuel" : false,
+    "providerId" : "openai",
+    "severity" : "normal",
+    "text" : "46",
+    "tooltip" : "gas\nClaude: 59% left\nOpenAI: 46% left"
+  },
+  "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
+  "whatsNew" : {
+    "items" : [
+      {
+        "detail" : "Jump to any section from the list on the left.",
+        "icon" : "sidebar",
+        "title" : "Settings sidebar"
+      },
+      {
+        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+        "icon" : "panel",
+        "title" : "Minimized panel"
+      },
+      {
+        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+        "icon" : "login",
+        "title" : "Launch at login"
+      },
+      {
+        "detail" : "gas tells you when a new version is out and installs it for you.",
+        "icon" : "update",
+        "title" : "Updates"
+      }
+    ],
+    "revision" : 4,
+    "title" : "What's new in gas",
+    "unseen" : true
+  }
+}

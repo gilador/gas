@@ -36,6 +36,12 @@ final class SetupStateTests: XCTestCase {
         XCTAssertEqual(CLITool.claude.parseLoginStatus(output: #"{"loggedIn":true}"#, exitCode: 1), .unknown)
     }
 
+    func testClaudeLoggedOutWithAFailingExitCodeIsLoggedOut() {
+        XCTAssertEqual(CLITool.claude.parseLoginStatus(output: #"{"loggedIn":false,"authMethod":"none"}"#, exitCode: 1), .loggedOut)
+        XCTAssertEqual(CLITool.claude.parseLoginStatus(output: #"{"loggedIn":false}"#, exitCode: nil), .unknown)
+        XCTAssertEqual(CLITool.claude.parseLoginStatus(output: "", exitCode: 1), .unknown)
+    }
+
     func testCodexExitCodeParser() {
         XCTAssertEqual(CLITool.codex.parseLoginStatus(output: "anything", exitCode: 0), .loggedIn)
         XCTAssertEqual(CLITool.codex.parseLoginStatus(output: "", exitCode: 1), .loggedOut)

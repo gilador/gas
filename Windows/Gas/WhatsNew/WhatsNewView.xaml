@@ -1,0 +1,51 @@
+<UserControl x:Class="Gas.WhatsNew.WhatsNewView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:Gas.WhatsNew"
+             FontFamily="Segoe UI Variable Text, Segoe UI"
+             FontSize="14"
+             TextOptions.TextFormattingMode="Ideal"
+             UseLayoutRounding="True"
+             SnapsToDevicePixels="True"
+             Foreground="{DynamicResource Gas.Text}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Gas;component/Theme/Controls.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="Root">
+        <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <ItemsControl x:Name="ItemList" Focusable="False">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate DataType="{x:Type local:WhatsNewEntry}">
+                    <Grid Margin="{Binding ItemMargin, RelativeSource={RelativeSource AncestorType=local:WhatsNewView}}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Gas.IconFont}" Width="26"
+                                   FontSize="{Binding GlyphSize, RelativeSource={RelativeSource AncestorType=local:WhatsNewView}}"
+                                   Foreground="{DynamicResource Gas.Accent}" TextAlignment="Center" Margin="0,2,10,0"
+                                   VerticalAlignment="Top" />
+                        <StackPanel Grid.Column="1">
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
+                                       FontSize="{Binding ItemTitleSize, RelativeSource={RelativeSource AncestorType=local:WhatsNewView}}" />
+                            <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                       Foreground="{DynamicResource Gas.SecondaryText}"
+                                       FontSize="{Binding DetailSize, RelativeSource={RelativeSource AncestorType=local:WhatsNewView}}" />
+                        </StackPanel>
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <DockPanel x:Name="Buttons" LastChildFill="False">
+            <Button x:Name="StarButton" DockPanel.Dock="Left" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}"
+                    VerticalAlignment="Center" Click="OnStar" />
+            <Button x:Name="DoneButton" DockPanel.Dock="Right" Content="Got it" Style="{StaticResource Gas.AccentButton}"
+                    Click="OnDone" />
+        </DockPanel>
+    </StackPanel>
+</UserControl>

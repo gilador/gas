@@ -1,6 +1,9 @@
 import XCTest
 import Foundation
 @testable import UsageCore
+#if os(Windows)
+import WinSDK
+#endif
 
 final class GrokAuthReaderTests: XCTestCase {
     private let entryKey = "https://auth.x.ai::b1a00492-073a-47ea-816f-4c329264a828"
@@ -24,6 +27,11 @@ final class GrokAuthReaderTests: XCTestCase {
     private func write(_ data: Data, mode: Int = 0o600) throws {
         try data.write(to: authURL)
         try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: authURL.path)
+        #if os(Windows)
+        try WindowsFileACL.restrictToCurrentUser(authURL)
+        if mode & 0o070 != 0 { try WindowsFileACL.grant(authURL, WindowsFileACL.users) }
+        if mode & 0o007 != 0 { try WindowsFileACL.grant(authURL, WindowsFileACL.everyone) }
+        #endif
     }
 
     private func write(_ text: String, mode: Int = 0o600) throws {
@@ -59,7 +67,17 @@ final class GrokAuthReaderTests: XCTestCase {
         let target = dir.appendingPathComponent("real.json")
         try Fixtures.data("grok_auth").write(to: target)
         try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: target.path)
+        #if os(Windows)
+        try WindowsFileACL.restrictToCurrentUser(target)
+        do {
+            try FileManager.default.createSymbolicLink(at: authURL, withDestinationURL: target)
+        } catch {
+            throw XCTSkip("Creating a file symlink needs Developer Mode or admin rights on Windows")
+        }
+        XCTAssertNoThrow(try reader(target).readGrokAuth())
+        #else
         try FileManager.default.createSymbolicLink(at: authURL, withDestinationURL: target)
+        #endif
         assertThrows(.unreadable)
     }
 
@@ -213,4 +231,125 @@ final class GrokAuthReaderTests: XCTestCase {
         XCTAssertEqual(FileGrokAuthReader.defaultURL(environment: ["GROK_HOME": "/tmp/grok-test"]).path,
                        "/tmp/grok-test/auth.json")
     }
+
+    #if os(Windows)
+    private func writeSafe(_ others: [String] = []) throws {
+        try Fixtures.data("grok_auth").write(to: authURL)
+        try WindowsFileACL.restrictToCurrentUser(authURL, also: others)
+    }
+
+    func testExplicitOwnerOnlyACLIsRead() throws {
+        try writeSafe()
+        XCTAssertEqual(try reader().readGrokAuth().accessToken, "SECRET-MARKER-1")
+    }
+
+    func testSystemAndAdministratorsAreAllowed() throws {
+        try writeSafe([WindowsFileACL.system, WindowsFileACL.administrators])
+        XCTAssertEqual(try reader().readGrokAuth().accessToken, "SECRET-MARKER-1")
+    }
+
+    func testEveryoneReadableFileIsUnreadable() throws {
+        try writeSafe()
+        try WindowsFileACL.grant(authURL, WindowsFileACL.everyone)
+        assertThrows(.unreadable)
+    }
+
+    func testUsersReadableFileIsUnreadable() throws {
+        try writeSafe()
+        try WindowsFileACL.grant(authURL, WindowsFileACL.users)
+        assertThrows(.unreadable)
+    }
+
+    func testAuthenticatedUsersReadableFileIsUnreadable() throws {
+        try writeSafe()
+        try WindowsFileACL.grant(authURL, WindowsFileACL.authenticatedUsers)
+        assertThrows(.unreadable)
+    }
+
+    func testInheritedAccessForOthersIsUnreadable() throws {
+        try WindowsFileACL.icacls([dir.path, "/inheritance:r", "/grant:r", "*\(WindowsFileACL.currentUserSID):(OI)(CI)F",
+                                   "/grant", "*\(WindowsFileACL.users):(OI)(CI)R"])
+        try Fixtures.data("grok_auth").write(to: authURL)
+        assertThrows(.unreadable)
+    }
+
+    func testDenyEntriesAreIgnored() throws {
+        try writeSafe()
+        try WindowsFileACL.deny(authURL, WindowsFileACL.everyone, "(WD)")
+        XCTAssertEqual(try reader().readGrokAuth().accessToken, "SECRET-MARKER-1")
+    }
+
+    func testNullDACLIsUnreadable() throws {
+        try writeSafe()
+        XCTAssertTrue(WindowsFileACL.setSecurity(authURL, sddl: "D:NO_ACCESS_CONTROL", information: DACL_SECURITY_INFORMATION))
+        assertThrows(.unreadable)
+    }
+
+    func testUnknownACETypeIsUnreadable() throws {
+        try writeSafe()
+        let sddl = "D:P(A;;FA;;;\(WindowsFileACL.currentUserSID))(XA;;FR;;;\(WindowsFileACL.currentUserSID);(Exists WIN://SYSAPPID))"
+        guard WindowsFileACL.setSecurity(authURL, sddl: sddl, information: DACL_SECURITY_INFORMATION) else {
+            throw XCTSkip("This system does not accept a callback ACE on a file")
+        }
+        assertThrows(.unreadable)
+    }
+
+    func testFileOwnedByAnotherAccountIsUnreadable() throws {
+        try writeSafe([WindowsFileACL.administrators])
+        guard (try? WindowsFileACL.run("icacls.exe", [authURL.path, "/setowner", "*\(WindowsFileACL.administrators)"]).status) == 0 else {
+            throw XCTSkip("Giving a file to another owner needs admin rights")
+        }
+        assertThrows(.unreadable)
+    }
+
+    func testHardLinkToAnUnsafeFileIsUnreadable() throws {
+        let target = dir.appendingPathComponent("real.json")
+        try Fixtures.data("grok_auth").write(to: target)
+        try WindowsFileACL.restrictToCurrentUser(target)
+        try WindowsFileACL.grant(target, WindowsFileACL.everyone)
+        let made = try WindowsFileACL.run("cmd.exe", ["/c", "mklink", "/H", WindowsFileACL.nativePath(authURL), WindowsFileACL.nativePath(target)])
+        guard made.status == 0 else { throw XCTSkip("mklink /H failed") }
+        assertThrows(.unreadable)
+    }
+
+    func testJunctionInPlaceOfTheFileIsUnreadable() throws {
+        let target = dir.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: false)
+        let made = try WindowsFileACL.run("cmd.exe", ["/c", "mklink", "/J", WindowsFileACL.nativePath(authURL), WindowsFileACL.nativePath(target)])
+        guard made.status == 0 else { throw XCTSkip("mklink /J failed") }
+        assertThrows(.unreadable)
+    }
+
+    func testJunctionInPlaceOfTheFolderIsFollowedAndTheFileStillChecked() throws {
+        let real = dir.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: false)
+        let link = dir.appendingPathComponent("link", isDirectory: true)
+        let made = try WindowsFileACL.run("cmd.exe", ["/c", "mklink", "/J", WindowsFileACL.nativePath(link), WindowsFileACL.nativePath(real)])
+        guard made.status == 0 else { throw XCTSkip("mklink /J failed") }
+        let file = real.appendingPathComponent("auth.json")
+        try Fixtures.data("grok_auth").write(to: file)
+        try WindowsFileACL.restrictToCurrentUser(file)
+        XCTAssertEqual(try reader(link.appendingPathComponent("auth.json")).readGrokAuth().accessToken, "SECRET-MARKER-1")
+        try WindowsFileACL.grant(file, WindowsFileACL.everyone)
+        XCTAssertThrowsError(try reader(link.appendingPathComponent("auth.json")).readGrokAuth()) {
+            XCTAssertEqual($0 as? GrokAuthError, .unreadable)
+        }
+    }
+
+    func testDeviceIsUnreadable() {
+        XCTAssertThrowsError(try reader(URL(fileURLWithPath: #"\\.\NUL"#)).readGrokAuth()) {
+            XCTAssertEqual($0 as? GrokAuthError, .unreadable)
+        }
+    }
+
+    func testFileLockedByAnotherWriterIsUnreadable() throws {
+        try writeSafe()
+        let handle = authURL.path.withCString(encodedAs: UTF16.self) {
+            CreateFileW($0, GENERIC_READ | DWORD(GENERIC_WRITE), 0, nil, DWORD(OPEN_EXISTING), DWORD(FILE_ATTRIBUTE_NORMAL), nil)
+        }
+        guard let handle, handle != INVALID_HANDLE_VALUE else { return XCTFail("could not lock the file") }
+        defer { CloseHandle(handle) }
+        assertThrows(.unreadable)
+    }
+    #endif
 }
