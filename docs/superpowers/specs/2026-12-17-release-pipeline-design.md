@@ -1,6 +1,6 @@
 # Release pipeline for both apps
 
-Status: proposed, waits for the owner's decision. Nothing in this spec is built yet.
+Status: proposed, waits for the owner's decision. Nothing in this spec is built yet. Revised on 2026-12-17 after the owner asked for the workflow to do the version bump, with a dry run first, driven by the `release` skill.
 
 ## Why
 
@@ -16,7 +16,7 @@ The owner's goal, in his words: "plan the release pipeline for both platforms. S
 ## Goals
 
 - One release with 5 files: `gas-<v>.pkg`, `gas-<v>.dmg`, `gas-<v>.pkg.sha256`, `gas-<v>-windows-x64.exe`, `gas-<v>-windows-x64.exe.sha256`. It is published only when all 5 are there and checked.
-- The owner does two things per release: says yes to the version, the commit and the notes, and approves the publish. No PC, no second agent.
+- The owner does two things per release: says yes to the version, the commit and the notes that a dry run shows, and approves the publish. No PC, no second agent, and no build on his Mac.
 - Zero cost at 1 to 3 releases a week.
 - Every rule of today stays: admins only, the owner's OK, the What's new check, tests on both systems, the PostHog key never exposed, ad-hoc signing, the Homebrew tap, release notes, nothing published by hand.
 
@@ -80,9 +80,9 @@ Not verified, and how the design copes:
 
 ## Approaches
 
-1. **Both apps built on GitHub Actions (recommended).** A tag starts one workflow. It tests and builds both apps on GitHub's machines, makes the draft with all 5 files in one step, waits for the owner's approval, publishes and updates Homebrew. The Mac only pushes the version bump and the tag.
-   - Good: one trigger and one approval; no PC; the Mac can sleep; clean, repeatable builds; tests on both systems for every pull request as a by-product.
-   - Costs: the PostHog key and a token for the tap repo live in GitHub; the Xcode and Swift versions are pinned in a file and must be raised by hand; the most new code (2 workflows, 1 script).
+1. **Both apps built on GitHub Actions, and the workflow owns the version (recommended).** The `release` skill starts one workflow, first as a dry run. The workflow picks the version, tests and builds both apps on GitHub's machines, makes the draft with all 5 files in one step, waits for the owner's approval, publishes and updates Homebrew. Nothing runs on the Mac.
+   - Good: one place does everything; a dry run first; no PC; a release can start from any machine; clean, repeatable builds; a failed release leaves nothing behind.
+   - Costs: the PostHog key and a token for the tap repo live in GitHub; the Xcode and Swift versions are pinned in a file and must be raised by hand; `project.yml` on `main` no longer follows the releases (below).
 2. **Windows on GitHub Actions, the Mac built on the owner's Mac.** The Mac works as today. The tag starts a workflow that builds the installer and uploads it to the Mac's draft. The Mac then runs `finish-release.sh`.
    - Good: removes the PC and all the hand-offs around it with one small workflow; no secret on GitHub at all today (the Windows app sends no analytics yet); the Mac build uses the owner's own Xcode.
    - Costs: the Mac and an agent session must stay up about 25 minutes; the Mac build still depends on one machine's state.
@@ -91,11 +91,15 @@ Not verified, and how the design copes:
    - Good: nothing on GitHub changes; no secrets leave the two machines.
    - Costs: the PC must be on and reachable; Windows needs an SSH server and a signed-in `gh`; every failure of the PC, the network or the shared drive stops a release.
 
+How the version gets set, inside approach 1:
+
+- **The workflow sets it for the build and names the release; no commit on `main` (chosen, after the owner asked for the workflow to do the version bump).** The workflow writes the version into `project.yml` only in its own working copy. GitHub creates the tag when the release is published. No credential for `main` is needed, and a failed or rejected release leaves no tag and uses up no number.
+- **The workflow commits the bump to `main`.** Refused by the ruleset on `main` unless GitHub stores a credential that can push past it. That would be the strongest secret in the whole design.
+- **A script on the Mac pushes the bump and the tag, and the tag starts the workflow** (the first draft of this spec). It keeps `project.yml` in step, but a release needs the Mac, and a failed build leaves a tag and a bump commit behind.
+
 Dropped:
 
 - **The PC as a self-hosted runner.** Free, but GitHub advises against self-hosted runners on public repos, because a pull request could run code on the PC (from GitHub's security guide; not re-read today).
-- **A workflow that also makes the version bump.** It would need a stored credential that can push to `main` past the ruleset. That is the strongest secret in the whole design, for a step that takes the Mac ten seconds.
-- **No version-bump commit, the version taken from the tag.** `project.yml` on `main` would always show an old version, and the Windows build and three scripts read it.
 
 Recommended: approach 1, reached through approach 2. The owner can stop after step 1 if the Mac build should stay local.
 
@@ -103,106 +107,114 @@ Recommended: approach 1, reached through approach 2. The owner can stop after st
 
 ```
 owner: "release"
-  └─ Mac, scripts/release.sh --dry-run      version, commit, notes        (10 s)
+  └─ release skill: start the workflow, mode dry-run
+       └─ GitHub: plan                      version, commit, notes        (about 1 min)
 owner: "yes"
-  └─ Mac, scripts/release.sh                bump → push main → tag → push (10 s)
-       └─ GitHub, release.yml (started by the tag)
-            check ── mac ─────┐
-                 └── windows ─┴─ draft (5 files) ── WAIT ── publish ── Homebrew
+  └─ release skill: start the workflow, mode release, for that commit and version
+       └─ GitHub: plan ── mac ─────┐
+                      └── windows ─┴─ draft (5 files) ── WAIT ── publish ── Homebrew
 owner: "Approve" (after trying the files, if he wants)        ▲
 ```
 
-### Start: `scripts/release.sh`
+### The `release` skill
 
-The top half of today's `scripts/mac/release.sh`, without the build. It lives in `scripts/` because it serves both apps.
+`.claude/skills/release/SKILL.md` stays the one way to release, and other agents follow the same file. Its steps become:
 
-- Same checks as today: admin rights, clean tree, `main` equal to `origin/main`, new commits after the latest release, What's new, the next version from the highest tag, no tag or release for that version yet.
-- New checks: the CI run for the `main` commit is green (step 2), and no other draft release is waiting.
-- The What's new check reads both lists: `Mac/App/WhatsNew.swift` and `Sources/UsageEngine/WhatsNew.swift`. Today it reads only the Mac's. When the range has a `feat` commit, both revisions must have gone up. `--no-whats-new` takes `mac`, `windows` or `both`, for a feature that fits one app only or needs no entry, and still needs the owner's OK.
-- It compares the Xcode on this Mac with the Xcode pinned in `release.yml` and prints a warning with the dry run when they differ. It does not stop: a release can start from a machine without Xcode.
-- `--dry-run` prints the version, the commit and the release notes, and changes nothing.
-- A real run commits the bump in `project.yml`, pushes `main`, and pushes an **annotated** tag `v<version>` whose message is the release notes. So the notes the owner approved are the notes that get published, and `--notes-since` stays a local option. The tag is made with `--cleanup=verbatim`; without it git drops the `## What's new` and `## Fixes` lines, because they start with `#`.
-- `--only mac` or `--only windows`, with the owner's OK, asks only for that app's CI jobs to be green.
-- It does not run tests or build. It needs only `git` and `gh`.
+1. Start `release.yml` with `mode: dry-run` (`gh workflow run`), wait for it, and read the result.
+2. Show the owner the version, the commit and the release notes. Wait for a yes.
+3. Start `release.yml` with `mode: release`, the commit and the version the dry run showed. If `main` moved in between, the run stops and the skill starts over.
+4. When the run waits for approval, give the owner the link to the draft. On his yes, approve the run (or he clicks Approve himself).
+5. Check that `releases/latest` is the new version with 5 files and that the Homebrew cask points at it. Report the link.
+
+The owner can also do steps 1 and 3 from the Actions page on GitHub, without any agent.
 
 ### `.github/workflows/release.yml`
 
-Starts on a pushed tag `v*`. It can also be started by hand for a tag that exists, with the options `dry_run` and `only` (below). One release runs at a time.
+Started only by hand (`workflow_dispatch`), so only by someone with write access. One release runs at a time.
+
+Inputs: `mode` (`dry-run`, the default, or `release`), `commit` (needed for `release`), `version` (optional, like today's argument), `notes_since` (today's `--notes-since`), `no_whats_new` (`mac`, `windows` or `both`; today's `--no-whats-new`), `only` (`mac` or `windows`; today's `--mac-only` and `--win-only`), `build_only` (builds both apps and stops before the draft, for trying the pipeline).
 
 | Job | Runs on | Does | Token | Secrets |
 | --- | --- | --- | --- | --- |
-| `check` | Ubuntu | The tag is on `main`; `project.yml` has the tag's version; the person who started it is an admin; no published release for the tag. | read | none |
-| `mac` | `xcode-27` | Selects the pinned Xcode. `brew install xcodegen`. `swift test`. `SIGN_IDENTITY=- scripts/mac/package.sh all`. Checks, on the app inside the built dmg (`package.sh` removes its working copy): the signature is ad-hoc with no team; the key is in `Info.plist` (without printing it). The pkg matches its `.sha256`. Keeps the 3 files as an artifact. | read | PostHog key |
-| `windows` | `windows-2022` | Installs the pinned Swift. `scripts\windows\build.ps1` (it runs `swift test` and `dotnet test`, builds, and makes the installer and its `.sha256`). Keeps the 2 files as an artifact. | read | none today |
-| `draft` | Ubuntu | Takes both artifacts. Checks that there are exactly the 5 names and that both checksums match. Creates the draft on the tag with all 5 files and the tag's notes, in one command. | write | none |
-| `publish` | Ubuntu | **Waits for the owner.** Then: downloads the draft's files and checks them again; publishes as the latest; reads `releases/latest` back (the tag, 5 files, locked); downloads the public dmg and runs `scripts/mac/update-tap.sh`; reads the cask back. | write | tap token |
+| `plan` | Ubuntu | All of today's checks from `scripts/mac/release.sh`: the person who started the run is an admin; the commit is the head of `main`; there are commits after the latest release; What's new; no tag or release for the version; no other draft is waiting. New: CI is green for the commit. Works out the version (the highest tag plus one, or the input) and the release notes (`scripts/release-notes.sh`). Writes the version, the commit and the notes to the run's summary. **A dry run ends here and changes nothing.** | read | none |
+| `mac` | `xcode-27` | Checks out the commit and writes the version into `project.yml` in the working copy. Selects the pinned Xcode. `brew install xcodegen`. `swift test`. `SIGN_IDENTITY=- scripts/mac/package.sh all`. Checks, on the app inside the built dmg (`package.sh` removes its working copy): the signature is ad-hoc with no team; the key is in `Info.plist` (without printing it); the version is right. The pkg matches its `.sha256`. Keeps the 3 files as an artifact. | read | PostHog key |
+| `windows` | `windows-2022` | The same checkout and version. Installs the pinned Swift. `scripts\windows\build.ps1` (it runs `swift test` and `dotnet test`, builds, and makes the installer and its `.sha256`). Keeps the 2 files as an artifact. | read | none today |
+| `draft` | Ubuntu | Takes both artifacts. Checks that there are exactly the 5 names and that both checksums match. Creates the draft for `v<version>` at the commit, with all 5 files and the notes from `plan`, in one command. | write | none |
+| `publish` | Ubuntu | **Waits for the owner.** Then: downloads the draft's files and checks them again; publishes as the latest, which is when GitHub creates the tag `v<version>` on the commit; reads `releases/latest` back (the tag, the commit, 5 files, locked); downloads the public dmg and runs `scripts/mac/update-tap.sh`; reads the cask back. | write | tap token |
 
 - The build jobs have a read-only token, and the jobs that can write use no outside actions. So an outside action can never write to the repo.
 - Outside actions are pinned to a commit, not a version tag.
 - The key is given only to the packaging step, not to the whole job.
 - `publish` can be run again: if the release is already out, it goes on with the Homebrew step.
 - The draft is made only when both builds passed, so a half-filled draft cannot exist.
+- No tag and no commit exist until the owner approves. Before that moment a release can be given up without a trace.
+- `only: mac` publishes with the 3 Mac files as the latest. `only: windows` publishes the 2 Windows files, not as the latest, without Homebrew. Both need the owner's OK, as today, and he still approves the publish. With `only`, `plan` asks only for that app's CI jobs to be green.
+- A `build_only` run also runs `update-tap.sh --dry-run`, so the Homebrew step is tried before a real release.
 
-Options when started by hand:
+### The version
 
-- `dry_run`: build and check both apps, keep the files as artifacts, make no draft. It also runs `update-tap.sh --dry-run`, so the Homebrew step is tried before a real release. For trying the pipeline.
-- `only: mac` publishes with the 3 Mac files as the latest. `only: windows` publishes the 2 Windows files, not as the latest, without Homebrew. Both are today's `--mac-only` and `--win-only`: only with the owner's OK, and he still approves the publish. A pushed tag always starts a run for both apps; when one app cannot be built, that run fails without a draft, and the release is then started by hand for the same tag with `only`.
+- The release version is no longer a commit. `plan` works it out, the build jobs write it into `project.yml` in their working copy (both `MARKETING_VERSION` entries, so `Windows/Directory.Build.props` and the scripts read it as before), and the tag records it.
+- The build number (`CURRENT_PROJECT_VERSION`) is the number of commits on `main` up to the release commit. It only grows (`main` has a linear history), and it is 225 today against build 45, so it never goes back.
+- `project.yml` on `main` stops changing with each release. Three things follow:
+  - A local test build shows the version written in `project.yml`, and its update check may offer the latest release. To avoid that, test builds take their version from the newest tag (one more argument in the build command of `AGENTS.md`, and the same in `scripts/windows/build.ps1`).
+  - The source at a tag has another version in `project.yml` than the tag's name. Someone who builds a tag from source gets the wrong number unless they pass the version.
+  - `main` gets no more `release: gas <v>` commits. The tags and the releases are the history.
 
 ### `.github/workflows/ci.yml`
 
-On every pull request and every push to `main`: `swift test` on macOS, `swift test` and `dotnet test` on Windows, and a build of both apps without the key and without signing. No secrets. It makes ADR 0011's rule ("must pass the tests on both before it is pushed") automatic, and it is what `scripts/release.sh` asks for before it tags.
+On every pull request and every push to `main`: `swift test` on macOS, `swift test` and `dotnet test` on Windows, and a build of both apps without the key and without signing. No secrets. It makes ADR 0011's rule ("must pass the tests on both before it is pushed") automatic, and it is what `plan` asks for.
 
 ### Secrets and environments
 
 | Environment | Who may use it | Required reviewer | Secret |
 | --- | --- | --- | --- |
-| `release-build` | tags `v*`, branch `main` | none | `GAS_POSTHOG_KEY` |
-| `release` | tags `v*`, branch `main` | the owner | `TAP_TOKEN`: a fine-grained token for `gilador/homebrew-tap` only, Contents read and write, no end date |
+| `release-build` | branch `main` | none | `GAS_POSTHOG_KEY` |
+| `release` | branch `main` | the owner | `TAP_TOKEN`: a fine-grained token for `gilador/homebrew-tap` only, Contents read and write, no end date |
 
 - A pull request, from a fork or not, cannot reach either environment. `ci.yml` names none.
 - `pull_request_target` is never used.
 - The owner creates both secrets himself. No agent sees their values.
-- New, optional: a tag ruleset so that only admins can create, move or delete `v*` tags.
 - `scripts/mac/update-tap.sh` already takes another account through `GH_TOKEN`. It has only ever run on macOS, so it gets two small changes: `base64` output on one line (GNU `base64` wraps it), and a `--dry-run` that shows the new cask and writes nothing.
 
 ### Pinned tools
 
-- Mac: the `xcode-27` image and one Xcode version, the same as on the owner's Mac. When he moves to a new Xcode, the pin moves in a pull request.
+- Mac: the `xcode-27` image and one Xcode version, the same as on the owner's Mac. When he moves to a new Xcode, the pin moves in a pull request. The `release` skill compares the Xcode on the Mac it runs on with the pin and says so when they differ.
 - Windows: `windows-2022` (it has the Visual Studio 2022 parts and the Windows SDK that swift.org lists; Visual Studio on `windows-2025` is changing right now) and one Swift version, the same as on the PC.
 - .NET 10 and Inno Setup come with the image.
 
 ### What the owner does
 
-1. Says "release". Reads the version, the commit and the notes. Says yes.
+1. Says "release". About a minute later he reads the version, the commit and the notes from the dry run. Says yes.
 2. About 25 minutes later GitHub tells him a release waits. He can download the files from the draft and try them. He clicks Approve, or tells the agent to approve.
 
 ### What ends up on GitHub
 
-- A commit `release: gas <v>` on `main` and an annotated tag `v<v>`, both from the owner's own account, as today.
-- A workflow run with its logs.
-- One release, the latest, locked, with 5 files, and GitHub's own attestation for them.
+- Two workflow runs with their logs: the dry run and the release.
+- One release, the latest, locked, with 5 files and GitHub's own attestation for them, and its tag `v<v>` on the released commit.
 - A commit in the Homebrew tap that points the cask at the new dmg.
+- Nothing new on `main`.
 
 ## How the guarantees are kept
 
 | Guarantee | Today | In the pipeline |
 | --- | --- | --- |
-| Admins only | The scripts check `gh`. | `scripts/release.sh` checks `gh`. Only an admin can push to `main`. `check` tests the person who started the run. The only reviewer of `release` is the owner. |
-| The owner's OK | A yes in the chat before `release.sh`. | The same yes before the tag, and the approval before publishing. |
-| What's new | `check-whats-new.sh`, Mac list only. | The same check before the tag, now for both lists. |
+| Admins only | The scripts check `gh`. | Only someone with write access can start the workflow, and the owner is the only one. `plan` stops unless the person who started the run is an admin. The only reviewer of `release` is the owner. |
+| The owner's OK | A yes in the chat before `release.sh`. | The same yes, after the dry run, and the approval before publishing. Nothing public or lasting happens before the approval. |
+| What's new | `check-whats-new.sh`, Mac list only. | The same script in `plan`, now for both lists: `Mac/App/WhatsNew.swift` and `Sources/UsageEngine/WhatsNew.swift`. |
 | Tests on both systems | `swift test` on the Mac; `swift test` and `dotnet test` on the PC, after the tag. | On every pull request, and again in the release run before any file is made. |
-| PostHog key | A local file; the scripts never print it. | An environment secret that only release jobs on `v*` tags or `main` can read. Fork and pull-request runs get no secrets. GitHub hides it in logs, and the scripts still never print it. The local file is no longer needed for a release. |
+| PostHog key | A local file; the scripts never print it. | An environment secret that only release jobs started from `main` can read. Fork and pull-request runs get no secrets. GitHub hides it in logs, and the scripts still never print it. The local file is no longer needed for a release. |
 | Ad-hoc signing | `SIGN_IDENTITY=-`. | The same, and the runner has no certificate at all. The job fails if the signature names a team. |
 | Homebrew tap | `update-tap.sh` from the Mac. | The same script, in `publish`, with the dmg downloaded from the public release. |
-| Release notes | `release-notes.sh` from commit titles. | The same script, run once at the dry run, carried in the tag. |
+| Release notes | `release-notes.sh` from commit titles. | The same script, run in `plan`. The release run stops if the commit is not the one the dry run showed, so the notes are the ones the owner read. |
 | Nothing by hand | Only `finish-release.sh` publishes. | Only the `publish` job publishes. |
 | Complete or not public | `finish-release.sh` counts 5 files. | `draft` creates all 5 at once; `publish` counts and checks them again. |
 | A latest release always has the pkg | `--win-only` is never the latest. | The same rule in `only: windows`. |
+| `origin/main` only, at least one new commit | The script checks both. | `plan` checks both. There is no working tree to be dirty. |
 
 ## Cost
 
 - **Money: zero.** Standard runners are free and unlimited for public repos. No larger runners, no paid service, no certificates. If the repo ever became private, the macOS minutes would use up the free allowance fast.
-- **Runner time for one release (estimates):** `check` 1, `mac` 10 to 15, `windows` 15 to 25, `draft` 1, `publish` 2 minutes. About 30 to 45 runner minutes, and about 25 minutes from the tag to "waiting for approval".
+- **Runner time for one release (estimates):** dry run 1, `plan` 1, `mac` 10 to 15, `windows` 15 to 25, `draft` 1, `publish` 2 minutes. About 30 to 45 runner minutes, and about 25 minutes from the yes to "waiting for approval".
 - **At 1 to 3 releases a week:** about 0.5 to 2.5 runner hours a week, not billed. CI adds about 30 runner minutes for each push to a pull request, not billed.
 - **The owner's time:** two answers. Today it is several hand-offs and a walk to the PC.
 
@@ -210,36 +222,37 @@ On every pull request and every push to `main`: `swift test` on macOS, `swift te
 
 | What happens | What it leaves | Recovery |
 | --- | --- | --- |
-| A build fails from a runner or network fault. | A tag, no draft. | "Re-run failed jobs" on the same run. |
-| A build fails because the code is wrong on one system. | A tag and a bump commit, no draft. | Fix it in a pull request. The next release takes the next number; the dead tag stays. CI on pull requests should make this rare. |
-| The workflow itself is wrong. | A tag, no draft. | Fix the workflow on `main`, then start it by hand for the same tag. |
-| The tag was pushed but no run started, or the Mac pushed the bump and failed before the tag. | A bump commit, maybe a tag. | `scripts/release.sh` sees the bump commit and only adds the tag; or start the workflow by hand for the tag. |
-| The owner does not approve, or rejects. | A complete draft that nobody outside can see. The latest release is unchanged. | Approve later (it waits 30 days), or leave it and delete the draft with the owner's OK. `scripts/release.sh` stops while a draft waits. |
+| A build fails from a runner or network fault. | Nothing: no tag, no draft. | "Re-run failed jobs" on the same run. |
+| A build fails because the code is wrong on one system. | Nothing. | Fix it in a pull request and release again. The version number is still free. CI on pull requests should make this rare. |
+| The workflow itself is wrong. | Nothing, or a draft. | Fix the workflow on `main` and start it again. |
+| `main` moved between the dry run and the release. | Nothing. | The release run stops in `plan`. The skill runs the dry run again and shows the new notes. |
+| The owner does not approve, or rejects. | A complete draft that nobody outside can see. No tag. The latest release is unchanged. | Approve later (it waits 30 days), or delete the draft with the owner's OK; its number is free again. `plan` stops while a draft waits. |
 | Publishing worked, the Homebrew step failed. | A public release, an old cask. | Re-run `publish`; it skips to Homebrew. Same as today's "run `update-tap.sh`". |
+| A tag exists but no release (someone pushed a tag by hand). | A tag. | `plan` stops, because the version is taken. Release with the next number, or delete the tag with the owner's OK. The pipeline itself cannot cause this. |
 | A bad release was approved. | A locked public release. | A new release with the fix, as today. Never delete or re-tag. |
-| One app cannot be built and the other needs a fix now. | A tag and a failed run, no draft. | `scripts/release.sh --only <app>`, then start the workflow by hand for the tag with `only: mac` or `only: windows`. Both with the owner's OK. Known limit, unchanged: installed Windows copies read `releases/latest`, so a Windows-only release reaches only people who download it by hand. |
+| One app cannot be built and the other needs a fix now. | — | Start with `only: mac` or `only: windows`, with the owner's OK. Known limit, unchanged: installed Windows copies read `releases/latest`, so a Windows-only release reaches only people who download it by hand. |
 | A fix for one app only, both can be built. | — | A normal release with both. The other app gets an update with nothing new (ADR 0017 accepts this). |
 | GitHub Actions is down, or an image loses the pinned Xcode. | Nothing. | Wait, or raise the pin. Until step 4 the old scripts still work. |
-| Two releases are started at once. | — | The workflow runs one release at a time; the second waits. |
+| Two releases are started at once. | — | The workflow runs one release at a time; the second waits, and then stops in `plan` because a draft waits. |
 
 ## Migration
 
 Each step is one pull request and can be tried without touching a release. The owner can stop after any step.
 
 1. **Windows on GitHub Actions.** *Removes the PC, the Windows agent and both hand-offs around them. Needs no secret.*
-   - A workflow with two jobs: `windows` (as above) and `upload`, which waits for the Mac's draft and adds the 2 files to it. The Mac flow does not change; its agent waits for the run and then runs `finish-release.sh`.
-   - Try it: start it by hand for an existing tag with `dry_run`. It builds and uploads nothing. Install the artifact on the PC and compare it with the PC's own build.
+   - A workflow with two jobs: `windows` (as above, but it builds the tag the Mac pushed) and `upload`, which waits for the Mac's draft and adds the 2 files to it. The Mac flow does not change; its agent waits for the run and then runs `finish-release.sh`.
+   - Try it: start it by hand for an existing tag without the upload. Install the artifact on the PC and compare it with the PC's own build.
    - If the upload fails at the first real release, the release is still a draft: the PC adds the files as today. For that, the PC's change to `publish.ps1` (accept a draft) must be in the repo first; the Windows session owns it.
 2. **CI for pull requests and `main`.** *Proves the Mac build on GitHub's machines and makes "tests on both systems" automatic.*
    - `ci.yml` as above. No secrets.
    - Try it: the pull request that adds it runs it. Compare `xcodebuild -version` with the owner's, and run the built app once from the artifact.
-3. **The whole release on GitHub Actions.** *Removes the local build and the wait at the Mac.*
+3. **The whole release on GitHub Actions.** *Removes the Mac from the release: no local build, no bump, no wait at the Mac.*
    - The owner creates the two environments and the two secrets (about 10 minutes, once).
-   - `scripts/release.sh`, and `release.yml` grows the `check`, `mac`, `draft` and `publish` jobs.
-   - Try it: start it by hand with `dry_run`; install the pkg and the installer it built. Then one real release with the approval step.
-   - The way back, until step 4: turn `release.yml` off (`gh workflow disable`), release with `scripts/mac/release.sh` as before, start step 1's Windows workflow by hand for the tag, then `finish-release.sh`. So step 1's workflow stays as its own file, started only by hand from this step on. The old Mac scripts must not run while `release.yml` is on: their tag would start it too.
-   - `AGENTS.md` (Releases), the `release` skill, `docs/packaging.md` and ADR 0021 change in this pull request. `scripts/release-notes.md` gets the Windows install lines.
-4. **Clean up**, after two good releases: remove `scripts/mac/release.sh`, `publish.sh`, `finish-release.sh`, `scripts/windows/publish.ps1` and step 1's Windows workflow. The build scripts stay; the workflow and local test builds use them.
+   - `release.yml` as above, the new `release` skill, and the version rule for test builds.
+   - Try it: a dry run (changes nothing), then a `build_only` run; install the pkg and the installer it built. Then one real release with the approval step.
+   - The way back, until step 4: release with `scripts/mac/release.sh` as before, let step 1's workflow add the Windows files, then `finish-release.sh`. The old scripts still bump `project.yml`; that does no harm.
+   - `AGENTS.md` (Releases), `docs/packaging.md` and ADR 0021 change in this pull request. `scripts/release-notes.md` gets the Windows install lines.
+4. **Clean up**, after two good releases: remove `scripts/mac/release.sh`, `publish.sh`, `finish-release.sh`, `scripts/windows/publish.ps1` and step 1's workflow. The build scripts stay; the workflow and local test builds use them.
 
 Steps 1 and 2 can share one pull request if the owner prefers fewer.
 
@@ -253,16 +266,17 @@ What stays manual:
 
 ## Changes to rules and decisions
 
-- ADR 0021 (proposed with this spec) moves the draft and the publishing from the two machines to GitHub Actions. It changes the "who does what" of ADR 0020 and keeps its rule: a release is a draft until it has both apps.
+- ADR 0021 (proposed with this spec) moves the whole release, the version included, from the two machines to GitHub Actions. It changes the "who does what" of ADR 0020 and its rule that the next version counts on from a pushed bump; it keeps the rule that a release is a draft until it has both apps.
 - ADR 0017's "until one machine builds both" is settled by it.
 - ADR 0010 stays true: the key is added only by the release build. Where the key is kept changes.
+- `AGENTS.md` says "the script releases `origin/main` only, from a clean working tree" and "`release.sh` tags the version bump". Both lines change in step 3.
 
 ## Open questions for the owner
 
 1. **How far?** All the way to approach 1 (recommended), or stop after step 1 and keep building the Mac app on your Mac?
-2. **One approval or two?** With approach 1, do you want the approval before publishing (recommended at least for the first releases: it is the only moment to try the files GitHub built, and publishing cannot be undone), or is the yes at the start enough and the pipeline publishes by itself when all 5 files pass?
-3. **Secrets on GitHub.** Approach 1 puts the PostHog key and a token that can write to the tap repo into GitHub environments. OK? (A deploy key can replace the token if you prefer nothing tied to your account.)
-4. **Version numbers.** When a release fails after its tag is pushed, the next release takes the next number and the dead tag stays (recommended), or the tag is deleted and the number used again?
+2. **The version without a commit.** For the workflow to own the version with no credential that can push to `main`, `project.yml` on `main` stops following the releases, and test builds take their version from the newest tag. OK (recommended)? The other way is a bump commit on `main` made by the workflow, which needs such a credential stored on GitHub.
+3. **One approval or two?** Do you want the approval before publishing (recommended at least for the first releases: it is the only moment to try the files GitHub built, and publishing cannot be undone), or is the yes after the dry run enough and the pipeline publishes by itself when all 5 files pass?
+4. **Secrets on GitHub.** Approach 1 puts the PostHog key and a token that can write to the tap repo into GitHub environments. OK? (A deploy key can replace the token if you prefer nothing tied to your account.)
 5. **One-app releases.** Keep `only: mac` and `only: windows` as options you must OK (recommended), or drop them so that every release has both apps, always?
 6. **CI as a rule.** Once CI exists, should a pull request need green checks before it can merge? (You could still bypass it as admin.)
 
@@ -272,17 +286,17 @@ Small choices the owner did not make. Say so if one is wrong.
 
 - The tap is updated with a fine-grained token, not a deploy key, because the script already works with a token.
 - The Windows job runs on `windows-2022`, not `windows-latest`.
-- A feature needs a higher What's new revision in both apps, unless `--no-whats-new` names one.
+- A feature needs a higher What's new revision in both apps, unless `no_whats_new` names one.
 - A different Xcode on the Mac and in the pipeline is a warning, not a stop.
-- The release notes travel in the tag's message.
-- `scripts/release.sh` asks for green CI instead of running the tests itself.
+- The build number is the number of commits on `main`.
+- GitHub creates the tag at publish, so it is a plain tag, not an annotated one.
+- The dry run is the `plan` job alone. It does not build.
 
 ## To verify while building
 
+- That a draft made for a tag that does not exist yet, with a target commit, gets its tag on that commit when it is published, also with immutable releases on.
 - That `gh` in a workflow sees a draft a user made, and can upload to it (step 1).
-- That the checkout of a tag keeps the tag's message; if not, fetch the tag again before reading the notes.
-- That `gh release create --notes-from-tag` exists in the runner's `gh`; if not, write the tag's message to a file and pass it.
-- That the workflow token can read a collaborator's permission for the admin check.
+- That the workflow token can read a collaborator's permission for the admin check, and the CI result of a commit.
 - That `hdiutil` works on the runner; add one retry if it reports a busy resource.
 - That the `xcode-27` runner is billed as a standard runner: the billing page must show 0 after the first run.
 - The real minutes of each job.
