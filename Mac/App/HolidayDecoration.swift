@@ -63,17 +63,17 @@ struct HolidayDecorationView: View {
     static let anchor = CGPoint(x: 24, y: 36)
     private static let hatWidth: CGFloat = 29
     private static let tilt = Angle.degrees(-20)
+    private static let scale: CGFloat = 0.8
 
     @ObservedObject private var clock = HolidayClock.shared
     @AppStorage(HolidaySettings.key) private var enabled = true
-    @AppStorage(DesktopPanelView.horizontalKey) private var horizontal = false
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .topLeading) {
             if enabled, let theme = clock.theme {
-                decoration(theme, scale: horizontal ? 0.8 : 1)
+                decoration(theme, scale: Self.scale)
                     .opacity(1 - 0.9 * panelTransparency)
             }
         }
