@@ -158,8 +158,8 @@ public sealed class PanelView : UserControl
         _pill.Width = horizontal ? EdgeThickness : PillLength + 2 * PillReach;
         _pill.Height = horizontal ? PillLength + 2 * PillReach : EdgeThickness;
         _pill.ToolTip = model.Minimized ? "Click to show bars" : "Click to minimize";
-        _handle.HorizontalAlignment = HorizontalAlignment.Center;
-        _handle.VerticalAlignment = VerticalAlignment.Center;
+        _handle.HorizontalAlignment = horizontal ? HorizontalAlignment.Left : HorizontalAlignment.Center;
+        _handle.VerticalAlignment = horizontal ? VerticalAlignment.Center : VerticalAlignment.Bottom;
         _edge.Width = horizontal ? EdgeThickness : double.NaN;
         _edge.Height = horizontal ? double.NaN : EdgeThickness;
         _edge.HorizontalAlignment = horizontal ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
