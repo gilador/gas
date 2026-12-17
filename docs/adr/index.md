@@ -26,3 +26,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0018](0018-windows-engine-starts-the-installer.md) | On Windows the engine starts the checked installer | Proposed |
 | [0019](0019-minimized-panel-on-the-mac.md) | The floating panel has a minimized mode on the Mac too | Accepted |
 | [0020](0020-a-release-is-a-draft-until-it-has-both-apps.md) | A release is a draft until it has both apps | Accepted |
+| [0021](0021-github-actions-builds-and-publishes-the-release.md) | GitHub Actions builds both apps and publishes the release | Proposed |
