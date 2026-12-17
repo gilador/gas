@@ -8,6 +8,8 @@ struct ProviderStripItem: View {
     var lowFuel = false
     var horizontal = false
     var extended = false
+    var minimized = false
+    var lowFuelTime: Date? = nil
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
@@ -30,7 +32,9 @@ struct ProviderStripItem: View {
     private var verticalBody: some View {
         VStack(spacing: 4) {
             icon
-            if extended {
+            if minimized {
+                minimizedNumber
+            } else if extended {
                 doubleBar
             } else {
                 percent
@@ -49,7 +53,10 @@ struct ProviderStripItem: View {
                 age
             }
             .frame(width: 34)
-            if extended {
+            if minimized {
+                minimizedNumber
+                    .fixedSize()
+            } else if extended {
                 horizontalDoubleBar
             } else {
                 horizontalBar
@@ -83,6 +90,15 @@ struct ProviderStripItem: View {
 
     private var percent: some View {
         percentLabel(percentText)
+    }
+
+    private var minimizedNumber: some View {
+        TimelineView(.everyMinute) { context in
+            let number = MinimizedNumber(percentText: percentText, lowFuelTime: lowFuelTime, now: context.date)
+            percentLabel(number.text)
+                .foregroundStyle(number.lowFuel ? Color.orange : Color.primary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
     }
 
     private func percentLabel(_ text: String) -> some View {

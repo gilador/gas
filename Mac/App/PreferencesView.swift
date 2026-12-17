@@ -16,6 +16,7 @@ struct PreferencesView: View {
     @AppStorage("criticalThreshold") private var criticalThreshold = 85.0
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
     @AppStorage(DesktopPanelView.extendedKey) private var panelExtended = false
+    @AppStorage(DesktopPanelView.minimizedKey) private var panelMinimized = false
     @AppStorage(DesktopPanelView.horizontalKey) private var panelHorizontal = false
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(MenuBarSize.key) private var menuBarFontSize = MenuBarSize.defaultFontSize
@@ -120,8 +121,11 @@ struct PreferencesView: View {
                 }
             }
             section(.floatingPanel) {
+                Toggle("Minimized panel", isOn: $panelMinimized)
+                    .help("Floating panel: only the icon, the number and the age for each provider, without bars.")
                 Toggle("Double bars", isOn: $panelExtended)
                     .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
+                    .disabled(panelMinimized)
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
                 Toggle("Holiday decoration", isOn: $holidayDecoration)
                     .help("A festive hat on the floating panel from December 18 to January 1.")

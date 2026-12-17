@@ -17,6 +17,8 @@ enum WhatsNew {
     static let releaseItems = [
         WhatsNewItem(symbol: "pc", title: "Now on Windows",
                      detail: "gas now runs on Windows too. Get it from GitHub."),
+        WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",
+                     detail: "Click the pill at the top of the floating panel to hide the bars."),
         WhatsNewItem(symbol: "sidebar.left", title: "Settings sidebar",
                      detail: "Jump to any section from the list on the left."),
     ]
