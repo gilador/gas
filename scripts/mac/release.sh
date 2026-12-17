@@ -1,7 +1,7 @@
 #!/bin/bash
 # Releases the latest main: version bump, tests, commit and push, ad-hoc build and sign, GitHub release.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../.."
 
 DRY_RUN=0
 NO_WHATS_NEW=0
@@ -10,7 +10,7 @@ for arg in "$@"; do
   case "$arg" in
     --dry-run) DRY_RUN=1 ;;
     --no-whats-new) NO_WHATS_NEW=1 ;;
-    -h|--help) echo "usage: scripts/release.sh [--dry-run] [--no-whats-new] [version]   (set GH_TOKEN to publish with another gh account)"; exit 0 ;;
+    -h|--help) echo "usage: scripts/mac/release.sh [--dry-run] [--no-whats-new] [version]   (set GH_TOKEN to publish with another gh account)"; exit 0 ;;
     *) VERSION="$arg" ;;
   esac
 done
@@ -78,6 +78,6 @@ git commit -q -m "release: gas $VERSION"
 git push -q origin main
 
 # Public builds are always ad-hoc, so no developer name ends up in the signature.
-SIGN_IDENTITY=- scripts/package.sh all >&2
-scripts/publish.sh "$VERSION" || fail "the push worked but publishing failed. Fix it, then run: scripts/publish.sh $VERSION"
-scripts/update-tap.sh "$VERSION" || echo "release.sh: the release is out, but the Homebrew tap wasn't updated. Run: scripts/update-tap.sh $VERSION" >&2
+SIGN_IDENTITY=- scripts/mac/package.sh all >&2
+scripts/mac/publish.sh "$VERSION" || fail "the push worked but publishing failed. Fix it, then run: scripts/mac/publish.sh $VERSION"
+scripts/mac/update-tap.sh "$VERSION" || echo "release.sh: the release is out, but the Homebrew tap wasn't updated. Run: scripts/mac/update-tap.sh $VERSION" >&2

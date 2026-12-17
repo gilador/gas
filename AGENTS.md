@@ -5,6 +5,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 ## Build and test
 
 - Layout: shared Swift logic in `Sources/`, the Mac app in `Mac/`, the Windows app in `Windows/` (it arrives with its own pull request).
+- Release scripts for the Mac are in `scripts/mac/`, those for Windows go in `scripts/windows/`, and scripts both use stay in `scripts/`.
 - Core logic is in the SwiftPM package `UsageCore`. Run its tests with `swift test`.
 - Build the app with:
   ```bash
@@ -39,7 +40,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 
 Releases are public: every installed gas offers a new release as an update. Only **repo admins** release, and always the same way.
 
-- Release only with `scripts/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
+- Release only with `scripts/mac/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
 - A release needs the PostHog key in `scripts/posthog-key.local` or `GAS_POSTHOG_KEY`. The build stops without it.
 - A release must contain at least one new commit after the latest release. The script stops when there is none.
 - The script stops when there are new features but the What's new revision is the same. Use `--no-whats-new` only with the owner's OK.
