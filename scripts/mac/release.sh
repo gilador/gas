@@ -68,7 +68,7 @@ fi
 [[ "$VERSION" =~ ^[0-9]+(\.[0-9]+){1,3}$ ]] || fail "version '$VERSION' must look like 1.0.26"
 NEXT_BUILD=$((BASE_BUILD + 1))
 if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null 2>&1; then
-  fail "the tag v$VERSION already exists on origin. Pick another version, or finish that release: scripts/mac/finish-release.sh $VERSION"
+  fail "the tag v$VERSION already exists on origin. Pick another version. If its draft release waits for the Windows files, run scripts/mac/finish-release.sh $VERSION instead."
 fi
 if gh release view "v$VERSION" --repo "$REPO" --json tagName >/dev/null 2>&1; then
   fail "a release for v$VERSION already exists on $REPO (it may be a draft). Check it on GitHub before going on."
