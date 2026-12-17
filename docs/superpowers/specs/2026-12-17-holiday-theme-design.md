@@ -32,7 +32,7 @@ gas arrives on Windows just before Christmas. The owner wants to mark both: a sm
 
 | Dates, by the user's own clock | Theme | Panel decoration |
 |---|---|---|
-| December 18 to December 31 | Christmas | A Santa hat on a top corner of the panel, with a few sparkles |
+| December 17 to December 31 | Christmas | A Santa hat on a top corner of the panel, with a few sparkles |
 | January 1 | New Year | A party hat on the same corner, with confetti-colored sparkles |
 | Any other day | None | Nothing |
 

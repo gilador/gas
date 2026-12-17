@@ -13,7 +13,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Menu bar label:** the percent for each provider, at a glance.
 - **Menu:** each limit with its percent and reset time, and the time of the next refresh.
 - **Floating panel:** a small glass strip that stays on top, shown by default. Drag it by the handle that shows when you point at it; the curved arrow next to the handle switches between a vertical and a horizontal layout. In Settings → Floating panel, Double bars splits each provider's bar into separate session and weekly bars; a plan with only a weekly limit shows one bar. Minimized panel hides the bars and leaves the icon, the number and the age for each provider; a click on the pill at the panel's edge switches it too.
-- **Holiday decoration:** a Santa hat on the floating panel from December 18 to 31, and a party hat on January 1. Turn it off in Settings → Floating panel.
+- **Holiday decoration:** a Santa hat on the floating panel from December 17 to 31, and a party hat on January 1. Turn it off in Settings → Floating panel.
 - **Alerts:** a warning and a critical level (65% and 85% by default) that you can change.
 - **Pace forecast:** when a limit will run out before it resets, its row shows "empty in 2h 10m" at your current pace. Under 30 minutes, gas warns with a fuel pump symbol in the menu bar and on the panel. You can turn it off in Settings → Display.
 - **Remaining or Used:** show the percent left (the default), or the percent used.

@@ -13,14 +13,14 @@ final class SeasonalThemeTests: XCTestCase {
         calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute, second: second))!
     }
 
-    func testNoThemeOnDecember17() {
+    func testNoThemeOnDecember16() {
         let cal = calendar("Europe/Berlin")
-        XCTAssertNil(SeasonalTheme.current(on: date(2026, 12, 17, 23, 59, 59, in: cal), calendar: cal))
+        XCTAssertNil(SeasonalTheme.current(on: date(2026, 12, 16, 23, 59, 59, in: cal), calendar: cal))
     }
 
-    func testChristmasStartsAtMidnightOnDecember18() {
+    func testChristmasStartsAtMidnightOnDecember17() {
         let cal = calendar("Europe/Berlin")
-        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 18, in: cal), calendar: cal), .christmas)
+        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 17, in: cal), calendar: cal), .christmas)
     }
 
     func testChristmasOnChristmasDay() {
@@ -67,7 +67,7 @@ final class SeasonalThemeTests: XCTestCase {
         let instant = date(2026, 12, 31, 16, in: calendar("UTC"))
         XCTAssertEqual(SeasonalTheme.current(on: instant, calendar: tokyo), .newYear)
         XCTAssertEqual(SeasonalTheme.current(on: instant, calendar: losAngeles), .christmas)
-        let early = date(2026, 12, 17, 20, in: calendar("UTC"))
+        let early = date(2026, 12, 16, 20, in: calendar("UTC"))
         XCTAssertEqual(SeasonalTheme.current(on: early, calendar: tokyo), .christmas)
         XCTAssertNil(SeasonalTheme.current(on: early, calendar: losAngeles))
     }

@@ -128,7 +128,7 @@ struct PreferencesView: View {
                     .disabled(panelMinimized)
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
                 Toggle("Holiday decoration", isOn: $holidayDecoration)
-                    .help("A festive hat on the floating panel from December 18 to January 1.")
+                    .help("A festive hat on the floating panel from December 17 to January 1.")
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Transparency")
