@@ -4,8 +4,10 @@ import UsageCore
 struct DesktopPanelView: View {
     static let horizontalKey = "panelHorizontal"
     static let extendedKey = "panelExtended"
+    static let minimizedKey = "panelMinimized"
     /// The band along the top edge (right edge when horizontal) that holds the handle and flips the layout.
     private static let edgeThickness: CGFloat = 12
+    private static let pillLength: CGFloat = 24
 
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var alerts: AlertCenter
@@ -15,10 +17,12 @@ struct DesktopPanelView: View {
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
     @AppStorage(horizontalKey) private var horizontal = false
     @AppStorage(extendedKey) private var extended = false
+    @AppStorage(minimizedKey) private var minimized = false
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
     @State private var edgeFrame: CGRect = .zero
+    @State private var pillFrame: CGRect = .zero
     let onTap: () -> Void
     let onDragStart: (CGSize) -> Void
     let onDragMove: () -> Void
@@ -32,7 +36,7 @@ struct DesktopPanelView: View {
             .onTapGesture(perform: onTap)
             .padding(horizontal ? EdgeInsets(top: 7, leading: 6, bottom: 7, trailing: 16)
                                 : EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-            .frame(width: horizontal ? nil : (extended ? 80 : 44), alignment: .topLeading)
+            .frame(width: horizontal ? nil : (mode.extended ? 80 : 44), alignment: .topLeading)
             .modifier(PanelGlass(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
             // A few points of slack keep a still click a tap that opens the menu.
@@ -45,23 +49,40 @@ struct DesktopPanelView: View {
             .overlay { edgeHighlight }
             .overlay(alignment: horizontal ? .trailing : .top) { edge }
             .onPreferenceChange(EdgeFrameKey.self) { edgeFrame = $0 }
+            .onPreferenceChange(PillFrameKey.self) { pillFrame = $0 }
             .opacity(1 - 0.9 * panelTransparency)
             .environment(\.colorScheme, .dark)
     }
 
+    private var mode: PanelMode { PanelMode(minimized: minimized, doubleBars: extended) }
+
     private var controlsVisible: Bool { pointer.location != nil }
 
     private var edge: some View {
-        DragHandle(horizontal: horizontal, visible: controlsVisible)
-            .frame(maxWidth: horizontal ? Self.edgeThickness : .infinity,
-                   maxHeight: horizontal ? .infinity : Self.edgeThickness)
-            .contentShape(Rectangle())
-            .onTapGesture { horizontal.toggle() }
-            .gesture(drag(minimumDistance: 3))
-            .help(horizontal ? "Click for vertical layout" : "Click for horizontal layout")
-            .background(GeometryReader { proxy in
-                Color.clear.preference(key: EdgeFrameKey.self, value: proxy.frame(in: .global))
-            })
+        ZStack {
+            Color.clear
+                .contentShape(Rectangle())
+                .onTapGesture { horizontal.toggle() }
+                .gesture(drag(minimumDistance: 3))
+                .help(horizontal ? "Click for vertical layout" : "Click for horizontal layout")
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: EdgeFrameKey.self, value: proxy.frame(in: .global))
+                })
+            DragHandle(horizontal: horizontal, visible: controlsVisible, lit: pillHovered)
+                // On the inner side of the band, clear of the edge that lights up.
+                .frame(width: horizontal ? Self.edgeThickness : Self.pillLength,
+                       height: horizontal ? Self.pillLength : Self.edgeThickness,
+                       alignment: horizontal ? .leading : .bottom)
+                .contentShape(Rectangle())
+                .onTapGesture { minimized.toggle() }
+                .gesture(drag(minimumDistance: 3))
+                .help(mode.pillHelp)
+                .background(GeometryReader { proxy in
+                    Color.clear.preference(key: PillFrameKey.self, value: proxy.frame(in: .global))
+                })
+        }
+        .frame(maxWidth: horizontal ? Self.edgeThickness : .infinity,
+               maxHeight: horizontal ? .infinity : Self.edgeThickness)
     }
 
     /// Lights the glass border along the edge band while the pointer is on it.
@@ -91,7 +112,12 @@ struct DesktopPanelView: View {
     /// SwiftUI hover is silent in this never-active app, so the tracked pointer decides.
     private var edgeHovered: Bool {
         guard let pointer = pointer.location, edgeFrame != .zero else { return false }
-        return edgeFrame.contains(pointer)
+        return edgeFrame.contains(pointer) && !pillFrame.contains(pointer)
+    }
+
+    private var pillHovered: Bool {
+        guard let pointer = pointer.location, pillFrame != .zero else { return false }
+        return pillFrame.contains(pointer)
     }
 
     @ViewBuilder
@@ -102,11 +128,13 @@ struct DesktopPanelView: View {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
                 if index > 0 {
                     Rectangle().fill(.white.opacity(0.15))
-                        .frame(width: horizontal ? 1 : (extended ? 54 : 26), height: horizontal ? 26 : 1)
+                        .frame(width: horizontal ? 1 : (mode.extended ? 54 : 26), height: horizontal ? 26 : 1)
                 }
+                let lowFuelTime = viewModel.lowFuelTime(snapshot.provider, now: Date())
                 ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
-                                  lowFuel: viewModel.lowFuelTime(snapshot.provider, now: Date()) != nil,
-                                  horizontal: horizontal, extended: extended)
+                                  lowFuel: lowFuelTime != nil,
+                                  horizontal: horizontal, extended: mode.extended, minimized: mode.minimized,
+                                  lowFuelTime: lowFuelTime)
             }
         }
     }
@@ -116,18 +144,29 @@ struct DesktopPanelView: View {
 private struct DragHandle: View {
     let horizontal: Bool
     let visible: Bool
+    let lit: Bool
 
     var body: some View {
+        let thickness: CGFloat = lit ? 6 : 5
         Capsule()
             .fill(.white)
-            .frame(width: horizontal ? 5 : 16, height: horizontal ? 16 : 5)
-            .opacity(visible ? 0.9 : 0)
+            .frame(width: horizontal ? thickness : 16, height: horizontal ? 16 : thickness)
+            .opacity(visible ? (lit ? 1 : 0.65) : 0)
             .animation(.easeOut(duration: 0.15), value: visible)
+            .animation(.easeOut(duration: 0.15), value: lit)
     }
 }
 
 /// Views that do not report still pass the default into reduce, so keep the one real value.
 private struct EdgeFrameKey: PreferenceKey {
+    static let defaultValue: CGRect = .zero
+    static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
+        let next = nextValue()
+        if next != .zero { value = next }
+    }
+}
+
+private struct PillFrameKey: PreferenceKey {
     static let defaultValue: CGRect = .zero
     static func reduce(value: inout CGRect, nextValue: () -> CGRect) {
         let next = nextValue()

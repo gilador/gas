@@ -3,8 +3,8 @@
 One command builds and packages gas.app:
 
 ```
-scripts/package.sh [dmg|pkg|all] [--identity "<codesign identity or SHA-1>"]
-scripts/package.sh --help
+scripts/mac/package.sh [dmg|pkg|all] [--identity "<codesign identity or SHA-1>"]
+scripts/mac/package.sh --help
 ```
 
 Targets (default `all`):
@@ -13,6 +13,8 @@ Targets (default `all`):
 - `all` — builds both; the app is built and signed once and reused for both.
 
 ## Scripts
+
+They live in `scripts/mac/`.
 
 | Script | Does |
 | --- | --- |
@@ -53,13 +55,13 @@ A Developer ID certificate + notarization (paid Apple Developer Program) removes
 
 ## Release (one command)
 
-`scripts/release.sh` takes the latest `main` from GitHub, bumps the version (1.0.25 → 1.0.26, or the version you give), runs the tests, commits and pushes the bump, builds and signs ad-hoc, and publishes the GitHub release. After publishing, it points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg` (`scripts/update-tap.sh <version>`; if that step fails, the release stays out and the script prints the command to rerun). Run `scripts/release.sh --dry-run` first: it runs the checks and prints the new version, but changes nothing. In Claude Code, the `release` skill runs these steps for you.
+`scripts/mac/release.sh` takes the latest `main` from GitHub, bumps the version (1.0.25 → 1.0.26, or the version you give), runs the tests, commits and pushes the bump, builds and signs ad-hoc, and publishes the GitHub release. After publishing, it points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg` (`scripts/mac/update-tap.sh <version>`; if that step fails, the release stays out and the script prints the command to rerun). Run `scripts/mac/release.sh --dry-run` first: it runs the checks and prints the new version, but changes nothing. In Claude Code, the `release` skill runs these steps for you.
 
 ## Publish a release (by hand)
 
 1. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, and commit.
-2. Run `scripts/package.sh all`. It writes the pkg, the dmg and `gas-<version>.pkg.sha256` to `dist/`.
-3. Push `main`, then run `scripts/publish.sh <version>`. It checks the checksum, then creates the GitHub release `v<version>` with the three files.
-   To publish with a gh account that is not the active one: `GH_TOKEN="$(gh auth token --user <account>)" scripts/publish.sh <version>`.
+2. Run `scripts/mac/package.sh all`. It writes the pkg, the dmg and `gas-<version>.pkg.sha256` to `dist/`.
+3. Push `main`, then run `scripts/mac/publish.sh <version>`. It checks the checksum, then creates the GitHub release `v<version>` with the three files.
+   To publish with a gh account that is not the active one: `GH_TOKEN="$(gh auth token --user <account>)" scripts/mac/publish.sh <version>`.
 
 gas checks the latest release on GitHub. It installs a release only if the release has both `gas-<version>.pkg` and `gas-<version>.pkg.sha256`.

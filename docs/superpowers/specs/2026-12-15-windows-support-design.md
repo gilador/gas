@@ -164,7 +164,7 @@ scripts/windows/               build, installer and local install scripts (Power
 
 ## Publishing the Windows files
 
-The Mac release (`scripts/release.sh`) creates the GitHub release and the tag `vX.Y.Z`. The Windows files are built from that tag on this PC and added to the same release. Only repo admins do this.
+The Mac release (`scripts/mac/release.sh`) creates the GitHub release and the tag `vX.Y.Z`. The Windows files are built from that tag on this PC and added to the same release. Only repo admins do this.
 
 1. Wait for the Mac release to finish.
 2. `git fetch --tags`, then `git checkout vX.Y.Z` (the script never switches branches; the working tree must be clean).
@@ -182,7 +182,7 @@ The script checks, in order: gh is found and signed in and the user is a repo ad
 
 ## Open decisions for the owner
 
-1. **Windows release.** `scripts/release.sh` runs on a Mac and cannot build the Windows installer. Proposal: after the Mac release, an admin runs `scripts/windows/release.ps1` on a Windows PC; it builds the installer from the same tag and adds two assets to the release. The asset check becomes 5 assets when Windows is included. The other way is a GitHub Actions job, which would need the PostHog key as a repo secret. This is decided, with its own ADR, before the last phase.
+1. **Windows release.** `scripts/mac/release.sh` runs on a Mac and cannot build the Windows installer. Proposal: after the Mac release, an admin runs `scripts/windows/release.ps1` on a Windows PC; it builds the installer from the same tag and adds two assets to the release. The asset check becomes 5 assets when Windows is included. The other way is a GitHub Actions job, which would need the PostHog key as a repo secret. This is decided, with its own ADR, before the last phase.
 2. **Platform property in analytics** (above): add it, or send nothing new and accept that Windows and Mac installs cannot be told apart.
 3. **CI.** The repo has no CI. A workflow that runs `swift test` on macOS and Windows would catch a change on one system that breaks the other. Proposed, not required.
 

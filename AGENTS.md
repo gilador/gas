@@ -5,6 +5,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 ## Build and test
 
 - Layout: shared Swift logic in `Sources/`, the Mac app in `Mac/`, the Windows app in `Windows/` (it arrives with its own pull request).
+- Release scripts for the Mac are in `scripts/mac/`, those for Windows go in `scripts/windows/`, and scripts both use stay in `scripts/`.
 - Core logic is in the SwiftPM package `UsageCore`. Run its tests with `swift test`.
 - Build the app with:
   ```bash
@@ -14,6 +15,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 - Write the test first for logic in `UsageCore`, watch it fail, then make it pass. Keep all tests passing.
 - Larger features get a spec in `docs/superpowers/specs/` and a plan in `docs/superpowers/plans/` before code.
 - A change that users can see is not done until What's new covers it. Add the entry in the same branch, before the owner gets a test copy, without being asked. On the Mac it is `Mac/App/WhatsNew.swift`: the items of the next release, and `revision` raised once per release. Windows has its own list. A feature that needs no entry, such as a new icon, says so in its pull request.
+- The Mac and Windows apps stay in parity (ADR 0017). A feature is not done until both have it. A pull request that covers one app names the pull request that covers the other, or says why the feature fits only one.
 - A decision that shapes how gas looks or works, or that is easy to undo by accident, gets an ADR in `docs/adr/` (see `docs/adr/index.md`). Read the related ADRs before changing such behavior.
 
 ## Code style
@@ -39,10 +41,11 @@ These rules apply to everyone who works on this repo, people and coding agents (
 
 Releases are public: every installed gas offers a new release as an update. Only **repo admins** release, and always the same way.
 
-- Release only with `scripts/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
+- Release only with `scripts/mac/release.sh`. In Claude Code, use the `release` skill (`.claude/skills/release/SKILL.md`). Other agents follow the same steps from that file.
+- Both apps share one version, one tag and one release. Every release carries the Mac files and the Windows files, also when only one app changed. The Mac script creates the release, and the Windows PC then adds its files to it.
 - A release needs the PostHog key in `scripts/posthog-key.local` or `GAS_POSTHOG_KEY`. The build stops without it.
 - A release must contain at least one new commit after the latest release. The script stops when there is none.
 - The script stops when there are new features but the What's new revision is the same. Use `--no-whats-new` only with the owner's OK.
 - The script releases `origin/main` only, from a clean working tree. Never release from another branch or with local changes.
-- Steps: dry run → tell the owner the version and the commit and wait for a yes → release → check that the GitHub API reports the new version with 3 assets (pkg, dmg, `.sha256`).
+- Steps: dry run → tell the owner the version and the commit and wait for a yes → release → check that the GitHub API reports the new version with 3 assets (pkg, dmg, `.sha256`). The Windows files bring it to 5.
 - Never publish a release by hand, and never delete or re-tag a published release, without the repo owner's OK.

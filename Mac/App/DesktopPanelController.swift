@@ -8,6 +8,8 @@ final class DesktopPanelController {
     var setupModel: SetupModel?
 
     private var panel: NSPanel?
+    // Lazy: a hosting view made before the app finishes launching stops the panel from sizing to its content.
+    private lazy var decoration = HolidayDecorationWindow()
     private var moveObserver: NSObjectProtocol?
     private var resizeObserver: NSObjectProtocol?
     private var topRight: NSPoint?
@@ -35,9 +37,11 @@ final class DesktopPanelController {
         panel.layoutIfNeeded()
         positionPanel(panel)
         panel.orderFrontRegardless()
+        decoration.attach(to: panel)
     }
 
     func hide() {
+        if let panel { decoration.detach(from: panel) }
         panel?.orderOut(nil)
     }
 
@@ -205,11 +209,17 @@ final class DesktopPanelController {
             UserDefaults.standard.set(Double(origin.x), forKey: Self.originXKey)
             UserDefaults.standard.set(Double(origin.y), forKey: Self.originYKey)
             let topRight = NSPoint(x: moved.frame.maxX, y: moved.frame.maxY)
-            MainActor.assumeIsolated { self?.topRight = topRight }
+            MainActor.assumeIsolated {
+                self?.topRight = topRight
+                self?.decoration.follow(moved)
+            }
         }
         resizeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.keepTopRight() }
+            MainActor.assumeIsolated {
+                self?.keepTopRight()
+                if let panel = self?.panel { self?.decoration.follow(panel) }
+            }
         }
         return panel
     }

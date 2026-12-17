@@ -1,4 +1,5 @@
 import Foundation
+import UsageCore
 
 struct WhatsNewItem {
     let symbol: String
@@ -7,11 +8,27 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 3
+    static let revision = 4
     static let seenKey = "whatsNewSeenRevision"
 
-    static let items = [
+    @MainActor
+    static var items: [WhatsNewItem] { seasonal(HolidayClock.shared.theme) + releaseItems }
+
+    static let releaseItems = [
+        WhatsNewItem(symbol: "pc", title: "Now on Windows",
+                     detail: "gas now runs on Windows too. Get it from GitHub."),
+        WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",
+                     detail: "Click the pill at the top of the floating panel to hide the bars."),
         WhatsNewItem(symbol: "sidebar.left", title: "Settings sidebar",
                      detail: "Jump to any section from the list on the left."),
     ]
+
+    static func seasonal(_ theme: SeasonalTheme?) -> [WhatsNewItem] {
+        let detail = "A festive hat sits on the floating panel. Turn it off in Settings → Floating panel."
+        switch theme {
+        case .christmas: return [WhatsNewItem(symbol: "gift", title: "Merry Christmas 🎄", detail: detail)]
+        case .newYear: return [WhatsNewItem(symbol: "party.popper", title: "Happy New Year 🎉", detail: detail)]
+        case nil: return []
+        }
+    }
 }
