@@ -32,6 +32,7 @@ struct PreferencesView: View {
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     @AppStorage(AnalyticsService.Key.disabled) private var analyticsDisabled = false
     @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
+    @AppStorage(HolidaySettings.key) private var holidayDecoration = true
 
     var body: some View {
         HStack(spacing: 0) {
@@ -122,6 +123,8 @@ struct PreferencesView: View {
                 Toggle("Double bars", isOn: $panelExtended)
                     .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
+                Toggle("Holiday decoration", isOn: $holidayDecoration)
+                    .help("A festive hat on the floating panel from December 18 to January 1.")
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Transparency")
