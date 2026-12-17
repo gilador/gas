@@ -28,12 +28,14 @@ public struct StateInput {
     public var platform: EnginePlatform
     public var whatsNew: WhatsNewInput
     public var setup: SetupInput?
+    public var update: UpdateInput
 
     public init(now: Date, board: UsageBoard, history: UsageHistory, settings: SettingsStore,
                 nextRefresh: [ProviderID: Date] = [:], manualDebounceEnd: Date? = nil, inFlight: Bool = false,
                 alerts: [ProviderID: ActiveAlert] = [:], alertsEndAt: Date? = nil,
                 calendar: Calendar = .current, platform: EnginePlatform = .current,
-                whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil) {
+                whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil,
+                update: UpdateInput = UpdateInput()) {
         self.now = now
         self.board = board
         self.history = history
@@ -47,6 +49,17 @@ public struct StateInput {
         self.platform = platform
         self.whatsNew = whatsNew
         self.setup = setup
+        self.update = update
+    }
+}
+
+public struct UpdateInput: Equatable, Sendable {
+    public var phase: UpdatePhase
+    public var installedVersion: String
+
+    public init(phase: UpdatePhase = .idle, installedVersion: String = "") {
+        self.phase = phase
+        self.installedVersion = installedVersion
     }
 }
 
@@ -62,6 +75,7 @@ public enum StateBuilder {
         let setup = input.setup.map { SetupRows.block($0, settings: settings, platform: input.platform,
                                                        now: input.now, calendar: input.calendar) }
         let whatsNew = WhatsNewNotes.state(settings: settings, input: input.whatsNew)
+        let update = UpdateTexts.state(input.update.phase, installed: input.update.installedVersion)
         return StateMessage(
             generatedAt: input.now,
             loading: input.board.isEmpty,
@@ -71,7 +85,7 @@ public enum StateBuilder {
                                   canDisable: !(enabled == [id]), helpText: providerHelp(id, platform: input.platform))
             },
             footerText: footer(input: input, visible: visible),
-            tray: tray(input: input, visible: visible, dot: whatsNew.unseen),
+            tray: tray(input: input, visible: visible, dot: update.dot || whatsNew.unseen),
             settings: settings.values,
             refresh: RefreshState(inFlight: input.inFlight,
                                   manualAllowed: input.manualDebounceEnd == nil,
@@ -81,7 +95,8 @@ public enum StateBuilder {
                                 blinkPeriod: AlertBlink.period, blinks: AlertBlink.blinks),
             setup: setup,
             firstRun: firstRun(input: input, setup: setup),
-            whatsNew: whatsNew)
+            whatsNew: whatsNew,
+            update: update)
     }
 
     /// Present until the UI reports that it handled the first launch (`setupShown`).

@@ -21,6 +21,7 @@ public struct EngineDependencies {
     public var setupSleep: @Sendable (TimeInterval) async -> Void
     public var fileWriter: FileWriter
     public var whatsNewForced: Bool
+    public var updates: UpdateServices
 
     public init(providers: [any UsageProvider], store: SnapshotStore?, settings: SettingsStore,
                 alertStore: AlertStateStore?, clock: @escaping @Sendable () -> Date = { Date() },
@@ -32,7 +33,8 @@ public struct EngineDependencies {
                 setupSleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
                     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 },
-                fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false) {
+                fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false,
+                updates: UpdateServices = .disabled) {
         self.providers = providers
         self.store = store
         self.settings = settings
@@ -48,6 +50,7 @@ public struct EngineDependencies {
         self.setupSleep = setupSleep
         self.fileWriter = fileWriter
         self.whatsNewForced = whatsNewForced
+        self.updates = updates
     }
 
     public static var currentOSVersion: String {
@@ -91,6 +94,13 @@ public actor Engine {
     private var boardSave = SaveStatus("usage board")
     private var historySave = SaveStatus("usage history")
     private var nextSaveRetry = Date.distantPast
+    private let installedVersion: AppVersion?
+    private let updateDownloader: UpdateDownloader
+    private var updatePhase: UpdatePhase
+    private var updateSchedule: UpdateSchedule
+    private var updateCheck: Task<Void, Never>?
+    private var updateInstall: Task<Void, Never>?
+    private var installingSince: Date?
 
     public init(_ dependencies: EngineDependencies) {
         self.dependencies = dependencies
@@ -101,6 +111,17 @@ public actor Engine {
         self.nextTick = dependencies.clock().addingTimeInterval(Engine.tick)
         self.freshInstall = !dependencies.settings.bool(SettingKey.setupShown)
         self.whatsNewForced = dependencies.whatsNewForced
+        let start = dependencies.clock()
+        self.installedVersion = AppVersion(dependencies.appVersion) ?? dependencies.updates.fallbackInstalled
+        self.updateDownloader = UpdateDownloader(directory: Self.updatesFolder(dependencies.settings),
+                                                 fetch: dependencies.updates.fetch)
+        self.updatePhase = dependencies.updates.initialPhase
+        self.updateSchedule = UpdateSchedule(start: start)
+        if case .installing = dependencies.updates.initialPhase { installingSince = start }
+    }
+
+    static func updatesFolder(_ settings: SettingsStore) -> URL {
+        settings.fileURL.deletingLastPathComponent().appendingPathComponent(UpdateSettings.folderName, isDirectory: true)
     }
 
     private var now: Date { dependencies.clock() }
@@ -121,6 +142,7 @@ public actor Engine {
 
     public func start() {
         send(.hello(HelloMessage(engineVersion: dependencies.appVersion, platform: dependencies.platform.rawValue)))
+        UpdateFolder.empty(Self.updatesFolder(settings))
         scheduleTimer()
         emitState()
         let first = startRefresh(manual: false)
@@ -162,6 +184,8 @@ public actor Engine {
         case .whatsNewSeen:
             whatsNewForced = false
             settings.markWhatsNewSeen(WhatsNewNotes.revision)
+        case .update(let action):
+            update(action)
         }
         emitState()
         return true
@@ -184,6 +208,8 @@ public actor Engine {
         retryFailedSaves(now: now)
         if lastManualAllowed != (manualDebounceEnd(now: now) == nil) { changed = true }
         if setupBoard.version != emittedSetupVersion { changed = true }
+        if updateSchedule.due(now) { checkForUpdate(manual: false) }
+        if installerTimedOut(now: now) { changed = true }
         if changed || lastStateAt.map({ now.timeIntervalSince($0) >= Self.heartbeat }) ?? true {
             emitState()
         }
@@ -194,6 +220,8 @@ public actor Engine {
             if let task = inFlight {
                 await task.value
             } else if let task = setupTasks.values.first {
+                await task.value
+            } else if let task = updateCheck ?? updateInstall {
                 await task.value
             } else {
                 break
@@ -421,6 +449,121 @@ public actor Engine {
         }
     }
 
+    // MARK: updates
+
+    private func update(_ action: UpdateAction) {
+        switch action {
+        case .check: checkForUpdate(manual: true)
+        case .install: installUpdate()
+        case .later: skipUpdate()
+        }
+    }
+
+    /// The Mac `UpdateModel.check`: automatic checks follow the setting, a manual one ignores "Later".
+    private func checkForUpdate(manual: Bool) {
+        guard manual || settings.bool(SettingKey.checkForUpdates), let installed = installedVersion, updateCheck == nil else { return }
+        switch updatePhase {
+        case .checking, .downloading, .installing: return
+        default: break
+        }
+        if manual { updatePhase = .checking }
+        let source = dependencies.updates.source
+        updateCheck = Task {
+            let result: Result<ReleaseInfo, Error>
+            do { result = .success(try await source.latest()) } catch { result = .failure(error) }
+            self.finishCheck(result, manual: manual, installed: installed)
+        }
+    }
+
+    private func finishCheck(_ result: Result<ReleaseInfo, Error>, manual: Bool, installed: AppVersion) {
+        updateCheck = nil
+        let before = updatePhase
+        var next: UpdatePhase?
+        switch result {
+        case .success(let latest):
+            UsageLog.note("update check latest=\(latest.version) installed=\(installed)")
+            let skipped = manual ? nil : settings.skippedUpdateVersion
+            switch UpdateDecision.decide(installed: installed, latest: latest, skipped: skipped) {
+            case .available(let release): next = .available(release)
+            case .upToDate, .skipped: next = manual ? .upToDate : .idle
+            }
+        case .failure(ReleaseCheckError.noUsableRelease):
+            // A release without this system's installer is no update for it.
+            UsageLog.note("update check latest=none installed=\(installed)")
+            next = manual ? .upToDate : .idle
+        case .failure(let error):
+            UsageLog.note("update check failed: \(UpdateFailure.logCategory(error))")
+            if manual { next = .checkFailed(UpdateFailure.check(error)) }
+        }
+        switch updatePhase {
+        case .downloading, .installing: return
+        default: break
+        }
+        if let next { updatePhase = next }
+        if updatePhase != before || manual { emitState() }
+    }
+
+    private func installUpdate() {
+        guard updateInstall == nil else { return }
+        let release: ReleaseInfo
+        switch updatePhase {
+        case .available(let candidate), .failed(let candidate, _): release = candidate
+        default: return
+        }
+        updatePhase = .downloading(release)
+        updateInstall = Task { await self.performInstall(release) }
+    }
+
+    private func performInstall(_ release: ReleaseInfo) async {
+        guard UpdateFolder.prepare(Self.updatesFolder(settings)) else {
+            UsageLog.note("update download failed: folder")
+            return finishInstall(.failed(release, .saving))
+        }
+        let verified: (file: URL, sha256: String)
+        do {
+            verified = try await updateDownloader.downloadVerified(release)
+        } catch {
+            UsageLog.note("update download failed: \(UpdateFailure.logCategory(error))")
+            return finishInstall(.failed(release, UpdateFailure.download(error)))
+        }
+        UsageLog.note("update downloaded \(release.version)")
+        // Checked again right before it runs, so a file changed on disk since the download is never started.
+        guard UpdateDownloader.fileMatches(verified.file, sha256: verified.sha256) else {
+            try? FileManager.default.removeItem(at: verified.file)
+            UsageLog.note("update download failed: checksum")
+            return finishInstall(.failed(release, .checksumMismatch))
+        }
+        guard dependencies.updates.launch(verified.file) else {
+            UsageLog.note("update installer did not start")
+            return finishInstall(.failed(release, .installerNotStarted))
+        }
+        UsageLog.note("update installer started \(release.version)")
+        installingSince = now
+        finishInstall(.installing(release))
+    }
+
+    private func finishInstall(_ phase: UpdatePhase) {
+        updateInstall = nil
+        updatePhase = phase
+        emitState()
+    }
+
+    private func skipUpdate() {
+        guard case .available(let release) = updatePhase else { return }
+        settings.skipUpdate(release.version)
+        updatePhase = .idle
+    }
+
+    /// The installer closes gas when it starts copying; one that never does has failed.
+    private func installerTimedOut(now: Date) -> Bool {
+        guard case .installing(let release) = updatePhase, let since = installingSince,
+              now.timeIntervalSince(since) >= UpdateSettings.installTimeout else { return false }
+        UsageLog.note("update installer did not finish")
+        installingSince = nil
+        updatePhase = .failed(release, .installerTimedOut)
+        return true
+    }
+
     // MARK: setup
 
     enum SetupOperation {
@@ -558,7 +701,8 @@ public actor Engine {
                                              calendar: dependencies.calendar,
                                              platform: dependencies.platform,
                                              whatsNew: WhatsNewInput(freshInstall: freshInstall, forcedUnseen: whatsNewForced),
-                                             setup: setupInput))
+                                             setup: setupInput,
+                                             update: UpdateInput(phase: updatePhase, installedVersion: dependencies.appVersion)))
     }
 
     private func emitState() {

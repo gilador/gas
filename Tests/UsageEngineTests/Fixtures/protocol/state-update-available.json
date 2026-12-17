@@ -1,0 +1,186 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "footerText" : "Updated 2m ago · Next refresh in 3 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "providers" : [
+    {
+      "ageText" : "2m ago",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:58:00Z",
+      "headlineLimitId" : "weekly_all",
+      "helpText" : "Session (5h) · 72% left · resets in 3h\nWeekly · 59% left · resets in 5d\nData from Dec 16, 11:58 AM",
+      "id" : "claude",
+      "limits" : [
+        {
+          "barFraction" : 0.72,
+          "barLetter" : "h",
+          "displayPercent" : 72,
+          "helpText" : "Session (5h): 72% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "72% left",
+          "percentUsed" : 28,
+          "resetHint" : "Resets at 3pm",
+          "resetText" : "Resets in 3h",
+          "resetsAt" : "2026-12-16T15:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "72%"
+        },
+        {
+          "barFraction" : 0.5900000000000001,
+          "barLetter" : "w",
+          "displayPercent" : 59,
+          "helpText" : "Weekly: 59% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "59% left",
+          "percentUsed" : 41,
+          "resetHint" : "Resets on Monday at 12pm",
+          "resetText" : "Resets in 5d",
+          "resetsAt" : "2026-12-21T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "59%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:03:00Z",
+      "nextRefreshText" : "in 3 mins",
+      "panel" : {
+        "backLimitId" : "session",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "weekly_all",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "59%",
+        "percentText" : "59%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    }
+  ],
+  "refresh" : {
+    "inFlight" : false,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "launchAtLogin" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : true,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "tray" : {
+    "dot" : true,
+    "lowFuel" : false,
+    "providerId" : "claude",
+    "severity" : "normal",
+    "text" : "59",
+    "tooltip" : "gas\nClaude: 59% left\nOpenAI: —"
+  },
+  "type" : "state",
+  "update" : {
+    "banner" : {
+      "busy" : false,
+      "buttons" : [
+        {
+          "id" : "later",
+          "label" : "Later",
+          "style" : "secondary"
+        },
+        {
+          "id" : "install",
+          "label" : "Update",
+          "style" : "primary"
+        }
+      ],
+      "text" : "gas 1.0.41 is available",
+      "tone" : "normal"
+    },
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : true,
+    "installLabel" : "Update available",
+    "phase" : "available",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "gas 1.0.41 is available",
+    "version" : "1.0.41"
+  },
+  "whatsNew" : {
+    "items" : [
+      {
+        "detail" : "Jump to any section from the list on the left.",
+        "icon" : "sidebar",
+        "title" : "Settings sidebar"
+      },
+      {
+        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+        "icon" : "panel",
+        "title" : "Minimized panel"
+      },
+      {
+        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+        "icon" : "login",
+        "title" : "Launch at login"
+      }
+    ],
+    "revision" : 3,
+    "title" : "What's new in gas",
+    "unseen" : false
+  }
+}

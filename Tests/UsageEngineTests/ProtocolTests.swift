@@ -48,7 +48,8 @@ final class OutboundEncodingTests: XCTestCase {
         let messages: [OutboundMessage] = [.hello(ProtocolFixtures.hello), .notify(ProtocolFixtures.notify),
                                            .diagnostics(ProtocolFixtures.diagnostics),
                                            .state(ProtocolFixtures.healthyState), .state(ProtocolFixtures.problemState),
-                                           .state(ProtocolFixtures.setupState), .state(ProtocolFixtures.setupBusyState)]
+                                           .state(ProtocolFixtures.setupState), .state(ProtocolFixtures.setupBusyState),
+                                           .state(ProtocolFixtures.updateFailedState)]
         for message in messages {
             let line = try MessageCodec.line(message)
             XCTAssertFalse(line.contains("\n"))
@@ -98,6 +99,28 @@ final class ProtocolFixtureTests: XCTestCase {
     func testSetupStateFixture() throws { try check(.state(ProtocolFixtures.setupState), "state-setup.json") }
     func testSetupBusyStateFixture() throws { try check(.state(ProtocolFixtures.setupBusyState), "state-setup-busy.json") }
     func testGrokStateFixture() throws { try check(.state(ProtocolFixtures.grokState), "state-grok.json") }
+    func testUpdateFixtures() throws {
+        try check(.state(ProtocolFixtures.updateAvailableState), "state-update-available.json")
+        try check(.state(ProtocolFixtures.updateDownloadingState), "state-update-downloading.json")
+        try check(.state(ProtocolFixtures.updateInstallingState), "state-update-installing.json")
+        try check(.state(ProtocolFixtures.updateFailedState), "state-update-failed.json")
+        try check(.state(ProtocolFixtures.updateCheckFailedState), "state-update-check-failed.json")
+    }
+
+    func testTheUpdateFixturesShowEachPhase() {
+        XCTAssertEqual(ProtocolFixtures.healthyState.update.phase, .idle)
+        XCTAssertEqual(ProtocolFixtures.healthyState.update.statusText, "Version 1.0.40")
+        XCTAssertEqual(ProtocolFixtures.grokState.tray.dot, false)
+        let available = ProtocolFixtures.updateAvailableState
+        XCTAssertEqual(available.update.phase, .available)
+        XCTAssertEqual(available.update.banner?.buttons.map(\.id), ["later", "install"])
+        XCTAssertEqual(available.tray.dot, true)
+        XCTAssertEqual(available.whatsNew.unseen, false)
+        XCTAssertEqual(ProtocolFixtures.updateInstallingState.update.banner?.busy, true)
+        XCTAssertEqual(ProtocolFixtures.updateFailedState.update.banner?.buttons.map(\.id), ["openReleasePage", "install"])
+        XCTAssertEqual(ProtocolFixtures.updateCheckFailedState.update.dot, false)
+        XCTAssertNil(ProtocolFixtures.updateCheckFailedState.update.banner)
+    }
 
     func testInboundFixturesDecode() throws {
         let expected: [String: InboundMessage] = [
@@ -113,7 +136,10 @@ final class ProtocolFixtureTests: XCTestCase {
             "setupInspect.json": .setupInspect,
             "signIn.json": .signIn(provider: .openai),
             "setSetting-setupShown.json": .setSetting(key: "setupShown", value: .bool(true)),
-            "whatsNewSeen.json": .whatsNewSeen
+            "whatsNewSeen.json": .whatsNewSeen,
+            "update-check.json": .update(.check),
+            "update-install.json": .update(.install),
+            "update-later.json": .update(.later)
         ]
         let inbound = Self.folder.appendingPathComponent("inbound", isDirectory: true)
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
@@ -220,7 +246,7 @@ enum ProtocolFixtures {
         return StateBuilder.build(StateInput(
             now: now, board: board, history: history, settings: settings(.windows),
             nextRefresh: [.claude: now.addingTimeInterval(180), .openai: now.addingTimeInterval(300)],
-            manualDebounceEnd: now.addingTimeInterval(60), calendar: utcCalendar, platform: .windows))
+            manualDebounceEnd: now.addingTimeInterval(60), calendar: utcCalendar, platform: .windows, update: idleUpdate))
     }
 
     static var setupState: StateMessage {
@@ -234,7 +260,8 @@ enum ProtocolFixtures {
                               canInstall: [.claude, .openai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
                                              .openai: CLITool.codex.windowsInstallPageForFixtures],
-                              openRequest: 1, firstRunReady: true)))
+                              openRequest: 1, firstRunReady: true),
+            update: idleUpdate))
     }
 
     static var setupBusyState: StateMessage {
@@ -246,7 +273,8 @@ enum ProtocolFixtures {
             inFlight: true, calendar: utcCalendar, platform: .windows,
             setup: SetupInput(rows: [.claude: .ready, .openai: .installing], canInstall: [.claude, .openai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
-                                             .openai: CLITool.codex.windowsInstallPageForFixtures])))
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures]),
+            update: idleUpdate))
     }
 
     static var grokState: StateMessage {
@@ -271,7 +299,8 @@ enum ProtocolFixtures {
             setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .xai: .cliMissing], canInstall: [.claude, .openai, .xai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
                                              .openai: CLITool.codex.windowsInstallPageForFixtures,
-                                             .xai: URL(string: "https://x.ai/cli")!])))
+                                             .xai: URL(string: "https://x.ai/cli")!]),
+            update: idleUpdate))
     }
 
     static var problemState: StateMessage {
@@ -302,8 +331,35 @@ enum ProtocolFixtures {
             inFlight: true,
             alerts: [.openai: ActiveAlert(start: now, critical: true, lowFuel: true)],
             alertsEndAt: now.addingTimeInterval(AlertBlink.duration),
-            calendar: utcCalendar, platform: .macos))
+            calendar: utcCalendar, platform: .macos, update: idleUpdate))
     }
+
+    static let idleUpdate = UpdateInput(installedVersion: "1.0.40")
+
+    static func updateState(_ phase: UpdatePhase) -> StateMessage {
+        let claude = UsageSnapshot(provider: .claude, fetchedAt: now.addingTimeInterval(-120), limits: [
+            makeLimit("session", "Session (5h)", 28, resetsAt: now.addingTimeInterval(3 * 3600)),
+            makeLimit("weekly_all", "Weekly", 41, resetsAt: now.addingTimeInterval(5 * 86_400))
+        ], status: .ok)
+        return StateBuilder.build(StateInput(
+            now: now, board: UsageBoard(snapshots: [claude]), history: UsageHistory(),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
+            nextRefresh: [.claude: now.addingTimeInterval(180)],
+            calendar: utcCalendar, platform: .windows,
+            update: UpdateInput(phase: phase, installedVersion: "1.0.40")))
+    }
+
+    static let newRelease = ReleaseInfo(
+        version: AppVersion("1.0.41")!,
+        pageURL: URL(string: "https://github.com/gilador/gas/releases/tag/v1.0.41")!,
+        pkgURL: URL(string: "https://github.com/gilador/gas/releases/download/v1.0.41/gas-1.0.41-windows-x64.exe")!,
+        checksumURL: URL(string: "https://github.com/gilador/gas/releases/download/v1.0.41/gas-1.0.41-windows-x64.exe.sha256")!)
+
+    static var updateAvailableState: StateMessage { updateState(.available(newRelease)) }
+    static var updateDownloadingState: StateMessage { updateState(.downloading(newRelease)) }
+    static var updateInstallingState: StateMessage { updateState(.installing(newRelease)) }
+    static var updateFailedState: StateMessage { updateState(.failed(newRelease, .checksumMismatch)) }
+    static var updateCheckFailedState: StateMessage { updateState(.checkFailed(.http(403))) }
 }
 
 extension CLITool {

@@ -35,7 +35,15 @@ public enum EngineBootstrap {
                 options.demo ? [] : ProviderFactory.credentialFiles(environment: environment, platform: platform)
             },
             setupBackend: backend,
-            whatsNewForced: WhatsNewNotes.forcedUnseen(environment: environment)))
+            whatsNewForced: WhatsNewNotes.forcedUnseen(environment: environment),
+            updates: updateServices(options: options, environment: environment)))
+    }
+
+    /// Demo mode never goes to the network, so it finds no release unless the debug release is set.
+    static func updateServices(options: EngineOptions, environment: [String: String],
+                               isDebug: Bool = ServiceEndpoints.isDebugBuild) -> UpdateServices {
+        if let debug = UpdateServices.debug(environment: environment, isDebug: isDebug) { return debug }
+        return options.demo ? .disabled : .live(appVersion: options.appVersion)
     }
 
     static func liveSetupBackend(folder: URL, environment: [String: String]) -> any SetupBackend {

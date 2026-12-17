@@ -60,6 +60,40 @@ public struct StateMessage: Codable, Equatable, Sendable {
     public var setup: SetupBlock?
     public var firstRun: FirstRunState?
     public var whatsNew: WhatsNewState
+    public var update: UpdateState
+}
+
+public struct UpdateState: Codable, Equatable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        case idle, checking, upToDate, checkFailed, available, downloading, installing, failed
+    }
+
+    public var phase: Phase
+    public var version: String?
+    public var dot: Bool
+    public var banner: UpdateBanner?
+    public var statusText: String
+    public var checkLabel: String
+    public var checkEnabled: Bool
+    public var installLabel: String?
+    public var releasePageUrl: String
+}
+
+public struct UpdateBanner: Codable, Equatable, Sendable {
+    public enum Tone: String, Codable, Sendable { case normal, warning }
+
+    public var text: String
+    public var tone: Tone
+    public var busy: Bool
+    public var buttons: [UpdateButton]
+}
+
+public struct UpdateButton: Codable, Equatable, Sendable {
+    public enum Style: String, Codable, Sendable { case primary, secondary }
+
+    public var id: String
+    public var label: String
+    public var style: Style
 }
 
 public struct SetupBlock: Codable, Equatable, Sendable {
@@ -241,6 +275,7 @@ public enum InboundMessage: Equatable, Sendable {
     case setupInspect
     case signIn(provider: ProviderID)
     case whatsNewSeen
+    case update(UpdateAction)
 }
 
 public enum MessageCodec {
@@ -307,6 +342,9 @@ public enum MessageCodec {
         case "signIn":
             guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
             return .signIn(provider: provider)
+        case "update":
+            guard let action = object["action"]?.stringValue.flatMap(UpdateAction.init(rawValue:)) else { return nil }
+            return .update(action)
         case "setSetting":
             guard let key = object["key"]?.stringValue, let value = object["value"] else { return nil }
             return .setSetting(key: key, value: value)
@@ -340,6 +378,7 @@ public enum MessageCodec {
             if let provider { object["provider"] = .string(provider.rawValue) }
         case .setupInspect: object = ["type": .string("setupInspect")]
         case .whatsNewSeen: object = ["type": .string("whatsNewSeen")]
+        case .update(let action): object = ["type": .string("update"), "action": .string(action.rawValue)]
         case .signIn(let provider):
             object = ["type": .string("signIn"), "provider": .string(provider.rawValue)]
         }

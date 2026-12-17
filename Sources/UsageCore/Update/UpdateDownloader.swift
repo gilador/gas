@@ -22,6 +22,11 @@ public struct UpdateDownloader: Sendable {
 
     /// Saves the pkg only after its SHA-256 matches the release's checksum file, so a bad download is never opened.
     public func download(_ release: ReleaseInfo) async throws -> URL {
+        try await downloadVerified(release).file
+    }
+
+    /// The saved file and the digest it matched, so a caller can check the file again right before it runs it.
+    public func downloadVerified(_ release: ReleaseInfo) async throws -> (file: URL, sha256: String) {
         let fileName = release.pkgURL.lastPathComponent
         let checksumData: Data
         do {
@@ -42,7 +47,12 @@ public struct UpdateDownloader: Sendable {
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let destination = directory.appendingPathComponent(fileName)
         try pkg.write(to: destination, options: .atomic)
-        return destination
+        return (destination, expected)
+    }
+
+    public static func fileMatches(_ file: URL, sha256: String) -> Bool {
+        guard let data = try? Data(contentsOf: file) else { return false }
+        return sha256Hex(data) == sha256.lowercased()
     }
 
     static func parseChecksum(_ data: Data, fileName: String) -> String? {

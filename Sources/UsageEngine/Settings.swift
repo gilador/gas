@@ -173,6 +173,16 @@ public struct SettingsStore {
         save()
     }
 
+    /// The version "Later" was pressed for; kept out of `rules` so that `setSetting` cannot change it.
+    public var skippedUpdateVersion: AppVersion? {
+        stored[UpdateSettings.skippedKey]?.stringValue.flatMap(AppVersion.init)
+    }
+
+    public mutating func skipUpdate(_ version: AppVersion) {
+        stored[UpdateSettings.skippedKey] = .string(version.description)
+        save()
+    }
+
     /// True while the values in memory are newer than `settings.json` because a save failed.
     public var needsSave: Bool { saveStatus.failing }
 

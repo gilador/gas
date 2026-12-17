@@ -142,6 +142,14 @@ final class ReleaseClientTests: XCTestCase {
         XCTAssertEqual(info.pkgURL.lastPathComponent, "gas-1.0.24-windows-x64.exe")
     }
 
+    func testTheDownloadPrefixIsTheReposReleaseDownloads() {
+        XCTAssertEqual(ReleaseClient.downloadPrefix, "https://github.com/gilador/gas/releases/download/")
+        let made = ReleaseInfo(version: AppVersion("1.0.24")!, pageURL: URL(string: "https://github.com/gilador/gas/releases")!,
+                               pkgURL: URL(string: download + "gas-1.0.24-windows-x64.exe")!,
+                               checksumURL: URL(string: download + "gas-1.0.24-windows-x64.exe.sha256")!)
+        XCTAssertEqual(made.version, AppVersion("1.0.24"))
+    }
+
     func testLatestMapsHTTPErrors() async {
         for status in [403, 404] {
             do {

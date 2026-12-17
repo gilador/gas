@@ -128,6 +128,41 @@ final class EngineLeakTests: XCTestCase {
         }
     }
 
+    func testNothingFromGitHubOrTheSystemReachesTheUIFromAnUpdate() async {
+        struct Leaky: LocalizedError {
+            let text: String
+            var errorDescription: String? { text }
+        }
+        let clock = TestClock()
+        let claude = ScriptedProvider(.claude) { _ in okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
+        let source = StubReleaseSource(.failure(Leaky(text: "\(serverMarker) \(tokenMarker)")))
+        let network = UpdateNetwork()
+        let release = windowsRelease("1.3.0")
+        network.answer(release.checksumURL, .failure(Leaky(text: "\(serverMarker) \(bearerMarker)")))
+        let recorder = InstallerRecorder()
+        let harness = EngineHarness(providers: [claude], clock: clock,
+                                    updates: UpdateServices(source: source, fetch: network.fetch, launch: recorder.launch))
+        await harness.start()
+        await harness.send(.update(.check))
+        source.answer(.success(release))
+        await harness.send(.update(.check))
+        await harness.send(.update(.install))
+        network.answer(release.checksumURL, .success(Data("\(serverMarker) \(jwtMarker)".utf8)))
+        await harness.send(.update(.install))
+        await harness.send(.copyDiagnostics)
+
+        let lines = harness.sink.lines
+        XCTAssertTrue(lines.contains { $0.contains("Couldn't check: GitHub could not be reached") })
+        XCTAssertTrue(lines.contains { $0.contains("Update failed: the download did not finish") })
+        XCTAssertTrue(lines.contains { $0.contains("Update failed: the release has no checksum") })
+        XCTAssertTrue(lines.contains { $0.contains("update check failed: other") })
+        for line in lines {
+            for marker in markers {
+                XCTAssertFalse(line.contains(marker), "\(marker) leaked into \(line.prefix(60))")
+            }
+        }
+    }
+
     func testTheSanitizerKeepsGasTextAndDropsTheRest() {
         XCTAssertEqual(Sanitizer.message("Unauthorized — open Codex to refresh"), "Unauthorized — open Codex to refresh")
         XCTAssertEqual(Sanitizer.message("HTTP 503"), "HTTP 503")

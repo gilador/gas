@@ -147,6 +147,14 @@
     "tooltip" : "gas\nClaude: 72% left\nOpenAI: —"
   },
   "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
   "whatsNew" : {
     "items" : [
       {

@@ -230,6 +230,14 @@
     "tooltip" : "gas\nClaude: — (not logged in)\nOpenAI: empty in 10m\nxAI: 64% used (rate limited)"
   },
   "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
   "whatsNew" : {
     "items" : [
       {

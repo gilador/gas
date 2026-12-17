@@ -5,6 +5,13 @@ public struct ReleaseInfo: Equatable, Sendable {
     public let pageURL: URL
     public let pkgURL: URL
     public let checksumURL: URL
+
+    public init(version: AppVersion, pageURL: URL, pkgURL: URL, checksumURL: URL) {
+        self.version = version
+        self.pageURL = pageURL
+        self.pkgURL = pkgURL
+        self.checksumURL = checksumURL
+    }
 }
 
 public enum ReleaseCheckError: Error, Equatable {
@@ -36,7 +43,7 @@ enum ReleasePlatform: Sendable, Equatable {
 public struct ReleaseClient: Sendable {
     public static let latestURL = URL(string: "https://api.github.com/repos/gilador/gas/releases/latest")!
     static let pagePrefix = "https://github.com/gilador/gas/"
-    static let downloadPrefix = "https://github.com/gilador/gas/releases/download/"
+    public static let downloadPrefix = "https://github.com/gilador/gas/releases/download/"
 
     private let httpClient: UsageHTTPClient
     private let userAgent: String

@@ -76,6 +76,23 @@ final class UpdateDownloaderTests: XCTestCase {
         XCTAssertEqual(UpdateDownloader.parseChecksum(Data(digest.utf8), fileName: "gas-1.0.24.pkg"), digest)
     }
 
+    func testTheVerifiedDownloadAlsoReturnsTheDigestItMatched() async throws {
+        let (downloader, directory) = downloader(pkg: pkg, checksum: "\(digest.uppercased())  gas-1.0.24.pkg\n")
+        let verified = try await downloader.downloadVerified(release)
+        XCTAssertEqual(verified.file, directory.appendingPathComponent("gas-1.0.24.pkg"))
+        XCTAssertEqual(verified.sha256, digest)
+        XCTAssertTrue(UpdateDownloader.fileMatches(verified.file, sha256: digest))
+    }
+
+    func testFileMatchesFailsForAChangedOrMissingFile() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        XCTAssertFalse(UpdateDownloader.fileMatches(file, sha256: digest))
+        try Data("tampered".utf8).write(to: file)
+        XCTAssertFalse(UpdateDownloader.fileMatches(file, sha256: digest))
+        try pkg.write(to: file)
+        XCTAssertTrue(UpdateDownloader.fileMatches(file, sha256: digest.uppercased()))
+    }
+
     func testAChecksumForAnotherFileIsRejected() {
         let text = "\(digest)  gas-1.0.23.pkg\n"
         XCTAssertNil(UpdateDownloader.parseChecksum(Data(text.utf8), fileName: "gas-1.0.24.pkg"))
