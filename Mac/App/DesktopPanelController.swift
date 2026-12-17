@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import UsageCore
 
@@ -12,7 +13,14 @@ final class DesktopPanelController {
     private lazy var decoration = HolidayDecorationWindow()
     private var moveObserver: NSObjectProtocol?
     private var resizeObserver: NSObjectProtocol?
+    private var screenObserver: NSObjectProtocol?
+    private var defaultsObserver: NSObjectProtocol?
+    private var themeObserver: AnyCancellable?
     private var topRight: NSPoint?
+    /// Where the panel sits without the holiday decoration's push; this is what gets saved.
+    private var home: NSPoint?
+    private var placed: NSPoint?
+    private var shownTheme: SeasonalTheme?
     private var settingsWindow: NSWindow?
     private var setupWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
@@ -21,9 +29,8 @@ final class DesktopPanelController {
     private var menuPopover: NSPopover?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     private static let size = NSSize(width: 44, height: 280)
-    // nonisolated: immutable Sendable constants referenced from the @Sendable didMove observer closure.
-    nonisolated private static let originXKey = "desktopPanelOriginX"
-    nonisolated private static let originYKey = "desktopPanelOriginY"
+    private static let originXKey = "desktopPanelOriginX"
+    private static let originYKey = "desktopPanelOriginY"
 
     func show() {
         if panel?.isVisible == true {
@@ -205,14 +212,7 @@ final class DesktopPanelController {
         moveObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] note in
             guard let moved = note.object as? NSWindow else { return }
-            let origin = moved.frame.origin
-            UserDefaults.standard.set(Double(origin.x), forKey: Self.originXKey)
-            UserDefaults.standard.set(Double(origin.y), forKey: Self.originYKey)
-            let topRight = NSPoint(x: moved.frame.maxX, y: moved.frame.maxY)
-            MainActor.assumeIsolated {
-                self?.topRight = topRight
-                self?.decoration.follow(moved)
-            }
+            MainActor.assumeIsolated { self?.panelMoved(moved) }
         }
         resizeObserver = NotificationCenter.default.addObserver(
             forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
@@ -221,7 +221,72 @@ final class DesktopPanelController {
                 if let panel = self?.panel { self?.decoration.follow(panel) }
             }
         }
+        // Async: macOS moves windows of its own after a display change, and the fit has to come after that.
+        screenObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.refit() } }
+        }
+        defaultsObserver = NotificationCenter.default.addObserver(
+            forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.decorationChanged() }
+        }
+        themeObserver = HolidayClock.shared.$theme
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.decorationChanged() } }
         return panel
+    }
+
+    private var decorationTheme: SeasonalTheme? {
+        guard UserDefaults.standard.object(forKey: HolidaySettings.key) as? Bool ?? true else { return nil }
+        return HolidayClock.shared.theme
+    }
+
+    private func overhang(for size: NSSize) -> PanelOverhang {
+        guard let theme = decorationTheme else { return .none }
+        // Whole points, as macOS rounds window origins and a fractional fit would read as a move by someone else.
+        return PanelOverhang(decoration: HolidayDecorationView.drawnBounds(theme).integral, panelSize: size)
+    }
+
+    private func place(_ panel: NSWindow, home: NSPoint, in visible: NSRect?) {
+        let size = panel.frame.size
+        self.home = home
+        topRight = NSPoint(x: home.x + size.width, y: home.y + size.height)
+        shownTheme = decorationTheme
+        UserDefaults.standard.set(Double(home.x), forKey: Self.originXKey)
+        UserDefaults.standard.set(Double(home.y), forKey: Self.originYKey)
+        let overhang = overhang(for: size)
+        var origin = home
+        if overhang != .none, let visible { origin = overhang.fit(home, size: size, in: visible) }
+        placed = origin
+        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        decoration.follow(panel)
+    }
+
+    private func panelMoved(_ panel: NSWindow) {
+        let origin = panel.frame.origin
+        if origin != placed {
+            home = origin
+            placed = origin
+            topRight = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
+            UserDefaults.standard.set(Double(origin.x), forKey: Self.originXKey)
+            UserDefaults.standard.set(Double(origin.y), forKey: Self.originYKey)
+        }
+        decoration.follow(panel)
+    }
+
+    private func decorationChanged() {
+        guard decorationTheme != shownTheme else { return }
+        shownTheme = decorationTheme
+        refit()
+    }
+
+    private func refit() {
+        guard let panel, panel.isVisible, let home else { return }
+        place(panel, home: home, in: visibleFrame(for: NSRect(origin: home, size: panel.frame.size)))
+    }
+
+    private func visibleFrame(for rect: NSRect) -> NSRect? {
+        (NSScreen.screens.first { $0.visibleFrame.intersects(rect) } ?? NSScreen.main)?.visibleFrame
     }
 
     /// The drag starts after some movement, so the press point is the pointer minus that movement (screen y points up).
@@ -235,44 +300,46 @@ final class DesktopPanelController {
     private func continueDrag() {
         guard let panel, let dragStart else { return }
         let mouse = NSEvent.mouseLocation
-        panel.setFrameOrigin(NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
-                                     y: dragStart.origin.y + mouse.y - dragStart.mouse.y))
+        var origin = NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
+                             y: dragStart.origin.y + mouse.y - dragStart.mouse.y)
+        let overhang = overhang(for: panel.frame.size)
+        if overhang != .none,
+           let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? panel.screen)?.visibleFrame {
+            origin = overhang.fit(origin, size: panel.frame.size, in: visible)
+        }
+        place(panel, home: origin, in: nil)
     }
 
     /// AppKit keeps the bottom-left corner when the content changes size; a layout flip keeps the top-right one,
     /// where the top and right edge bands meet, so the panel stays under the pointer.
     private func keepTopRight() {
         guard let panel, let topRight else { return }
-        var frame = panel.frame
-        frame.origin = NSPoint(x: topRight.x - frame.width, y: topRight.y - frame.height)
-        if let visible = (panel.screen ?? NSScreen.main)?.visibleFrame {
-            frame.origin = Self.fitted(frame.origin, size: frame.size, in: visible)
-        }
-        if frame.origin != panel.frame.origin { panel.setFrameOrigin(frame.origin) }
-    }
-
-    private static func fitted(_ origin: NSPoint, size: NSSize, in visible: NSRect) -> NSPoint {
-        NSPoint(x: min(max(origin.x, visible.minX), visible.maxX - size.width),
-                y: min(max(origin.y, visible.minY), visible.maxY - size.height))
+        let size = panel.frame.size
+        var origin = NSPoint(x: topRight.x - size.width, y: topRight.y - size.height)
+        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+        if let visible { origin = PanelOverhang.none.fit(origin, size: size, in: visible) }
+        place(panel, home: origin, in: visible)
     }
 
     private func positionPanel(_ panel: NSPanel) {
         let size = panel.frame.size
         let defaults = UserDefaults.standard
+        let home: NSPoint
         if defaults.object(forKey: Self.originXKey) != nil,
            defaults.object(forKey: Self.originYKey) != nil {
             let origin = NSPoint(x: defaults.double(forKey: Self.originXKey),
                                  y: defaults.double(forKey: Self.originYKey))
-            panel.setFrameOrigin(clampedOrigin(origin, size: size))
+            home = clampedOrigin(origin, size: size)
         } else {
-            panel.setFrameOrigin(defaultOrigin(size: size))
+            home = defaultOrigin(size: size)
         }
+        place(panel, home: home, in: visibleFrame(for: NSRect(origin: home, size: size)))
     }
 
     private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
         let rect = NSRect(origin: origin, size: size)
         if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(rect) }) {
-            return Self.fitted(origin, size: size, in: screen.visibleFrame)
+            return PanelOverhang.none.fit(origin, size: size, in: screen.visibleFrame)
         }
         return defaultOrigin(size: size)
     }
