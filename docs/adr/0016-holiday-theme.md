@@ -9,7 +9,9 @@ gas reaches Windows just before Christmas, and the owner wanted the floating pan
 
 ## Decision
 
-The decoration follows dates built into the app, by the user's own clock: a Santa hat from December 17 to December 31 and a party hat on January 1, from `SeasonalTheme` in `UsageCore`, which both apps use. It switches at local midnight while gas runs, returns every year, and makes no network call. A "Holiday decoration" switch in Settings → Floating panel turns it off. Whether it is on is not collected by analytics. On the Mac the hat is drawn in a click-through child window over the panel's top-left corner, so the panel's size, saved position, clicks and drags stay the same.
+The decoration follows dates built into the app, by the user's own clock: a Santa hat from December 17 to December 31 and a party hat on January 1, from `SeasonalTheme` in `UsageCore`, which both apps use. It switches at local midnight while gas runs, returns every year, and makes no network call. A "Holiday decoration" switch in Settings → Floating panel turns it off. Whether it is on is not collected by analytics. On the Mac the hat is drawn in a click-through child window over the panel's top-left corner, so the panel's size, saved position, clicks and drags stay the same. macOS may not move that window, so the hat is always exactly on the corner.
+
+While the decoration shows, it counts as part of the panel at the screen edges (owner's decision, 2026-12-17): the panel cannot be dragged or placed so that the hat, sparkles or confetti are cut off. The limit uses what the theme really draws, not the decoration window. A panel pushed only by the hat is not saved there, so it goes back when the decoration ends or is turned off; a drag still saves where the user leaves it.
 
 ## Consequences
 

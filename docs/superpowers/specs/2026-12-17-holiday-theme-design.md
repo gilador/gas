@@ -18,7 +18,7 @@ gas arrives on Windows just before Christmas. The owner wants to mark both: a sm
 ## Anti-goals (a failure even if it works)
 
 - A decoration that is still there on January 2, or that needs a release to go away.
-- The decoration moves the panel, changes its saved position, or gets in the way of a click or a drag.
+- The decoration changes the panel's saved position or gets in the way of a click or a drag. It does count as part of the panel at the screen edges, so it is never cut off (owner's decision, 2026-12-17).
 - Noticeable CPU use from the animation. gas runs all day.
 - A greeting that shows out of season, such as "Merry Christmas" to someone who updates in February.
 
@@ -56,4 +56,4 @@ gas arrives on Windows just before Christmas. The owner wants to mark both: a sm
 
 ## Left to the builder
 
-- Which top corner, the exact shapes, colors and timing, and how the hat sits on the panel edge without changing the panel's size or position.
+- Which top corner, the exact shapes, colors and timing, and how the hat sits on the panel edge without changing the panel's size or saved position.
