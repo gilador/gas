@@ -1,4 +1,4 @@
-# 0018. The floating panel has a minimized mode on the Mac too
+# 0019. The floating panel has a minimized mode on the Mac too
 
 - **Status:** Accepted
 - **Date:** 2026-12-17
