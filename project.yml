@@ -12,7 +12,7 @@ targets:
     type: application
     platform: macOS
     sources:
-      - App
+      - Mac/App
     dependencies:
       - package: UsageCore
         product: UsageCore
@@ -21,30 +21,30 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gilad.agentusage
-        INFOPLIST_FILE: App/Info.plist
-        CODE_SIGN_ENTITLEMENTS: App/AgentUsageApp.entitlements
+        INFOPLIST_FILE: Mac/App/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Mac/App/AgentUsageApp.entitlements
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: "1.0.37"
-        CURRENT_PROJECT_VERSION: "41"
+        MARKETING_VERSION: "1.0.38"
+        CURRENT_PROJECT_VERSION: "42"
         SWIFT_VERSION: "5.9"
   AgentUsageWidget:
     type: app-extension
     platform: macOS
     sources:
-      - Widget
+      - Mac/Widget
     dependencies:
       - package: UsageCore
         product: UsageCore
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.gilad.agentusage.widget
-        INFOPLIST_FILE: Widget/Info.plist
-        CODE_SIGN_ENTITLEMENTS: Widget/AgentUsageWidget.entitlements
+        INFOPLIST_FILE: Mac/Widget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Mac/Widget/AgentUsageWidget.entitlements
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: "-"
         ENABLE_HARDENED_RUNTIME: YES
-        MARKETING_VERSION: "1.0.37"
-        CURRENT_PROJECT_VERSION: "41"
+        MARKETING_VERSION: "1.0.38"
+        CURRENT_PROJECT_VERSION: "42"
         SWIFT_VERSION: "5.9"

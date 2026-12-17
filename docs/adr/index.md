@@ -17,3 +17,5 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0009](0009-reset-line-can-show-time-left.md) | The reset line can show the time left instead of the date | Accepted |
 | [0010](0010-anonymous-analytics.md) | gas sends an anonymous daily check-in, and details only by opt-in | Accepted |
 | [0011](0011-gemini-usage-over-http-not-the-cli.md) | Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI | Accepted |
+| [0014](0014-settings-sidebar-scrolls-one-page.md) | The Settings sidebar scrolls one page, and a clicked item stays highlighted | Accepted |
+| [0015](0015-mac-and-windows-folders.md) | The Mac app and the Windows app live in separate folders | Accepted |

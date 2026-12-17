@@ -12,7 +12,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 
 - **Menu bar label:** the percent for each provider, at a glance.
 - **Menu:** each limit with its percent and reset time, and the time of the next refresh.
-- **Floating panel:** a small glass strip that stays on top, shown by default. Drag it by the handle that shows when you point at it; the curved arrow next to the handle switches between a vertical and a horizontal layout. In Settings → Display, Double bars splits each provider's bar into separate session and weekly bars; a plan with only a weekly limit shows one bar.
+- **Floating panel:** a small glass strip that stays on top, shown by default. Drag it by the handle that shows when you point at it; the curved arrow next to the handle switches between a vertical and a horizontal layout. In Settings → Floating panel, Double bars splits each provider's bar into separate session and weekly bars; a plan with only a weekly limit shows one bar.
 - **Alerts:** a warning and a critical level (65% and 85% by default) that you can change.
 - **Pace forecast:** when a limit will run out before it resets, its row shows "empty in 2h 10m" at your current pace. Under 30 minutes, gas warns with a fuel pump symbol in the menu bar and on the panel. You can turn it off in Settings → Display.
 - **Remaining or Used:** show the percent left (the default), or the percent used.
@@ -20,7 +20,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
 - **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Gemini CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
-- **Copy diagnostics:** Settings → Troubleshooting copies a report with no tokens in it.
+- **Copy diagnostics:** Settings → About copies a report with no tokens in it.
 
 ## Requirements
 
