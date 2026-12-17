@@ -1,9 +1,11 @@
 #if DEBUG
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using Gas.Native;
 using Gas.Panel;
+using Gas.Protocol;
 
 namespace Gas.Core;
 
@@ -17,6 +19,7 @@ internal static class DebugSelfTest
         {
             "setup" => RunSetup,
             "whatsnew" => RunWhatsNew,
+            "holiday" => RunHoliday,
             _ => Run,
         };
         _ = RunLogged(tray, scenario);
@@ -175,6 +178,121 @@ internal static class DebugSelfTest
         var fresh = await Until(() => session.StateReceivedAt > restartedAt && session.State is { Providers.Count: > 0 }, TimeSpan.FromSeconds(30));
         var stillSeen = session.State?.WhatsNew.Unseen == false;
         UiLog.Write($"selftest: whatsnew after restart newState={fresh} unseen={session.State?.WhatsNew.Unseen} trayDot={session.State?.Tray.Dot}{(fresh && stillSeen ? "" : " FAIL")}");
+        UiLog.Write("selftest: done");
+        tray.Quit();
+    }
+
+    private static async Task RunHoliday(TrayApp tray)
+    {
+        var session = tray.Session;
+        await Until(() => session.State is { Providers.Count: > 0 } && tray.Panel.IsVisible, TimeSpan.FromSeconds(30));
+        await Task.Delay(1000);
+        var panel = tray.Panel;
+        var holiday = panel.Holiday;
+        var failures = 0;
+        void Report(string label, bool ok, string detail)
+        {
+            if (!ok) failures++;
+            UiLog.Write($"selftest: holiday[{label}] {detail}{(ok ? "" : " FAIL")}");
+        }
+        StateMessage Variant(bool horizontal, bool extended, bool minimized, string? theme, bool shown = true)
+        {
+            var state = session.State!;
+            var settings = state.Settings.ToDictionary(entry => entry.Key, entry => entry.Value);
+            settings[SettingKeys.PanelHorizontal] = JsonSerializer.SerializeToElement(horizontal);
+            settings[SettingKeys.PanelExtended] = JsonSerializer.SerializeToElement(extended);
+            settings[SettingKeys.PanelMinimized] = JsonSerializer.SerializeToElement(minimized);
+            settings[SettingKeys.ShowDesktopPanel] = JsonSerializer.SerializeToElement(shown);
+            return state with { Settings = settings, Panel = new FloatingPanelState { SeasonalTheme = theme }, Alerts = new AlertsState() };
+        }
+        Rect Show(StateMessage state)
+        {
+            panel.Pin(state);
+            panel.Window!.UpdateLayout();
+            return panel.WindowRectPx;
+        }
+        Rect Expected(bool horizontal) =>
+            HolidayLayout.WindowRectPx(panel.WindowRectPx, VisualTreeHelper.GetDpi(panel.Window!).DpiScaleX, horizontal);
+
+        foreach (var theme in new[] { "christmas", "newYear" })
+        {
+            foreach (var horizontal in new[] { false, true })
+            {
+                foreach (var (extended, minimized) in new[] { (false, false), (true, false), (false, true), (true, true) })
+                {
+                    var label = $"{theme} {(horizontal ? "horizontal" : "vertical")}{(extended ? " double" : "")}{(minimized ? " minimized" : "")}";
+                    var plain = Show(Variant(horizontal, extended, minimized, null));
+                    var plainShown = holiday.Window?.IsVisible == true;
+                    var themed = Show(Variant(horizontal, extended, minimized, theme));
+                    await Task.Delay(150);
+                    var window = holiday.Window;
+                    var placed = window?.RectPx ?? Rect.Empty;
+                    var expected = Expected(horizontal);
+                    var scale = VisualTreeHelper.GetDpi(panel.Window!).DpiScaleX * HolidayLayout.Scale(horizontal);
+                    var hat = HolidayArt.Pieces(new PanelModel { Seasonal = SeasonalThemes.Parse(theme), Horizontal = horizontal })
+                        .Where(piece => piece.Kind == HolidayPieceKind.Hat).ToList();
+                    var probes = from y in Enumerable.Range(1, 40) from x in Enumerable.Range(1, 60) select new Point(x / 4.0, y / 4.0);
+                    var probe = probes.FirstOrDefault(point => (point - new Point(8, 8)).Length < 7.5 && hat.Any(piece => piece.Geometry.FillContains(point)));
+                    var onHat = probe != default;
+                    var screen = new Point(Math.Round(themed.X + probe.X * scale / HolidayLayout.Scale(horizontal)), Math.Round(themed.Y + probe.Y * scale / HolidayLayout.Scale(horizontal)));
+                    var hit = NativeMethods.WindowAt(screen);
+                    var clickThrough = window is not null && WindowNative.IsClickThrough(window.Handle);
+                    var ok = plain == themed && !plainShown && window?.IsVisible == true && placed == expected && onHat && hit == panel.Window!.Handle && clickThrough
+                        && holiday.Animating == SystemParameters.ClientAreaAnimation;
+                    Report(label, ok, $"panel={plain}->{themed} same={plain == themed} shownWithoutTheme={plainShown} decoration={placed} expected={expected} probe={probe} probeOnHat={onHat} hitPanel={hit == panel.Window!.Handle} clickThrough={clickThrough} animating={holiday.Animating}");
+                }
+            }
+        }
+
+        var start = Show(Variant(false, false, false, "christmas"));
+        await Task.Delay(150);
+        var window2 = panel.Window!;
+        window2.MoveTo(new Point(start.X - 60, start.Y + 40));
+        await Task.Delay(150);
+        var movedTo = panel.WindowRectPx;
+        var followed = holiday.Window?.RectPx == Expected(false);
+        Report("move", followed && movedTo.X == start.X - 60, $"panel={start}->{movedTo} decoration={holiday.Window?.RectPx} expected={Expected(false)}");
+        window2.MoveTo(start.TopLeft);
+        await Task.Delay(150);
+        Report("move back", holiday.Window?.RectPx == Expected(false), $"panel={panel.WindowRectPx} decoration={holiday.Window?.RectPx}");
+
+        panel.Pin(Variant(false, false, false, "christmas", shown: false));
+        await Task.Delay(150);
+        Report("hidden", !panel.IsVisible && holiday.Window?.IsVisible != true && !holiday.Animating, $"panelVisible={panel.IsVisible} decorationVisible={holiday.Window?.IsVisible == true} animating={holiday.Animating}");
+        var back = Show(Variant(false, false, false, "christmas"));
+        await Task.Delay(150);
+        Report("shown again", holiday.Window?.IsVisible == true && holiday.Window?.RectPx == Expected(false) && back == start, $"panel={back} decoration={holiday.Window?.RectPx}");
+        panel.Pin(Variant(false, false, false, "christmas") with { Panel = new FloatingPanelState() });
+        await Task.Delay(150);
+        Report("theme off", holiday.Window?.IsVisible != true && !holiday.Animating, $"decorationVisible={holiday.Window?.IsVisible == true} animating={holiday.Animating}");
+
+        if (int.TryParse(Environment.GetEnvironmentVariable("GAS_UI_SELFTEST_HOLD"), out var hold) && hold > 0)
+        {
+            foreach (var (theme, animate) in new[] { ("christmas", false), ((string?)null, true), ("christmas", true), ("christmas", false) })
+            {
+                holiday.AnimationsOn = () => animate;
+                Show(Variant(false, false, false, theme));
+                await Task.Delay(1000);
+                var process = System.Diagnostics.Process.GetCurrentProcess();
+                var before = process.TotalProcessorTime;
+                var end = DateTime.UtcNow.AddSeconds(hold);
+                var again = 0;
+                while (DateTime.UtcNow < end)
+                {
+                    await Task.Delay(1000);
+                    if (theme is null || holiday.Window?.IsVisible == true) continue;
+                    Show(Variant(false, false, false, theme));
+                    again++;
+                }
+                process.Refresh();
+                var used = process.TotalProcessorTime - before;
+                UiLog.Write($"selftest: holiday cpu theme={theme ?? "none"} animating={holiday.Animating} reshown={again} {used.TotalMilliseconds:0}ms over {hold}s = {used.TotalMilliseconds / (hold * 10.0):0.00}% of one core");
+            }
+        }
+
+        panel.Pin(null);
+        panel.Update(session.State);
+        UiLog.Write($"selftest: holiday failures={failures}");
         UiLog.Write("selftest: done");
         tray.Quit();
     }

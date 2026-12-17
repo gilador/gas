@@ -74,7 +74,7 @@ public class SettingsViewTests
             SettingKeys.LaunchAtLogin, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
             SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.RenewClaudeToken,
             SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold,
-            SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency,
+            SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency, SettingKeys.HolidayDecoration,
         }, keys);
     }
 
@@ -87,21 +87,38 @@ public class SettingsViewTests
                 (SettingKeys.LaunchAtLogin, false), (SettingKeys.UsageDisplay, "used"), (SettingKeys.ShowResetCountdown, false),
                 (SettingKeys.ShowTimeToEmpty, false), (SettingKeys.RenewClaudeToken, false), (SettingKeys.PanelMinimized, true),
                 (SettingKeys.PanelExtended, true), (SettingKeys.PanelHorizontal, true), (SettingKeys.WarningThreshold, 40),
-                (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25)));
+                (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25), (SettingKeys.HolidayDecoration, false)));
             bool? Checked(string name) => Named<CheckBox>(view, name).IsChecked;
             return (
                 Toggles: new[]
                 {
                     Checked("Launch at login"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
                     Checked("Renew Claude token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
-                    Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"),
+                    Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"),
                 },
                 DoubleBarsEnabled: Named<CheckBox>(view, "Double bars").IsEnabled,
                 Sliders: new[] { Named<Slider>(view, "Warning %").Value, Named<Slider>(view, "Critical %").Value, Named<Slider>(view, "Transparency").Value });
         });
-        Assert.Equal([false, false, false, false, false, true, true, true, true, true, false], shown.Toggles);
+        Assert.Equal([false, false, false, false, false, true, true, true, false, true, true, false], shown.Toggles);
         Assert.False(shown.DoubleBarsEnabled);
         Assert.Equal([40, 90, 0.75], shown.Sliders);
+    }
+
+    [Fact]
+    public void TheHolidayToggleShowsOnWhenTheEngineHasNoValueAndSendsItsKey()
+    {
+        var (shown, sent) = TrayTests.RunOnSta(() =>
+        {
+            var state = State();
+            var (view, sent) = Rendered(state with { Settings = state.Settings.Where(entry => entry.Key != SettingKeys.HolidayDecoration).ToDictionary() });
+            var box = Named<CheckBox>(view, "Holiday decoration");
+            var shown = box.IsChecked;
+            box.IsChecked = false;
+            box.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, box));
+            return (shown, sent.Select(command => command.Encode()).ToList());
+        });
+        Assert.True(shown);
+        Assert.Equal(["""{"type":"setSetting","key":"holidayDecoration","value":false}"""], sent);
     }
 
     [Fact]
@@ -154,6 +171,7 @@ public class SettingsViewTests
                 ["Double bars"] = Of("Double bars"),
                 ["Horizontal panel"] = Of("Horizontal panel"),
                 ["Transparency"] = Of("Transparency"),
+                ["Holiday decoration"] = Of("Holiday decoration"),
                 ["gilador/gas on GitHub"] = Of("gilador/gas on GitHub"),
                 ["Report a problem"] = Of("Report a problem"),
                 ["Copy diagnostics"] = Of("Copy diagnostics"),
@@ -181,6 +199,7 @@ public class SettingsViewTests
             ["Double bars"] = 4,
             ["Horizontal panel"] = 4,
             ["Transparency"] = 4,
+            ["Holiday decoration"] = 4,
             ["gilador/gas on GitHub"] = 5,
             ["Report a problem"] = 5,
             ["Copy diagnostics"] = 5,

@@ -39,6 +39,12 @@ public sealed record StateMessage : EngineMessage
     public SetupState? Setup { get; init; }
     public FirstRunState? FirstRun { get; init; }
     public WhatsNewState WhatsNew { get; init; } = new();
+    public FloatingPanelState Panel { get; init; } = new();
+}
+
+public sealed record FloatingPanelState
+{
+    public string? SeasonalTheme { get; init; }
 }
 
 public sealed record AvailableProvider

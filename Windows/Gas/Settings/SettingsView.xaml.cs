@@ -67,6 +67,7 @@ public partial class SettingsView : UserControl
             PanelExtended.IsChecked = model.Bool(SettingKeys.PanelExtended, false);
             PanelExtended.IsEnabled = model.DoubleBarsEnabled;
             PanelHorizontal.IsChecked = model.Bool(SettingKeys.PanelHorizontal, false);
+            HolidayDecoration.IsChecked = model.Bool(SettingKeys.HolidayDecoration, true);
             LaunchAtLogin.IsChecked = model.Bool(SettingKeys.LaunchAtLogin, Login.LaunchAtLogin.DefaultEnabled);
             RenderProviders(model);
             SetSlider(WarningSlider, model.Number(SettingKeys.WarningThreshold, 65));

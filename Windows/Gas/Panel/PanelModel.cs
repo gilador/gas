@@ -16,6 +16,7 @@ public sealed record PanelModel
     public double BlinkPeriodSeconds { get; init; } = 0.5;
     public int Blinks { get; init; } = 10;
     public bool Dot { get; init; }
+    public SeasonalTheme Seasonal { get; init; }
 
     public static PanelModel Build(StateMessage? state, ThemePalette theme)
     {
@@ -32,6 +33,7 @@ public sealed record PanelModel
             BlinkPeriodSeconds = state is { Alerts.BlinkPeriod: > 0 } ? state.Alerts.BlinkPeriod : 0.5,
             Blinks = state is { Alerts.Blinks: > 0 } ? state.Alerts.Blinks : 10,
             Dot = state is { Tray.Dot: true },
+            Seasonal = SeasonalThemes.Parse(state?.Panel.SeasonalTheme),
         };
     }
 }

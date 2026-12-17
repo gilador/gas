@@ -13,6 +13,8 @@ internal static class WindowNative
     private const long WsExToolWindow = 0x00000080;
     private const long WsExNoActivate = 0x08000000;
     private const long WsExAppWindow = 0x00040000;
+    private const long WsExTransparent = 0x00000020;
+    private const long WsExLayered = 0x00080000;
     private const int DwmUseImmersiveDarkMode = 20;
     private const int DwmWindowCornerPreference = 33;
     private const int DwmCornerRound = 2;
@@ -27,6 +29,20 @@ internal static class WindowNative
         var style = GetWindowLongPtr(window, GwlExStyle).ToInt64();
         style = (style | WsExToolWindow | WsExNoActivate) & ~WsExAppWindow;
         SetWindowLongPtr(window, GwlExStyle, new IntPtr(style));
+    }
+
+    public static void MakeClickThrough(IntPtr window)
+    {
+        var style = GetWindowLongPtr(window, GwlExStyle).ToInt64();
+        style = (style | WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered) & ~WsExAppWindow;
+        SetWindowLongPtr(window, GwlExStyle, new IntPtr(style));
+    }
+
+    public static bool IsClickThrough(IntPtr window)
+    {
+        var style = GetWindowLongPtr(window, GwlExStyle).ToInt64();
+        const long all = WsExToolWindow | WsExNoActivate | WsExTransparent | WsExLayered;
+        return (style & all) == all && (style & WsExAppWindow) == 0;
     }
 
     public static void UseDarkMode(IntPtr window, bool dark)

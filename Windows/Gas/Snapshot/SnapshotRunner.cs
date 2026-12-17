@@ -25,6 +25,7 @@ public static class SnapshotRunner
     private const double PanelScale = 3;
     private const int SheetZoom = 8;
     private static readonly int[] TraySizes = [16, 24, 32];
+    private static readonly double[] HolidayScales = [1, 1.5, 1.75];
 
     public static async Task<int> Run(Application app, string outDir, string? statePath)
     {
@@ -82,6 +83,33 @@ public static class SnapshotRunner
                     var hover = target == PanelPart.Pill ? "pill" : "strip";
                     Save(RenderPanel(panel with { Horizontal = horizontal }, theme, alertOn: false, target), Path.Combine(outDir, $"panel-hover-{hover}-{orientation}-bars-{Name(theme.Kind)}.png"));
                     Save(RenderPanel(minimized, theme, alertOn: false, target), Path.Combine(outDir, $"panel-hover-{hover}-{orientation}-minimized-{Name(theme.Kind)}.png"));
+                }
+            }
+            foreach (var season in new[] { SeasonalTheme.Christmas, SeasonalTheme.NewYear })
+            {
+                var layouts = new (string Name, PanelModel Model)[]
+                {
+                    ("vertical", panel with { Horizontal = false, Extended = false, Minimized = false }),
+                    ("horizontal", panel with { Horizontal = true, Extended = false, Minimized = false }),
+                    ("double", panel with { Horizontal = false, Extended = true, Minimized = false }),
+                    ("horizontal-double", panel with { Horizontal = true, Extended = true, Minimized = false }),
+                    ("minimized", panel with { Horizontal = false, Extended = false, Minimized = true }),
+                    ("horizontal-minimized", panel with { Horizontal = true, Extended = false, Minimized = true }),
+                };
+                foreach (var (layout, look) in layouts)
+                {
+                    foreach (var scale in HolidayScales)
+                    {
+                        var name = $"holiday-{Name(season)}-{layout}-{Name(theme.Kind)}@{scale * 100:0}.png";
+                        Save(RenderHoliday(look with { Seasonal = season, Dot = false }, theme, scale), Path.Combine(outDir, name));
+                    }
+                }
+                foreach (var horizontal in new[] { false, true })
+                {
+                    var dotted = panel with { Horizontal = horizontal, Seasonal = season, Dot = true };
+                    var orientation = horizontal ? "horizontal" : "vertical";
+                    Save(RenderHoliday(dotted, theme, 1.5), Path.Combine(outDir, $"holiday-{Name(season)}-dot-{orientation}-{Name(theme.Kind)}@150.png"));
+                    Save(RenderHoliday(dotted, theme, PanelScale), Path.Combine(outDir, $"holiday-{Name(season)}-dot-{orientation}-{Name(theme.Kind)}-zoom.png"));
                 }
             }
             if (state.Providers.Any(provider => provider.Alert is not null))
@@ -188,6 +216,32 @@ public static class SnapshotRunner
         return RenderElement(host, PanelScale);
     }
 
+    private static BitmapSource RenderHoliday(PanelModel model, ThemePalette theme, double scale)
+    {
+        const double pad = 10;
+        var view = new PanelView();
+        view.ApplyTheme(theme, glass: true);
+        view.Show(model);
+        view.Tick(DateTimeOffset.MaxValue);
+        view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        var art = new HolidayView();
+        art.Show(model, theme.Kind);
+        var area = HolidayLayout.Area(model.Horizontal);
+        var canvas = new Canvas
+        {
+            Background = theme.StandIn,
+            Width = Math.Ceiling(pad * 2 + Math.Max(-area.X + view.DesiredSize.Width, area.Width)),
+            Height = Math.Ceiling(pad * 2 + Math.Max(-area.Y + view.DesiredSize.Height, area.Height)),
+        };
+        Canvas.SetLeft(view, pad - area.X);
+        Canvas.SetTop(view, pad - area.Y);
+        Canvas.SetLeft(art, pad);
+        Canvas.SetTop(art, pad);
+        canvas.Children.Add(view);
+        canvas.Children.Add(art);
+        return RenderElement(canvas, scale);
+    }
+
     private static BitmapSource RenderTray(TrayContent content, int size, ThemeKind taskbar, int zoom)
     {
         var icon = TrayIconRenderer.Render(new TrayIconKey(content, size, taskbar));
@@ -258,6 +312,8 @@ public static class SnapshotRunner
         using var stream = File.Create(path);
         encoder.Save(stream);
     }
+
+    private static string Name(SeasonalTheme season) => season == SeasonalTheme.Christmas ? "christmas" : "newyear";
 
     private static string Name(ThemeKind kind) => kind == ThemeKind.Dark ? "dark" : "light";
 }

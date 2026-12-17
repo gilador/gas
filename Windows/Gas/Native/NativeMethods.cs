@@ -51,6 +51,11 @@ internal static class NativeMethods
     public static void MoveWindow(IntPtr window, Point physical) =>
         SetWindowPos(window, IntPtr.Zero, (int)physical.X, (int)physical.Y, 0, 0, SwpNoSize | SwpNoZOrder | SwpNoActivate);
 
+    public static void PlaceWindow(IntPtr window, Rect physical) =>
+        SetWindowPos(window, IntPtr.Zero, (int)physical.X, (int)physical.Y, (int)physical.Width, (int)physical.Height, SwpNoZOrder | SwpNoActivate);
+
+    public static IntPtr WindowAt(Point physical) => WindowFromPoint(new NativePoint { X = (int)physical.X, Y = (int)physical.Y });
+
     public static void BringToFront(IntPtr window) => SetForegroundWindow(window);
 
     [StructLayout(LayoutKind.Sequential)]
@@ -106,6 +111,9 @@ internal static class NativeMethods
 
     [DllImport("user32.dll")]
     private static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr WindowFromPoint(NativePoint point);
 
     [DllImport("user32.dll")]
     private static extern bool SetForegroundWindow(IntPtr window);

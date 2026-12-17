@@ -19,6 +19,9 @@ public static class WhatsNewGlyphs
         ["sidebar"] = "",
         ["panel"] = "",
         ["login"] = "",
+        ["holiday"] = "",
+        ["holiday-christmas"] = "",
+        ["holiday-newyear"] = "",
     };
 
     public static string For(string? icon) => icon is not null && ByIcon.TryGetValue(icon, out var glyph) ? glyph : Default;

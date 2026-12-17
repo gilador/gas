@@ -14,11 +14,13 @@ public sealed class PanelController
     private readonly Action<Rect, bool> _openPopupBeside;
     private readonly Func<DateTimeOffset> _clock;
     private readonly DispatcherTimer _blink;
+    private readonly HolidayDecoration _holiday;
     private PanelWindow? _window;
     private bool _glassFailed;
     private StateMessage? _state;
     private ThemeKind _theme;
     private Point? _topRightPx;
+    private bool _pinned;
 
     public PanelController(Action<EngineCommand> send, Action<Rect, bool> openPopupBeside, Func<DateTimeOffset> clock, Dispatcher dispatcher)
     {
@@ -28,6 +30,7 @@ public sealed class PanelController
         _theme = SystemTheme.Apps;
         _blink = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Render, (_, _) => OnBlink(), dispatcher);
         _blink.Stop();
+        _holiday = new HolidayDecoration(dispatcher);
     }
 
     public bool IsVisible => _window?.IsVisible == true;
@@ -36,8 +39,19 @@ public sealed class PanelController
 
     public PanelWindow? Window => _window;
 
+    internal HolidayDecoration Holiday => _holiday;
+
     public void Update(StateMessage? state)
     {
+        if (_pinned) return;
+        _state = state;
+        Refresh();
+    }
+
+    internal void Pin(StateMessage? state)
+    {
+        _pinned = state is not null;
+        if (state is null) return;
         _state = state;
         Refresh();
     }
@@ -60,6 +74,7 @@ public sealed class PanelController
     public void Close()
     {
         _blink.Stop();
+        _holiday.Close();
         _window?.Close();
         _window = null;
     }
@@ -71,17 +86,22 @@ public sealed class PanelController
         {
             _blink.Stop();
             _window?.Hide();
+            _holiday.Update(_window, new PanelModel(), _theme);
             return;
         }
         var window = EnsureWindow();
-        window.View.Show(PanelModel.Build(_state, ThemePalette.For(_theme)));
+        var model = PanelModel.Build(_state, ThemePalette.For(_theme));
+        window.View.Show(model);
         window.View.Tick(now);
         if (PanelVisibility.AlertShowing(_state?.Alerts, now)) _blink.Start();
         else _blink.Stop();
-        if (window.IsVisible) return;
-        window.Show();
-        window.UpdateLayout();
-        Move(PanelPlacement.Place(SavedOriginPx(), window.LayoutSizePx, WindowNative.Screens()));
+        if (!window.IsVisible)
+        {
+            window.Show();
+            window.UpdateLayout();
+            Move(PanelPlacement.Place(SavedOriginPx(), window.LayoutSizePx, WindowNative.Screens()));
+        }
+        _holiday.Update(window, model, _theme);
     }
 
     private PanelWindow EnsureWindow()

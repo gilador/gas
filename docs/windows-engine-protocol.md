@@ -16,9 +16,10 @@ gas-engine.exe [--state-dir <folder>] [--app-version <version>]
 | `--app-version <v>` | Shown in `hello` and in diagnostics. Default `dev`. |
 | `GAS_DEBUG_DEMO` (env, any non-empty value) | Demo mode: canned numbers, no network, no sign-in files read, no board, history or alert state written. Its settings go to a `demo` folder inside the state folder, so the real `settings.json` is never read or changed. For UI work and screenshots only. |
 | `GAS_DEBUG_WHATSNEW` (env, any non-empty value) | Debug builds only: `whatsNew.unseen` is true at start, whatever is stored, until `whatsNewSeen`. For testing and screenshots. A release engine ignores it. |
+| `GAS_DEBUG_UPDATE` (env, `<version>` or `<version>:<phase>`) | Debug builds only, for the self-test and screenshots: update checks find a made-up release of that version without any network, and a download of it always fails (`Update failed: the download did not finish`); nothing is ever run. With `:available`, `:downloading`, `:installing` or `:failed` the engine starts in that phase. Any other value is ignored. A release engine ignores it. Example: `GAS_DEBUG_UPDATE=9.9.9:available`. |
 | `ANTHROPIC_BASE_URL`, `CHATGPT_BASE_URL` (env) | Debug builds only, for development: an `https` URL, or `http` to `127.0.0.1` or `localhost`. Anything else is ignored. A release engine ignores both and always uses the fixed HTTPS endpoints (ADR 0004). |
 
-Files in the state folder: `settings.json`, `alert_state.json`, `usage_board.json`, `usage_history.json`, and the `sign-in` folder (the sign-in script and its marker; only the user can open it). The engine is the only writer. The UI never reads or writes them.
+Files in the state folder: `settings.json`, `alert_state.json`, `usage_board.json`, `usage_history.json`, the `sign-in` folder (the sign-in script and its marker; only the user can open it), and the `updates` folder (the downloaded installer; only the user can open it, and the engine empties it at every start and before every download). The engine is the only writer. The UI never reads or writes them.
 
 Start the engine with `CreateNoWindow = true` and redirected stdin and stdout, and read stdout all the time: the engine waits while the pipe is full. The CLIs it runs for setup get no window of their own; only the sign-in console is visible.
 
@@ -37,7 +38,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 - Dates are ISO 8601 strings in UTC, for example `2026-12-16T12:00:00Z`.
 - A field whose value is absent is left out (read a missing field as `null`).
 
-Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json`) for the UI's commands). The Swift tests check them, so the C# tests can trust them.
+Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `state-update-available.json`, `state-update-downloading.json`, `state-update-installing.json`, `state-update-failed.json`, `state-update-check-failed.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json` and `update-check.json`, `update-install.json`, `update-later.json`) for the UI's commands). Regenerate them with `GAS_UPDATE_FIXTURES=1 swift test --filter UsageEngineTests.ProtocolFixtureTests`. The Swift tests check them, so the C# tests can trust them.
 
 ## Engine → UI
 
@@ -82,6 +83,8 @@ The whole picture. Draw from the latest `state` only.
 | `setup` | object? | The setup window. See below. Always sent by the engine; left out only in old fixtures. |
 | `firstRun` | object? | Present until the UI sends `setSetting setupShown true`. See First run. |
 | `whatsNew` | object | What's new. See below. An older engine leaves it out: read that as nothing unseen and no items. |
+| `update` | object | Update checks. See below. An older engine leaves it out: read that as phase `idle`, no dot and no banner. |
+| `panel` | object? | The floating panel as a whole. See below. An older engine leaves it out: read that as no theme. |
 
 #### `providers[]`
 
@@ -142,8 +145,14 @@ The whole picture. Draw from the latest `state` only.
 | `providerId` | string? | Whose number it is: the enabled provider closest to empty. |
 | `severity` | string | `normal`, `warning` or `critical`: the color of the number. |
 | `lowFuel` | bool | Draw the pump mark. |
-| `dot` | bool | Draw the dot: `whatsNew.unseen` (updates will add to it). The floating panel draws the same dot in its top-left corner. |
+| `dot` | bool | Draw the dot: `update.dot` or `whatsNew.unseen`, as on the Mac. The floating panel draws the same dot in its top-left corner. |
 | `tooltip` | string | Tooltip text, under 120 characters, lines joined by `\n`. |
+
+#### `panel`
+
+| Field | Type | Meaning |
+|---|---|---|
+| `seasonalTheme` | string? | The holiday decoration on the panel's top-left corner: `christmas` (a Santa hat), `newYear` (a party hat), or absent or null for none. The engine decides the dates and leaves it out while `holidayDecoration` is off; the UI never looks at the clock. A value the UI does not know means none. The engine sends a new `state` at midnight, so following `state` is enough. |
 
 #### `setup`
 
@@ -182,9 +191,63 @@ The engine owns the Windows list and decides when it is unseen; the UI only draw
 | `unseen` | bool | Show the "What's new" row in the popup and the dot. |
 | `title` | string | `What's new in gas`. |
 | `revision` | int | The revision of these notes. Now `3`. |
-| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
 
 The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Mac key). `setSetting` cannot change it; only `whatsNewSeen` and the first-run rule do. `unseen` follows `WhatsNewDecision`: a fresh install (the engine started with `setupShown` false) never shows the notes, and when `setupShown` turns true in that run the engine stores the current revision as seen. An install that already had `setupShown` true shows them while nothing is stored or the stored revision is lower.
+
+#### `update`
+
+The engine checks GitHub, downloads and verifies the installer, and starts it; the UI only draws the texts and sends `update` commands. The rules are the Mac's (`UpdateModel`, `UpdateDecision`, `ReleaseClient`, `UpdateDownloader` in `UsageCore`).
+
+| Field | Type | Meaning |
+|---|---|---|
+| `phase` | string | `idle`, `checking`, `upToDate`, `checkFailed`, `available`, `downloading`, `installing` or `failed`. For tests and icons; draw from the texts. |
+| `version` | string? | The new version, for example `1.0.41`. Present in `available`, `downloading`, `installing` and `failed`. |
+| `dot` | bool | True in `available`, `downloading`, `installing` and `failed`. Part of `tray.dot`; also the dot on the Settings button in the popup footer, as on the Mac. |
+| `banner` | object? | The popup's update banner. Present exactly when `dot` is true. See below. |
+| `statusText` | string | The line next to the "Check for updates" button in Settings → General, for example `Version 1.0.40`, `Checking…`, `Up to date (1.0.40)`, `Couldn't check: GitHub answered HTTP 403`, `Downloading…`, `Installing…`, `Update failed: the checksum does not match`. |
+| `checkLabel` | string | `Check for updates`: the Settings button that sends `update` `check`. |
+| `checkEnabled` | bool | False while `checking`, `downloading` or `installing`: draw the button disabled. |
+| `installLabel` | string? | `Update available`, only in `available`. When present, Settings shows a prominent button with this label that sends `update` `install`, in place of `statusText` (the Mac Settings row). |
+| `releasePageUrl` | string | `https://github.com/gilador/gas/releases/latest`, a fixed URL, for the `openReleasePage` button. |
+
+`banner`:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `text` | string | `gas 1.0.41 is available`, `Downloading gas 1.0.41…`, `Installing gas 1.0.41… gas will restart.`, or `Update failed: <reason>`. |
+| `tone` | string | `normal`, or `warning` (orange text, the Mac's failed banner). |
+| `busy` | bool | Show a small spinner before the text (`downloading`, `installing`); there are no buttons then. |
+| `buttons` | array | `id`, `label`, `style` (`primary`: the default, right-most button; `secondary`). In order, left to right. Ids: `later` (send `update` `later`), `install` (send `update` `install`; labelled `Update` or `Try again`), `openReleasePage` (open `releasePageUrl` in the browser; nothing is sent). |
+
+Draw the banner as the Mac menu does: above the providers, between dividers, only while `banner` is present. `available`: the text in bold, then `Later` and `Update`. `failed`: the orange text on its own line, then `Open release page` on the left and `Try again` on the right.
+
+Phases, and what moves between them:
+
+```
+idle ──check──▶ checking ──▶ upToDate | checkFailed | available
+idle ──(automatic check finds a newer version)──▶ available
+available ──later──▶ idle            (that version is skipped until a newer one or a manual check)
+available | failed ──install──▶ downloading ──▶ installing ──(the installer quits gas)
+                                     │               └──(not quit after 10 min)──▶ failed
+                                     └──(download or checksum fails, installer does not start)──▶ failed
+```
+
+- Automatic checks: the first one minute after the engine starts, then every six hours from the start, only while `checkForUpdates` is on. They never show `checking`, and a failed one changes nothing (the next one comes six hours later). One that finds no newer version (or only the skipped one) moves `upToDate`, `checkFailed`, `available` and `failed` back to `idle`, as on the Mac.
+- `check` (manual, from Settings) runs whatever `checkForUpdates` says, ignores the skipped version, and shows `checking`, then `upToDate`, `checkFailed` or `available`.
+- A release without the Windows installer and its `.sha256` (a Mac-only release) is "no update": `upToDate` after a manual check, `idle` after an automatic one.
+- A newer version is one that `UpdateDecision` says is greater than the engine's `--app-version`. An engine whose version is not a number (`dev`) never checks.
+- `later` stores the version as `skippedUpdateVersion` in `settings.json` (the Mac key). `setSetting` cannot change it.
+- Every reason in `checkFailed` and `failed` is a fixed text: `GitHub answered HTTP <code>`, `GitHub's answer could not be read`, `GitHub could not be reached`, `the release has no checksum`, `the checksum does not match`, `the download did not finish`, `the download could not be saved`, `the installer did not start`, `the installer did not finish`.
+- Commands that do not fit the phase are ignored (`install` outside `available` and `failed`, `later` outside `available`, `check` while `checking`, `downloading` or `installing`).
+
+**Who starts the installer: the engine** ([ADR 0018](adr/0018-windows-engine-starts-the-installer.md)). It downloads `gas-<version>-windows-x64.exe` and its `.sha256` from `https://github.com/gilador/gas/releases/download/` only (HTTPS to the end of any redirect, at most 64 KB for the checksum and 512 MB for the installer), checks the SHA-256 in memory before it writes anything, saves the file into `<state dir>\updates` (a folder only the user can open), checks the file's SHA-256 again right before it starts it, and starts `<file> /VERYSILENT /SUPPRESSMSGBOXES /NORESTART` with `CreateProcess`, detached, with no inherited handles, asking Windows to take it out of any job (and starting it plainly if Windows refuses). A file that fails a check is never written or is deleted, and is never run. The reasons:
+
+- The engine runs in the UI's job object, which has `JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK`, so anything the engine starts is outside that job and survives when the UI closes the job. The installer does not run inside the engine's own `HiddenChild` jobs either. So it outlives both `Gas.exe` and `gas-engine.exe`, which it stops before it copies.
+- The check and the start happen in one process, a moment apart. Telling the UI to run a file would add a message that names a path to execute; the engine keeps that out of the protocol.
+- The installer then asks the running gas to quit (`Local\gas.ui.quit`), replaces the files and starts gas again; the new engine starts in `idle` and empties the `updates` folder (a file still in use stays until the next start).
+
+So the UI never runs anything for updates. There is no message that carries a file path.
 
 #### First run
 
@@ -204,6 +267,7 @@ The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Ma
 | `setup` | `provider` (string), `action` (string) | A setup row's button: `setUp`, `tryAgain`, `dontUse`, `use`, or `cancel`. `cancel` without `provider` stops every row; send it when the setup window closes. `dontUse` on the last enabled provider is ignored. |
 | `setupInspect` | | Checks every row again (CLI installed, logged in). Send it when the setup window opens. |
 | `whatsNewSeen` | | The user opened What's new (the popup section or the window). Stores the current revision as seen; `whatsNew.unseen` turns false. |
+| `update` | `action` (string) | `check` (Settings' "Check for updates"), `install` (the `install` button of the banner, or Settings' `installLabel` button) or `later` (the `later` button). See `update`. Any other action is ignored. |
 | `signIn` | `provider` (string) | The popup's "Sign in…" link. The engine opens a console window that signs in, and refreshes when it is done. If the CLI is missing or the window cannot open, `setup.openRequest` grows and the rows are checked again. |
 
 ## Settings
@@ -222,9 +286,10 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `panelMinimized` | bool | false | Minimized panel: no bars, only icon, number and age |
 | `panelHorizontal` | bool | false | Horizontal panel |
 | `panelTransparency` | number | 0.05 | 0 to 1, step 0.05 |
+| `holidayDecoration` | bool | true | "Holiday decoration": `panel.seasonalTheme` is sent only while it is on |
 | `desktopPanelOriginX`, `desktopPanelOriginY` | number or null | null | Saved panel position; null means none |
 | `renewClaudeToken` | bool | true | Renew the Claude token automatically |
-| `checkForUpdates` | bool | true | |
+| `checkForUpdates` | bool | true | "Check for updates automatically" (Settings → General). Off stops the automatic checks only |
 | `launchAtLogin` | bool | true | The UI writes the `Run` key; the engine only keeps the value |
 | `providerEnabled.claude`, `providerEnabled.openai` | bool | true | |
 | `setupShown` | bool | false | The first launch is handled; see First run |

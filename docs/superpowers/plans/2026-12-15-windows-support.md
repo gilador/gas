@@ -111,6 +111,7 @@
 
 - [x] **8.1 Installer**: Inno Setup script, per-user, closes and restarts gas, uninstaller removes the `Run` key. Done: `Windows/Installer/gas.iss`, `scripts/windows/make-installer.ps1`, wired into `build.ps1`. Tested with the test build; the real installer is still to be run by hand.
 - [ ] **8.2 Update**: engine update phases; the UI runs the checked installer; Settings → Updates; the update banner.
+  - Engine done: `state.update` (phases, banner and Settings texts, dot), `tray.dot` = update or What's new, the `update` command (`check`, `install`, `later`), the Mac timing and "Later" rule, download with SHA-256 checks into `<state dir>\updates`, and `GAS_DEBUG_UPDATE` for debug builds (`Sources/UsageEngine/Updates.swift`, `Tests/UsageEngineTests/UpdateTests.swift`). Changed from the line above: the engine, not the UI, starts the checked installer (reasons in the protocol doc). The UI half (banner, Settings row, dots) is open.
 - [ ] **8.3 Build scripts** (`build.ps1` now ends with the installer step; `package.ps1` and the PostHog key rule are open): `scripts/windows/build.ps1` and `package.ps1`, with the PostHog key rule of the Mac build.
-- [ ] **8.4 Release**: the Windows step of the release, the release skill, and the asset check.
+- [ ] **8.4 Release**: the Windows step of the release, the release skill, and the asset check. Script done: `scripts/windows/publish.ps1` (dry run and real mode, see "Publishing the Windows files" in the spec), with one version for both platforms from `project.yml`. Still open: the real run, the release skill, the asset check, and the ADR.
 - [ ] **8.5 Docs**: README (Windows install, requirements, how it works), `docs/packaging.md`, AGENTS.md build commands for Windows, ADR 0011 to Accepted.

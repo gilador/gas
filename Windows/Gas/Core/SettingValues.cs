@@ -38,6 +38,7 @@ public static class SettingKeys
     public const string PanelMinimized = "panelMinimized";
     public const string PanelHorizontal = "panelHorizontal";
     public const string PanelTransparency = "panelTransparency";
+    public const string HolidayDecoration = "holidayDecoration";
     public const string PanelOriginX = "desktopPanelOriginX";
     public const string PanelOriginY = "desktopPanelOriginY";
     public const string RenewClaudeToken = "renewClaudeToken";

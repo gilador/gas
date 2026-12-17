@@ -133,12 +133,12 @@ Known limits on Windows:
 
 - Installer: a per-user installer (Inno Setup) into `%LOCALAPPDATA%\Programs\gas`. No admin rights. .NET and the Swift runtime are bundled, so the user installs nothing else.
 - The installer is not signed, so SmartScreen warns the first time ("More info → Run anyway"), like Gatekeeper on the Mac. Updates downloaded by gas itself do not show the warning.
-- Update: the engine checks GitHub as today, downloads the installer, checks its SHA-256, and `Gas.exe` runs it. The installer closes gas and starts it again.
+- Update: the engine checks GitHub as the Mac does (a minute after start, then every six hours, while "Check for updates automatically" is on; "Later" skips that version), downloads `gas-<version>-windows-x64.exe`, checks its SHA-256 against the release's `.sha256` before saving it into a folder only the user can open and again right before running it, and runs it itself with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART`, detached and outside any job, so it outlives `Gas.exe` and `gas-engine.exe`. `Gas.exe` never runs it: the engine is in the UI's job with silent breakaway, so its children survive the UI, and no message names a file to run. A release without Windows files is no update for Windows. The installer closes gas and starts it again. The `update` state and command are in `docs/windows-engine-protocol.md`.
 - Requirements: Windows 10 22H2 or Windows 11, x64. The installer itself refuses anything older than Windows 10 1809 and anything that is not x64 (ARM64 included).
 
 ### Installer
 
-- Built by `scripts/windows/make-installer.ps1` (the last step of `build.ps1`) from `Windows/Installer/gas.iss`. The version comes from `Windows/Directory.Build.props`, the same place the zip name uses; the script takes it as a parameter. Output next to the zip: `gas-<version>-windows-x64.exe` and `gas-<version>-windows-x64.exe.sha256` (`<hash>  <name>`, as the Mac `.sha256`). The compiler is found through `GAS_ISCC`, then `ISCC.exe` on PATH, then `C:\gas-build\tools\InnoSetup\ISCC.exe`.
+- Built by `scripts/windows/make-installer.ps1` (the last step of `build.ps1`) from `Windows/Installer/gas.iss`. The version is `MARKETING_VERSION` in `project.yml`, the one number for both platforms: `Directory.Build.props` reads it at build time (and fails the build if it is missing or the entries differ), and `build.ps1` and `make-installer.ps1` read it the same way. The installer refuses to install into a folder that holds files but no `Gas.exe`, and the uninstaller wipes the folder only when it holds `Gas.exe`. Output next to the zip: `gas-<version>-windows-x64.exe` and `gas-<version>-windows-x64.exe.sha256` (`<hash>  <name>`, as the Mac `.sha256`). The compiler is found through `GAS_ISCC`, then `ISCC.exe` on PATH, then `C:\gas-build\tools\InnoSetup\ISCC.exe`.
 - Per user, no UAC, into `%LOCALAPPDATA%\Programs\gas` (the folder `install-local.ps1` uses, so it replaces that copy). The folder page is hidden. Start Menu shortcut "gas", no desktop icon, an entry in Apps. English only, no license, ready or components page.
 - Before copying it asks the running gas to quit (the `Local\gas.ui.quit` event, then waits up to 10 s), stops any `Gas.exe` or `gas-engine.exe` left in the install folder, and empties the folder, so a file that no longer ships does not stay.
 - After install the last page has a checked "Start gas" box. In silent mode it starts gas by itself, unless `/NORUN` is given. It never asks for a reboot.
@@ -161,6 +161,17 @@ Windows/Gas.Tests/             xUnit: message decoding, tray icon text, view map
 Windows/Installer/gas.iss
 scripts/windows/               build, installer and local install scripts (PowerShell)
 ```
+
+## Publishing the Windows files
+
+The Mac release (`scripts/release.sh`) creates the GitHub release and the tag `vX.Y.Z`. The Windows files are built from that tag on this PC and added to the same release. Only repo admins do this.
+
+1. Wait for the Mac release to finish.
+2. `git fetch --tags`, then `git checkout vX.Y.Z` (the script never switches branches; the working tree must be clean).
+3. In a PowerShell with the build tools loaded (`. C:\gas-build\env.ps1`): `scripts\windows\publish.ps1 -DryRun -Tag vX.Y.Z` first, then `scripts\windows\publish.ps1 -Tag vX.Y.Z`.
+4. `git checkout` the working branch again.
+
+The script checks, in order: gh is found and signed in and the user is a repo admin; the tree is clean and HEAD is the tag's commit on origin; `project.yml` has the tag's version; the release exists, is not a draft and has no Windows files yet. It then runs `build.ps1` (all tests, app, zip, installer), verifies the installer against its `.sha256`, uploads the `.exe` and `.exe.sha256` (never overwriting), and reads the release back to confirm both assets and their sizes. `-DryRun` does every check without changing anything and reports each one; `-DryRun -UseExistingBuild` checks the installer already in `C:\gas-build\dist` instead of building. The Windows app sends no analytics yet, so no PostHog key is needed.
 
 ## Tests
 

@@ -72,13 +72,39 @@ public class WhatsNewTests
     [Fact]
     public void IconKeysMapToDistinctGlyphsAndUnknownKeysToTheDefault()
     {
-        var known = new[] { "sidebar", "panel", "login" }.Select(WhatsNewGlyphs.For).ToList();
-        Assert.Equal(3, known.Distinct().Count());
+        var known = new[] { "sidebar", "panel", "login", "holiday-christmas", "holiday-newyear" }.Select(WhatsNewGlyphs.For).ToList();
+        Assert.Equal(5, known.Distinct().Count());
+        Assert.Equal(WhatsNewGlyphs.For("holiday-christmas"), WhatsNewGlyphs.For("holiday"));
         Assert.DoesNotContain(WhatsNewGlyphs.Default, known);
         Assert.All(known, glyph => Assert.Single(glyph));
         Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For("rocket"));
         Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For(""));
         Assert.Equal(WhatsNewGlyphs.Default, WhatsNewGlyphs.For(null));
+    }
+
+    [Fact]
+    public void TheHolidayGlyphIsInBothIconFonts()
+    {
+        var fonts = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
+        foreach (var file in new[] { "SegoeIcons.ttf", "segmdl2.ttf" })
+        {
+            var path = Path.Combine(fonts, file);
+            if (!File.Exists(path)) continue;
+            var face = new System.Windows.Media.GlyphTypeface(new Uri(path));
+            foreach (var key in new[] { "holiday", "holiday-christmas", "holiday-newyear" })
+            {
+                var glyph = WhatsNewGlyphs.For(key)[0];
+                Assert.True(face.CharacterToGlyphMap.ContainsKey(glyph), $"{file} has no U+{(int)glyph:X4}");
+            }
+        }
+    }
+
+    [Fact]
+    public void ASeasonalItemWithAnEmojiTitleIsMapped()
+    {
+        var content = WhatsNewContent.Build(((StateMessage)MessageDecoder.TryDecode(Fixtures.Own("state-christmas.json"))!).WhatsNew);
+        Assert.Equal("Merry Christmas 🎄", content.Items[0].Title);
+        Assert.Equal(WhatsNewGlyphs.For("holiday-christmas"), content.Items[0].Glyph);
     }
 
     [Fact]

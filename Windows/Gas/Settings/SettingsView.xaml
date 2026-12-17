@@ -161,6 +161,17 @@
                         <Slider x:Name="OpacitySlider" Style="{StaticResource Gas.Slider}" Minimum="0" Maximum="1"
                                 TickFrequency="0.05" SmallChange="0.05" LargeChange="0.1" AutomationProperties.Name="Transparency" />
                     </StackPanel>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Holiday decoration" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock Text="A festive hat on the floating panel from December 18 to January 1."
+                                       Style="{StaticResource Gas.RowHelp}" />
+                        </StackPanel>
+                        <CheckBox x:Name="HolidayDecoration" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="holidayDecoration"
+                                  Click="OnToggle" AutomationProperties.Name="Holiday decoration" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>
