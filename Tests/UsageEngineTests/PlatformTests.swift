@@ -24,13 +24,19 @@ final class PlatformTests: XCTestCase {
         #endif
     }
 
-    func testTheGrokSignInFileIsListedForDiagnostics() {
+    func testTheGrokSignInFileIsListedForDiagnostics() throws {
+        #if !os(Windows)
+        throw XCTSkip("Windows paths go through URL, which only keeps them on Windows")
+        #endif
         let files = ProviderFactory.credentialFiles(environment: [:], platform: .windows)
         XCTAssertEqual(files.map(\.client), ["Claude Code", "Codex CLI", "Grok CLI"])
         XCTAssertTrue(files[2].path.hasSuffix("auth.json"))
     }
 
-    func testWindowsDiagnosticsShowASignInFolderInHomeRelativeToHomeWhateverItsSpelling() {
+    func testWindowsDiagnosticsShowASignInFolderInHomeRelativeToHomeWhateverItsSpelling() throws {
+        #if !os(Windows)
+        throw XCTSkip("Windows paths go through URL, which only keeps them on Windows")
+        #endif
         let environment = ["CLAUDE_CONFIG_DIR": #"c:\users\ava\.claude"#,
                            "CODEX_HOME": #"C:/Users/AVA/.codex/"#,
                            "GROK_HOME": #"C:\Users\Ava\\.grok\"#]
@@ -54,7 +60,10 @@ final class PlatformTests: XCTestCase {
         XCTAssertEqual(DiagnosticsPath.windows(#"C:\Users\Ava\.claude\.credentials.json"#, home: ""), DiagnosticsPath.customFolder)
     }
 
-    func testTheWindowsReportNeverCarriesTheUserNameOrAFullPath() async {
+    func testTheWindowsReportNeverCarriesTheUserNameOrAFullPath() async throws {
+        #if !os(Windows)
+        throw XCTSkip("Windows paths go through URL, which only keeps them on Windows")
+        #endif
         let marker = "ZqMarkerUser"
         let home = #"C:\Users\"# + marker
         let environment = ["USERPROFILE": home, "HOMEDRIVE": "C:", "HOMEPATH": #"\Users\"# + marker,
