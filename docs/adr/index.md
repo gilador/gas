@@ -25,3 +25,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0017](0017-one-version-and-one-release-for-both-apps.md) | The Mac and Windows apps share one version, one release and the same features | Accepted |
 | [0018](0018-windows-engine-starts-the-installer.md) | On Windows the engine starts the checked installer | Proposed |
 | [0019](0019-minimized-panel-on-the-mac.md) | The floating panel has a minimized mode on the Mac too | Accepted |
+| [0020](0020-a-release-is-a-draft-until-it-has-both-apps.md) | A release is a draft until it has both apps | Accepted |
