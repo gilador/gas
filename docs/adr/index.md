@@ -18,3 +18,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0010](0010-anonymous-analytics.md) | gas sends an anonymous daily check-in, and details only by opt-in | Accepted |
 | [0014](0014-settings-sidebar-scrolls-one-page.md) | The Settings sidebar scrolls one page, and a clicked item stays highlighted | Accepted |
 | [0015](0015-mac-and-windows-folders.md) | The Mac app and the Windows app live in separate folders | Accepted |
+| [0016](0016-holiday-theme.md) | The floating panel wears a holiday hat on built-in dates | Accepted |
