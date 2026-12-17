@@ -25,12 +25,14 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 
 ## Requirements
 
-- macOS 14 or later. The glass look needs macOS 26.
+- macOS 14 or later (the glass look needs macOS 26), or Windows 10 version 1809 or later on a 64-bit PC.
 - For Claude: [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription.
 - For OpenAI: [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT.
 - For Grok: the [Grok CLI](https://x.ai/cli), signed in. Grok is off by default; turn it on in Settings → Providers.
 
 ## Install
+
+### Mac
 
 With [Homebrew](https://brew.sh):
 
@@ -45,6 +47,13 @@ Or by hand:
 3. When you update, macOS asks to let Installer modify apps. Click **Allow**.
 
 Either way, gas is not notarized, so macOS asks you to confirm it the first time it opens (step 2). After that gas updates itself, also when installed with Homebrew.
+
+### Windows
+
+1. Download the latest `gas-<version>-windows-x64.exe` from [Releases](../../releases) and open it. It installs for your user only and needs no admin rights.
+2. gas is not signed, so Windows warns the first time: **Windows protected your PC**. Click **More info**, then **Run anyway**. Your browser may also ask you to keep the download.
+
+After that gas updates itself, without the warning. To remove it, uninstall gas in **Settings → Apps**; your gas settings stay.
 
 ## How it works
 
