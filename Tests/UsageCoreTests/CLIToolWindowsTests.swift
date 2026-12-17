@@ -82,9 +82,15 @@ final class CLIToolWindowsTests: XCTestCase {
         XCTAssertEqual(codex["CODEX_NON_INTERACTIVE"], "1")
     }
 
-    func testTheToolInstallersKeepTheSharedSystemListPlusTheUserAndComputerNames() {
-        XCTAssertEqual(CLITool.windowsInstallAllowList, WindowsEnvironment.installerNames.union(["USERNAME", "USERDOMAIN", "COMPUTERNAME"]))
-        XCTAssertEqual(CLITool.windowsInstallAllowList.count, 30)
+    func testTheToolInstallersNeverGetTheUserDomainOrComputerName() {
+        XCTAssertEqual(CLITool.windowsInstallAllowList, WindowsEnvironment.installerNames)
+        let environment = ["USERNAME": "ava", "USERDOMAIN": "corp", "COMPUTERNAME": "pc7", "SystemRoot": #"C:\Windows"#]
+        for tool in [CLITool.claude, .codex, .grok] {
+            let names = Set(tool.windowsInstallEnvironment(from: environment).keys.map { $0.uppercased() })
+            XCTAssertTrue(names.isDisjoint(with: ["USERNAME", "USERDOMAIN", "COMPUTERNAME"]))
+            XCTAssertTrue(names.contains("SYSTEMROOT"))
+        }
+        XCTAssertEqual(CLITool.windowsInstallAllowList.count, 27)
     }
 
     func testOfficialInstallersRunInWindowsPowerShell() {

@@ -41,7 +41,7 @@ extension CLITool {
 
     /// What Windows PowerShell and a download need, plus where each tool keeps its files; nothing that can hold a secret.
     public static let windowsInstallAllowList: Set<String> =
-        WindowsEnvironment.installerNames.union(["USERNAME", "USERDOMAIN", "COMPUTERNAME"])
+        WindowsEnvironment.installerNames
 
     var windowsInstallLocations: Set<String> {
         switch self {
