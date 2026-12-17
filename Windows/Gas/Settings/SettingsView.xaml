@@ -186,7 +186,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="Holiday decoration" Style="{StaticResource Gas.RowLabel}" />
-                            <TextBlock Text="A festive hat on the floating panel from December 18 to January 1."
+                            <TextBlock Text="A festive hat on the floating panel from December 17 to January 1."
                                        Style="{StaticResource Gas.RowHelp}" />
                         </StackPanel>
                         <CheckBox x:Name="HolidayDecoration" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="holidayDecoration"
