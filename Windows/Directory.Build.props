@@ -1,6 +1,11 @@
-<Project>
+<Project InitialTargets="GasCheckVersion">
   <PropertyGroup>
-    <Version>1.0.37</Version>
+    <GasProjectYml>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\project.yml'))</GasProjectYml>
+    <GasFirstVersion>$([System.Text.RegularExpressions.Regex]::Replace('$(GasProjectYml)', '(?s)\A.*?MARKETING_VERSION:\s*"([^"]*)".*\z', '$1'))</GasFirstVersion>
+    <GasOtherVersions>$([System.Text.RegularExpressions.Regex]::Replace('$(GasProjectYml)', 'MARKETING_VERSION:\s*"$(GasFirstVersion)"', ''))</GasOtherVersions>
+    <GasVersionOk>$([System.Text.RegularExpressions.Regex]::IsMatch('$(GasFirstVersion)', '\A\d+(\.\d+){1,3}\z'))</GasVersionOk>
+    <GasVersionOk Condition="'$(GasVersionOk)' == 'True' And $([System.Text.RegularExpressions.Regex]::IsMatch('$(GasOtherVersions)', 'MARKETING_VERSION'))">False</GasVersionOk>
+    <Version Condition="'$(GasVersionOk)' == 'True'">$(GasFirstVersion)</Version>
     <TargetFramework>net10.0-windows</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
     <Platforms>x64</Platforms>
@@ -18,4 +23,7 @@
     <Using Include="System.Threading" />
     <Using Include="System.Threading.Tasks" />
   </ItemGroup>
+  <Target Name="GasCheckVersion">
+    <Error Condition="'$(GasVersionOk)' != 'True'" Text="Windows/Directory.Build.props: project.yml must have a MARKETING_VERSION like 1.0.38, the same in every entry" />
+  </Target>
 </Project>

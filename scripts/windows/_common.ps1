@@ -26,3 +26,13 @@ function Stop-GasInstall([string]$Target) {
         [void]$p.WaitForExit(5000)
     }
 }
+
+function Get-GasVersion([string]$Repo) {
+    $path = Join-Path $Repo 'project.yml'
+    if (-not (Test-Path -LiteralPath $path)) { throw "no project.yml in $Repo" }
+    $found = @([regex]::Matches((Get-Content -Raw -LiteralPath $path), 'MARKETING_VERSION:\s*"([^"]*)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($found.Count -eq 0) { throw "no MARKETING_VERSION in $path" }
+    if (@($found | Select-Object -Unique).Count -ne 1) { throw "the MARKETING_VERSION entries in $path differ: $($found -join ', ')" }
+    if ($found[0] -notmatch '^\d+(\.\d+){1,3}$') { throw "bad MARKETING_VERSION '$($found[0])' in $path" }
+    return $found[0]
+}

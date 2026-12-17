@@ -31,10 +31,8 @@ try {
     }
     if (-not $env:SDKROOT -or -not (Test-Path -LiteralPath $env:SDKROOT)) { Fail 'SDKROOT is not set to the Swift Windows SDK' }
 
-    $propsPath = Join-Path $repo 'Windows\Directory.Build.props'
-    $versionMatch = [regex]::Match((Get-Content -Raw -LiteralPath $propsPath), '<Version>\s*([^<\s]+)\s*</Version>')
-    if (-not $versionMatch.Success) { Fail "no <Version> in $propsPath" }
-    $version = $versionMatch.Groups[1].Value
+    . (Join-Path $PSScriptRoot '_common.ps1')
+    $version = Get-GasVersion $repo
 
     New-Item -ItemType Directory -Force -Path $BuildRoot | Out-Null
     $BuildRoot = (Resolve-Path $BuildRoot).ProviderPath

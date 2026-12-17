@@ -64,9 +64,6 @@ Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\Gas.exe"; WorkingDir: "{app
 Filename: "{app}\Gas.exe"; WorkingDir: "{app}"; Description: "Start gas"; Flags: nowait postinstall skipifsilent; Check: StartAfterInstall
 Filename: "{app}\Gas.exe"; WorkingDir: "{app}"; Flags: nowait; Check: StartSilently
 
-[UninstallDelete]
-Type: filesandordirs; Name: "{app}"
-
 [Code]
 function OpenEventW(Access: Cardinal; Inherit: Boolean; Name: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
 function OpenMutexW(Access: Cardinal; Inherit: Boolean; Name: String): THandle; external 'OpenMutexW@kernel32.dll stdcall';
@@ -152,6 +149,47 @@ begin
 end;
 #endif
 
+function FolderHasFiles(Dir: String): Boolean;
+var
+  Rec: TFindRec;
+begin
+  Result := False;
+  if FindFirst(AddBackslash(Dir) + '*', Rec) then
+  begin
+    try
+      repeat
+        if (Rec.Name <> '.') and (Rec.Name <> '..') then
+        begin
+          Result := True;
+          Break;
+        end;
+      until not FindNext(Rec);
+    finally
+      FindClose(Rec);
+    end;
+  end;
+end;
+
+function IsGasFolder(Dir: String): Boolean;
+begin
+  Result := FileExists(AddBackslash(Dir) + 'Gas.exe');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Dir: String;
+begin
+  Result := '';
+  Dir := ExpandConstant('{app}');
+  if DirExists(Dir) and FolderHasFiles(Dir) and not IsGasFolder(Dir) then
+    Result := 'The folder ' + Dir + ' already holds files that are not gas. ' +
+      'Setup replaces everything in its install folder, so it stops here and deletes nothing. ' +
+      'Choose an empty folder, or one with a previous gas install.';
+end;
+
+var
+  WipeAppFolder: Boolean;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
 #ifndef TestBuild
@@ -162,11 +200,14 @@ end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
-#ifndef TestBuild
   if CurUninstallStep = usUninstall then
   begin
+    WipeAppFolder := IsGasFolder(ExpandConstant('{app}'));
+#ifndef TestBuild
     StopGas;
     RemoveRunValue;
-  end;
 #endif
+  end;
+  if (CurUninstallStep = usPostUninstall) and WipeAppFolder then
+    DelTree(ExpandConstant('{app}'), True, True, True);
 end;

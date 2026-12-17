@@ -29,10 +29,8 @@ try {
     $repo = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).ProviderPath
 
     if (-not $Version) {
-        $propsPath = Join-Path $repo 'Windows\Directory.Build.props'
-        $versionMatch = [regex]::Match((Get-Content -Raw -LiteralPath $propsPath), '<Version>\s*([^<\s]+)\s*</Version>')
-        if (-not $versionMatch.Success) { Fail "no <Version> in $propsPath" }
-        $Version = $versionMatch.Groups[1].Value
+        . (Join-Path $PSScriptRoot '_common.ps1')
+        $Version = Get-GasVersion $repo
     }
     if ($Version -notmatch '^\d+(\.\d+){1,3}$') { Fail "bad version '$Version'" }
 
