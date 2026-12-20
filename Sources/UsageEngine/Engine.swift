@@ -18,6 +18,7 @@ public struct EngineDependencies {
     public var calendar: Calendar
     public var credentialFiles: @Sendable () -> [CredentialFileSummary]
     public var setupBackend: any SetupBackend
+    public var setupTraceStore: SetupTraceStore
     public var setupSleep: @Sendable (TimeInterval) async -> Void
     public var fileWriter: FileWriter
     public var whatsNewForced: Bool
@@ -31,6 +32,7 @@ public struct EngineDependencies {
                 calendar: Calendar = .current,
                 credentialFiles: @escaping @Sendable () -> [CredentialFileSummary] = { [] },
                 setupBackend: any SetupBackend = UnsupportedSetupBackend(),
+                setupTraceStore: SetupTraceStore = .shared,
                 setupSleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
                     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 },
@@ -48,6 +50,7 @@ public struct EngineDependencies {
         self.calendar = calendar
         self.credentialFiles = credentialFiles
         self.setupBackend = setupBackend
+        self.setupTraceStore = setupTraceStore
         self.setupSleep = setupSleep
         self.fileWriter = fileWriter
         self.whatsNewForced = whatsNewForced
@@ -659,6 +662,7 @@ public actor Engine {
         if let task = setupCenterTask { return task }
         let tools = settings.providers.compactMap(CLITool.forProvider)
         let backend = dependencies.setupBackend
+        let traceStore = dependencies.setupTraceStore
         let board = setupBoard
         let clock = dependencies.clock
         let sleep = dependencies.setupSleep
@@ -668,7 +672,7 @@ public actor Engine {
         }
         let task = Task { @MainActor in
             SetupCenter(tools: tools, backend: backend, board: board, refresh: refresh, changed: changed,
-                        now: clock, sleep: sleep)
+                        now: clock, sleep: sleep, traceStore: traceStore)
         }
         setupCenterTask = task
         return task
@@ -726,7 +730,15 @@ public actor Engine {
         DiagnosticsReport.render(appVersion: dependencies.appVersion, system: dependencies.platform.systemName,
                                  osVersion: dependencies.osVersion, now: now,
                                  credentialFiles: dependencies.credentialFiles(),
-                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines())
+                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines(), setup: setupReportLines())
+    }
+
+    private func setupReportLines() -> [String] {
+        let tools = CLITool.allCases.filter { dependencies.platform.providers.contains($0.provider) }
+        let store = dependencies.setupTraceStore
+        return DiagnosticsReport.setupSection(tools: tools, lookups: store.lookups, installs: store.installs,
+                                              home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                              windows: dependencies.platform == .windows)
     }
 
     private func send(_ message: OutboundMessage) {

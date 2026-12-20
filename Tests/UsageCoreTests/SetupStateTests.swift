@@ -66,7 +66,7 @@ final class SetupStateTests: XCTestCase {
         let expected = "/tmp/home/.grok/bin/grok"
         let found = await CLITool.grok.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(found?.path, expected)
     }
@@ -92,18 +92,18 @@ final class SetupStateTests: XCTestCase {
         let expected = "/tmp/home/.local/bin/claude"
         let known = await CLITool.claude.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(known?.path, expected)
 
         let fallback = await CLITool.codex.locate(home: "/tmp/home", isExecutable: { $0 == "/opt/test/codex" },
                                                    shellLookup: { name in
             XCTAssertEqual(name, "codex")
-            return "/opt/test/codex\n"
+            return ProcessOutput(exitCode: 0, output: "/opt/test/codex\n")
         })
         XCTAssertEqual(fallback?.path, "/opt/test/codex")
         let bad = await CLITool.codex.locate(home: "/tmp/home", isExecutable: { _ in false },
-                                              shellLookup: { _ in "not a path" })
+                                              shellLookup: { _ in ProcessOutput(exitCode: 0, output: "not a path") })
         XCTAssertNil(bad)
     }
 

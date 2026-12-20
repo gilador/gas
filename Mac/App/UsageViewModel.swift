@@ -187,7 +187,11 @@ final class UsageViewModel: ObservableObject {
                                         keychainEntries: ClaudeKeychainEntries.list(),
                                         tokenStatus: DiagnosticsReport.tokenStatus(token, now: now),
                                         board: board,
-                                        recentLog: UsageLog.recentLines())
+                                        recentLog: UsageLog.recentLines(),
+                                        setup: DiagnosticsReport.setupSection(
+                                            tools: CLITool.allCases, lookups: SetupTraceStore.shared.lookups,
+                                            installs: SetupTraceStore.shared.installs,
+                                            home: FileManager.default.homeDirectoryForCurrentUser.path, windows: false))
     }
 
     /// Snapshots for enabled providers only; disabled providers stay hidden everywhere.

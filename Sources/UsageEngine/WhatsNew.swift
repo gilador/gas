@@ -27,11 +27,12 @@ public struct WhatsNewInput: Equatable, Sendable {
 
 /// The Windows notes; the Mac app keeps its own list.
 public enum WhatsNewNotes {
-    public static let revision = 4
+    public static let revision = 5
     public static let seenKey = "whatsNewSeenRevision"
     public static let title = "What's new in gas"
 
     public static let releaseItems = [
+        WhatsNewItem(icon: "fixes", title: "Bug fixes", detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
         WhatsNewItem(icon: "sidebar", title: "Settings sidebar", detail: "Jump to any section from the list on the left."),
         WhatsNewItem(icon: "panel", title: "Minimized panel", detail: "Click the pill at the top of the floating panel to hide the bars."),
         WhatsNewItem(icon: "login", title: "Launch at login", detail: "gas now starts with Windows. Turn it off in Settings → General."),

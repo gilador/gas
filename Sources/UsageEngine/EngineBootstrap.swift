@@ -6,6 +6,7 @@ public enum EngineBootstrap {
     public static let alertStateFile = "alert_state.json"
     public static let boardFile = "usage_board.json"
     public static let historyFile = "usage_history.json"
+    public static let setupTraceFile = "setup-trace.json"
     public static let demoFolder = "demo"
 
     /// The engine as `gas-engine` runs it: real providers and the state folder, or canned providers and a `demo` folder in demo mode.
@@ -16,6 +17,7 @@ public enum EngineBootstrap {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         StateFolder.removeLeftovers(in: options.stateDirectory)
         StateFolder.removeLeftovers(in: options.stateDirectory.appendingPathComponent(demoFolder, isDirectory: true))
+        if !options.demo { SetupTraceStore.shared.load(from: folder.appendingPathComponent(setupTraceFile)) }
         let settingsURL = folder.appendingPathComponent(settingsFile)
         let settings = SettingsStore(fileURL: settingsURL, providers: platform.providers)
         let backend: any SetupBackend = options.demo ? DemoSetupBackend() : liveSetupBackend(folder: folder, environment: environment)

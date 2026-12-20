@@ -8,13 +8,15 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 4
+    static let revision = 5
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
     static var items: [WhatsNewItem] { seasonal(HolidayClock.shared.theme) + releaseItems }
 
     static let releaseItems = [
+        WhatsNewItem(symbol: "wrench.and.screwdriver", title: "Bug fixes",
+                     detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
         WhatsNewItem(symbol: "pc", title: "Now on Windows",
                      detail: "gas now runs on Windows too. Get it from GitHub."),
         WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",

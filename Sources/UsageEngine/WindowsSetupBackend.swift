@@ -67,6 +67,13 @@ public struct WindowsSetupBackend: SetupBackend {
         return tool.parseLoginStatus(output: result.output, exitCode: result.exitCode)
     }
 
+    public func shellVersion() async -> String? {
+        let result = await HiddenChild.run(executable: CLITool.windowsPowerShell(environment: environment),
+                                           arguments: ["-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"],
+                                           timeout: Self.statusTimeout, captureOutput: true)
+        return ShellVersion.parse(result.output)
+    }
+
     public func openSignIn(_ tool: CLITool, executable: URL) async -> URL? {
         SignInConsole.open(tool, executable: executable, folder: signInFolder,
                            powerShell: CLITool.windowsPowerShell(environment: environment))

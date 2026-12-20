@@ -103,8 +103,16 @@ private struct AppSetupRunner: SetupRunner {
 
     func install(_ tool: CLITool) async -> ProcessOutput {
         let command = "set -o pipefail; /usr/bin/curl -fsSL \(tool.installerURL.absoluteString) | \(tool.installerShell)"
-        return await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                       arguments: ["-c", command], timeout: 300, captureOutput: true)
+        let startedAt = Date()
+        let output = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
+                                             arguments: ["-c", command], timeout: 300, captureOutput: true)
+        let seconds = max(0, Int(Date().timeIntervalSince(startedAt)))
+        SetupTraceStore.shared.recordInstall(tool, InstallRecord(
+            method: "curl | \(tool.installerShell == "/bin/sh" ? "sh" : "bash")", startedAt: startedAt, seconds: seconds,
+            exitCode: output.exitCode,
+            outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: 300),
+            shellVersion: nil))
+        return output
     }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {

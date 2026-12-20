@@ -16,18 +16,17 @@ public protocol SetupBackend: Sendable {
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus
     /// Opens a visible console that signs in; the marker file appears when the sign-in succeeded. Nil when it cannot open.
     func openSignIn(_ tool: CLITool, executable: URL) async -> URL?
+    func shellVersion() async -> String?
 }
 
-public enum InstallText {
-    public static let failed = "the installer stopped with an error"
-    public static let timedOut = "the installer took too long"
-    public static let notStarted = "the installer could not start"
-    public static let all: Set<String> = [failed, timedOut, notStarted]
+extension SetupBackend {
+    public func shellVersion() async -> String? { nil }
+}
 
-    public static func output(exitCode: Int32?, started: Bool) -> ProcessOutput {
-        guard started else { return ProcessOutput(exitCode: nil, output: notStarted) }
-        guard let exitCode else { return ProcessOutput(exitCode: nil, output: timedOut) }
-        return ProcessOutput(exitCode: exitCode, output: exitCode == 0 ? "" : failed)
+public enum ShellVersion {
+    public static func parse(_ output: String) -> String? {
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) == nil ? nil : text
     }
 }
 
