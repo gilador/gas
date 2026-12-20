@@ -59,6 +59,31 @@ final class CLIToolWindowsTests: XCTestCase {
         XCTAssertEqual(onPath?.path, URL(fileURLWithPath: #"E:\bin\grok.exe"#).path)
     }
 
+    func testTheTracedLookupUsesWhatThePlainLookupFinds() async {
+        let codexOutput = "INFO: noise\r\nrelative\\codex.exe\r\nC:\\tools\\codex\r\nC:\\tools\\codex.cmd\r\nD:\\other\\codex.exe\r\n"
+        let cases: [(CLITool, files: Set<String>, folders: Set<String>, ProcessOutput)] = [
+            (.claude, [#"C:\Users\Jo Ann\AppData\Roaming\npm\claude.cmd"#], [], ProcessOutput(exitCode: 1, output: "")),
+            (.codex, [#"C:\tools\codex.cmd"#, #"D:\other\codex.exe"#], [], ProcessOutput(exitCode: 0, output: codexOutput)),
+            (.codex, [#"D:\other\codex.exe"#], [#"C:\tools\codex.cmd"#], ProcessOutput(exitCode: 0, output: codexOutput)),
+            (.claude, [], [], ProcessOutput(exitCode: 1, output: "")),
+            (.claude, [], [], ProcessOutput(exitCode: 2, output: #"C:\x\claude.exe"#)),
+            (.grok, [#"C:\Users\Jo Ann\.grok\bin\grok.exe"#], [], ProcessOutput(exitCode: 1, output: "")),
+            (.grok, [#"E:\bin\grok.exe"#], [], ProcessOutput(exitCode: 0, output: "E:\\bin\\grok.exe\r\n"))
+        ]
+        for (tool, files, folders, output) in cases {
+            let isExecutable: (String) -> Bool = { path in
+                let lower = path.lowercased()
+                return (lower.hasSuffix(".exe") || lower.hasSuffix(".cmd")) && files.contains(path)
+            }
+            let plain = await tool.locateOnWindows(environment: environment, isExecutable: isExecutable,
+                                                   whereLookup: { _ in output.exitCode == 0 ? output.output : nil })
+            let trace = await tool.locateOnWindowsTrace(environment: environment,
+                                                        fileExists: { (files.contains($0) || folders.contains($0), folders.contains($0)) },
+                                                        whereLookup: { _ in output })
+            XCTAssertEqual(trace.used.map { URL(fileURLWithPath: $0).path }, plain?.path, "\(tool) \(files)")
+        }
+    }
+
     func testGrokInstallsWithXAIsPowerShellInstaller() {
         XCTAssertEqual(CLITool.grok.windowsInstaller, .powerShell(URL(string: "https://x.ai/cli/install.ps1")!))
         XCTAssertEqual(CLITool.grok.windowsInstallCommand, "irm https://x.ai/cli/install.ps1 | iex")
