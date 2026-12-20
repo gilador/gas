@@ -18,19 +18,6 @@ public protocol SetupBackend: Sendable {
     func openSignIn(_ tool: CLITool, executable: URL) async -> URL?
 }
 
-public enum InstallText {
-    public static let failed = "the installer stopped with an error"
-    public static let timedOut = "the installer took too long"
-    public static let notStarted = "the installer could not start"
-    public static let all: Set<String> = [failed, timedOut, notStarted]
-
-    public static func output(exitCode: Int32?, started: Bool) -> ProcessOutput {
-        guard started else { return ProcessOutput(exitCode: nil, output: notStarted) }
-        guard let exitCode else { return ProcessOutput(exitCode: nil, output: timedOut) }
-        return ProcessOutput(exitCode: exitCode, output: exitCode == 0 ? "" : failed)
-    }
-}
-
 /// Demo mode: every CLI is there and signed in, and nothing runs.
 public struct DemoSetupBackend: SetupBackend {
     public init() {}
