@@ -16,6 +16,18 @@ public protocol SetupBackend: Sendable {
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus
     /// Opens a visible console that signs in; the marker file appears when the sign-in succeeded. Nil when it cannot open.
     func openSignIn(_ tool: CLITool, executable: URL) async -> URL?
+    func shellVersion() async -> String?
+}
+
+extension SetupBackend {
+    public func shellVersion() async -> String? { nil }
+}
+
+public enum ShellVersion {
+    public static func parse(_ output: String) -> String? {
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        return text.range(of: #"^[0-9]+(\.[0-9]+)*$"#, options: .regularExpression) == nil ? nil : text
+    }
 }
 
 /// Demo mode: every CLI is there and signed in, and nothing runs.

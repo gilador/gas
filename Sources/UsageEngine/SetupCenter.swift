@@ -35,14 +35,15 @@ final class SetupCenter {
 
     init(tools: [CLITool], backend: any SetupBackend, board: SetupBoard, refresh: @escaping Refresh,
          changed: @escaping Changed, now: @escaping @Sendable () -> Date,
-         sleep: @escaping @Sendable (TimeInterval) async -> Void, pollLimit: Int = 150) {
+         sleep: @escaping @Sendable (TimeInterval) async -> Void, pollLimit: Int = 150,
+         traceStore: SetupTraceStore = .shared) {
         self.tools = tools
         self.backend = backend
         self.board = board
         self.changed = changed
         self.sleep = sleep
         self.signIns = SignInWatcher(now: now, sleep: sleep)
-        let runner = EngineSetupRunner(backend: backend, refreshUsage: refresh, sleep: sleep)
+        let runner = EngineSetupRunner(backend: backend, refreshUsage: refresh, sleep: sleep, now: now, store: traceStore)
         for tool in tools {
             let flow = SetupFlow(tool: tool, runner: runner, pollLimit: pollLimit)
             flow.onChange = { state in
@@ -101,12 +102,28 @@ private struct EngineSetupRunner: SetupRunner {
     let backend: any SetupBackend
     let refreshUsage: SetupCenter.Refresh
     let sleep: @Sendable (TimeInterval) async -> Void
+    let now: @Sendable () -> Date
+    let store: SetupTraceStore
 
     func locate(_ tool: CLITool) async -> URL? { await backend.locate(tool) }
 
     func install(_ tool: CLITool) async -> ProcessOutput {
-        guard backend.canInstall(tool) else { return InstallText.output(exitCode: nil, started: false) }
-        return await backend.install(tool)
+        let timeout = 300
+        let startedAt = now()
+        let output: ProcessOutput
+        var version: String?
+        if backend.canInstall(tool) {
+            version = await backend.shellVersion()
+            output = await backend.install(tool)
+        } else {
+            output = InstallText.output(exitCode: nil, started: false)
+        }
+        let seconds = max(0, Int(now().timeIntervalSince(startedAt)))
+        store.recordInstall(tool, InstallRecord(
+            method: "PowerShell irm | iex", startedAt: startedAt, seconds: seconds, exitCode: output.exitCode,
+            outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: timeout),
+            shellVersion: version))
+        return output
     }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {

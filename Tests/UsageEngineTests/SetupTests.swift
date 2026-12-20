@@ -15,6 +15,7 @@ final class StubSetupBackend: SetupBackend, @unchecked Sendable {
     var consoleOpens: Bool
     var markerFolder: URL
     var onInstall: (@Sendable () async -> Void)?
+    var version: String?
     var onStartLogin: (@Sendable () async -> Void)?
 
     init(installed: Set<CLITool> = [], loggedIn: Set<CLITool> = [], installable: Set<CLITool> = [.claude, .codex],
@@ -75,6 +76,8 @@ final class StubSetupBackend: SetupBackend, @unchecked Sendable {
         }
         return loggedInTools.contains(tool) ? .loggedIn : .loggedOut
     }
+
+    func shellVersion() async -> String? { version }
 
     func openSignIn(_ tool: CLITool, executable: URL) async -> URL? {
         record("openSignIn \(tool.rawValue)")
@@ -204,6 +207,39 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(claude?.buttons.map(\.id), ["tryAgain", "openInstallPage", "dontUse"])
         XCTAssertEqual(claude?.installPageUrl, "https://example.com/claude")
         XCTAssertEqual(claude?.needsAttention, true)
+    }
+
+    func testInstallIsRecorded() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installOutput: ProcessOutput(exitCode: 1, output: InstallText.failed))
+        backend.version = "5.1.26100.1"
+        let store = SetupTraceStore()
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.openai, clock)], clock: clock,
+                                    setupBackend: backend, traceStore: store) { $0.set(SettingKey.setupShown, .bool(true)) }
+        await harness.start()
+        await harness.send(.setup(provider: .openai, action: .setUp))
+        let record = store.installs[.codex]
+        XCTAssertEqual(record?.exitCode, 1)
+        XCTAssertEqual(record?.outcome, .failed)
+        XCTAssertEqual(record?.method, "PowerShell irm | iex")
+        XCTAssertEqual(record?.shellVersion, "5.1.26100.1")
+    }
+
+    func testNotStartedIsRecorded() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installable: [])
+        let store = SetupTraceStore()
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.openai, clock)], clock: clock,
+                                    setupBackend: backend, traceStore: store) { $0.set(SettingKey.setupShown, .bool(true)) }
+        await harness.start()
+        await harness.send(.setup(provider: .openai, action: .setUp))
+        XCTAssertEqual(store.installs[.codex]?.outcome, .notStarted)
+        XCTAssertNil(store.installs[.codex]?.exitCode)
+    }
+
+    func testShellVersionIsValidated() {
+        XCTAssertEqual(ShellVersion.parse("5.1.26100.1\r\n"), "5.1.26100.1")
+        for bad in ["", "5.1 beta", "x"] { XCTAssertNil(ShellVersion.parse(bad)) }
     }
 
     func testDontUseTurnsTheProviderOffAndUseTurnsItBackOn() async {

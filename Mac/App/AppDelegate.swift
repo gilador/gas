@@ -15,6 +15,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UserDefaults.standard.register(defaults: ["showDesktopPanel": true])
         let viewModel = UsageViewModel()
         self.viewModel = viewModel
+        SetupTraceStore.shared.load(from: StorageLocation.containerURL(appGroupID: UsageViewModel.appGroupID)
+            .appendingPathComponent("setup-trace.json"))
         UpdateModel.shared.start()
         AnalyticsService.shared.notificationsAllowed = { [weak viewModel] in
             guard let notifications = viewModel?.notifications else { return false }
