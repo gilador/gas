@@ -221,7 +221,7 @@ final class SetupEngineTests: XCTestCase {
         let record = store.installs[.codex]
         XCTAssertEqual(record?.exitCode, 1)
         XCTAssertEqual(record?.outcome, .failed)
-        XCTAssertEqual(record?.method, "PowerShell irm | iex")
+        XCTAssertEqual(record?.method, "irm | iex")
         XCTAssertEqual(record?.shellVersion, "5.1.26100.1")
     }
 

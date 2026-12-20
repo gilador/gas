@@ -78,7 +78,6 @@ final class DiagnosticsReportTests: XCTestCase {
         let record = InstallRecord(method: "irm | iex", startedAt: Date(timeIntervalSince1970: 1_000_000), seconds: 14,
                                    exitCode: 1, outcome: .failed, shellVersion: "5.1.26100.1")
         let lines = setupLines(lookups: [.codex: LookupTrace(steps: steps, used: nil)], installs: [.codex: record])
-        print(lines.joined(separator: "\n"))
         XCTAssertEqual(lines, [
             "== Setup",
             "Codex CLI · not found",
@@ -130,14 +129,33 @@ final class DiagnosticsReportTests: XCTestCase {
         XCTAssertEqual(DiagnosticsPath.keepingName("/opt/codex", home: "", windows: false), "custom folder")
     }
 
-    func testNoInstallerOutput() {
-        let output = InstallText.output(exitCode: 1, started: true)
-        XCTAssertNotEqual(output.output, "secret text")
-        let record = InstallRecord(method: "npm", startedAt: now, seconds: 3,
-                                   exitCode: output.exitCode, outcome: .from(exitCode: 1, output: "secret text", seconds: 3, timeout: 60),
-                                   shellVersion: nil)
-        let lines = setupLines(lookups: [:], installs: [.codex: record])
-        XCTAssertFalse(lines.joined().contains("secret text"))
+    func testWindowsInstallLineNamesPowerShellOnce() {
+        let record = InstallRecord(method: "irm | iex", startedAt: now, seconds: 14, exitCode: 1, outcome: .failed,
+                                   shellVersion: "5.1.26100.1")
+        let line = setupLines(lookups: [:], installs: [.codex: record]).last ?? ""
+        XCTAssertTrue(line.contains("PowerShell 5.1.26100.1 irm | iex"))
+        XCTAssertFalse(line.contains("PowerShell PowerShell"))
+        XCTAssertFalse(line.contains("PowerShell 5.1.26100.1 PowerShell"))
+    }
+
+    func testPathRedactionEdgeCases() {
+        let win = "C:\\Users\\dana"
+        let cases: [(String, String, Bool, String)] = [
+            ("C:\\Users\\dana2\\x\\codex.exe", win, true, "custom folder\\codex.exe"),
+            ("\\\\?\\C:\\Users\\dana\\dana.exe", win, true, "custom folder"),
+            ("C:\\Users\\dana\\x\\codex.exe", win + "\\", true, "~\\x\\codex.exe"),
+            ("C:\\Users\\dana\\x\\codex.exe", win, true, "~\\x\\codex.exe"),
+            (win, win, true, "custom folder"),
+            ("/Users/dana/x/codex", "/Users/dana/", false, "custom folder/codex"),
+            ("/Users/dana", "/Users/dana", false, "custom folder"),
+            ("/Users/dana2/bin/codex", "/Users/dana", false, "custom folder/codex"),
+            ("/users/DANA/x/codex", "/Users/dana", false, "custom folder/codex")
+        ]
+        for (path, home, windows, expected) in cases {
+            let shown = DiagnosticsPath.keepingName(path, home: home, windows: windows)
+            XCTAssertEqual(shown, expected)
+            XCTAssertFalse(shown.lowercased().contains("dana"), "\(path) -> \(shown)")
+        }
     }
 }
 

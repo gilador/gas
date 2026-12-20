@@ -120,7 +120,7 @@ private struct EngineSetupRunner: SetupRunner {
         }
         let seconds = max(0, Int(now().timeIntervalSince(startedAt)))
         store.recordInstall(tool, InstallRecord(
-            method: "PowerShell irm | iex", startedAt: startedAt, seconds: seconds, exitCode: output.exitCode,
+            method: "irm | iex", startedAt: startedAt, seconds: seconds, exitCode: output.exitCode,
             outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: timeout),
             shellVersion: version))
         return output
