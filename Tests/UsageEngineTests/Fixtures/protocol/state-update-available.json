@@ -168,6 +168,11 @@
   "whatsNew" : {
     "items" : [
       {
+        "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+        "icon" : "fixes",
+        "title" : "Bug fixes"
+      },
+      {
         "detail" : "Jump to any section from the list on the left.",
         "icon" : "sidebar",
         "title" : "Settings sidebar"
@@ -188,7 +193,7 @@
         "title" : "Updates"
       }
     ],
-    "revision" : 4,
+    "revision" : 5,
     "title" : "What's new in gas",
     "unseen" : false
   }

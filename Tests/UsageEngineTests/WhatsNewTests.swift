@@ -21,10 +21,11 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testTheWindowsNotesAreFixedTextWithIconKeys() {
-        XCTAssertEqual(WhatsNewNotes.revision, 4)
+        XCTAssertEqual(WhatsNewNotes.revision, 5)
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.releaseItems, [
+            WhatsNewItem(icon: "fixes", title: "Bug fixes", detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
             WhatsNewItem(icon: "sidebar", title: "Settings sidebar", detail: "Jump to any section from the list on the left."),
             WhatsNewItem(icon: "panel", title: "Minimized panel", detail: "Click the pill at the top of the floating panel to hide the bars."),
             WhatsNewItem(icon: "login", title: "Launch at login", detail: "gas now starts with Windows. Turn it off in Settings → General."),
@@ -39,7 +40,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.items(.newYear),
                        [WhatsNewItem(icon: "holiday-newyear", title: "Happy New Year 🎉", detail: detail)] + WhatsNewNotes.releaseItems)
         XCTAssertEqual(WhatsNewNotes.items(nil), WhatsNewNotes.releaseItems)
-        XCTAssertLessThanOrEqual(WhatsNewNotes.releaseItems.count, 4)
+        XCTAssertLessThanOrEqual(WhatsNewNotes.releaseItems.count, 5)
     }
 
     func testTheSeasonalItemFollowsTheDateNotTheDecorationSwitch() async {
@@ -63,7 +64,7 @@ final class WhatsNewTests: XCTestCase {
         await harness.start()
         let whatsNew = harness.sink.lastState?.whatsNew
         XCTAssertEqual(whatsNew?.unseen, true)
-        XCTAssertEqual(whatsNew?.revision, 4)
+        XCTAssertEqual(whatsNew?.revision, 5)
         XCTAssertEqual(whatsNew?.title, "What's new in gas")
         XCTAssertEqual(whatsNew?.items, WhatsNewNotes.releaseItems)
         XCTAssertEqual(harness.sink.lastState?.tray.dot, true)
