@@ -730,7 +730,16 @@ public actor Engine {
         DiagnosticsReport.render(appVersion: dependencies.appVersion, system: dependencies.platform.systemName,
                                  osVersion: dependencies.osVersion, now: now,
                                  credentialFiles: dependencies.credentialFiles(),
-                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines())
+                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines(), setup: setupReportLines())
+    }
+
+    private func setupReportLines() -> [String] {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let windows = dependencies.platform == .windows
+        let tools = CLITool.allCases.filter { dependencies.platform.providers.contains($0.provider) }
+        let store = dependencies.setupTraceStore
+        return DiagnosticsReport.setupSection(tools: tools, lookups: store.lookups, installs: store.installs,
+                                              display: { DiagnosticsPath.keepingName($0, home: home, windows: windows) })
     }
 
     private func send(_ message: OutboundMessage) {

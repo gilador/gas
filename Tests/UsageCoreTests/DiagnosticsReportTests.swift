@@ -61,6 +61,84 @@ final class DiagnosticsReportTests: XCTestCase {
         XCTAssertTrue(report.contains("== State"))
         XCTAssertTrue(report.contains("claude HTTP 200 ok"))
     }
+
+    private func setupLines(lookups: [CLITool: LookupTrace], installs: [CLITool: InstallRecord],
+                            home: String = "C:\\Users\\dana", windows: Bool = true) -> [String] {
+        DiagnosticsReport.setupSection(tools: [.codex], lookups: lookups, installs: installs,
+                                       display: { DiagnosticsPath.keepingName($0, home: home, windows: windows) })
+    }
+
+    func testSetupSectionShape() {
+        let steps = [
+            LookupStep(source: "known", path: "C:\\Users\\dana\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe", check: .missing),
+            LookupStep(source: "known", path: "C:\\Users\\dana\\.local\\bin\\codex.exe", check: .missing),
+            LookupStep(source: "known", path: "C:\\Users\\dana\\AppData\\Roaming\\npm\\codex.cmd", check: .missing),
+            LookupStep(source: "PATH", path: "D:\\tools\\codex.ps1", check: .skipped("not .exe or .cmd"))
+        ]
+        let record = InstallRecord(method: "irm | iex", startedAt: Date(timeIntervalSince1970: 1_000_000), seconds: 14,
+                                   exitCode: 1, outcome: .failed, shellVersion: "5.1.26100.1")
+        let lines = setupLines(lookups: [.codex: LookupTrace(steps: steps, used: nil)], installs: [.codex: record])
+        print(lines.joined(separator: "\n"))
+        XCTAssertEqual(lines, [
+            "== Setup",
+            "Codex CLI · not found",
+            "  ~\\AppData\\Local\\Programs\\OpenAI\\Codex\\bin\\codex.exe · not found",
+            "  ~\\.local\\bin\\codex.exe · not found",
+            "  ~\\AppData\\Roaming\\npm\\codex.cmd · not found",
+            "  PATH · custom folder\\codex.ps1 · skipped: not .exe or .cmd",
+            "  last install · 1970-01-12T13:46:40Z · PowerShell 5.1.26100.1 irm | iex · exit 1 · 14 s · failed"
+        ])
+    }
+
+    func testSetupSectionFoundAndEmptyPath() {
+        let found = LookupTrace(steps: [LookupStep(source: "known", path: "/Users/dana/.local/bin/codex", check: .usable)],
+                                used: "/Users/dana/.local/bin/codex")
+        XCTAssertEqual(setupLines(lookups: [.codex: found], installs: [:], home: "/Users/dana", windows: false),
+                       ["== Setup", "Codex CLI · found at ~/.local/bin/codex", "  ~/.local/bin/codex · found"])
+        let none = LookupTrace(steps: [LookupStep(source: "PATH", path: "", check: .missing)], used: nil)
+        XCTAssertEqual(setupLines(lookups: [.codex: none], installs: [:]),
+                       ["== Setup", "Codex CLI · not found", "  PATH · nothing found"])
+    }
+
+    func testNotCheckedYet() {
+        XCTAssertEqual(setupLines(lookups: [:], installs: [:]), ["== Setup", "Codex CLI · not checked yet"])
+    }
+
+    func testInstallWithoutExitCodeOrShell() {
+        let record = InstallRecord(method: "npm", startedAt: Date(timeIntervalSince1970: 1_000_000), seconds: 90,
+                                   exitCode: nil, outcome: .timedOut, shellVersion: nil)
+        XCTAssertEqual(setupLines(lookups: [:], installs: [.codex: record]).last,
+                       "  last install · 1970-01-12T13:46:40Z · npm · exit none · 90 s · timed out")
+    }
+
+    func testUserNameNeverShows() {
+        let steps = [LookupStep(source: "PATH", path: "D:\\dana-tools\\dana.cmd", check: .usable),
+                     LookupStep(source: "PATH", path: "C:\\Users\\dana\\x\\codex.exe", check: .missing)]
+        let lines = setupLines(lookups: [.codex: LookupTrace(steps: steps, used: "D:\\dana-tools\\dana.cmd")], installs: [:])
+        let report = DiagnosticsReport.render(appVersion: "1", system: "Windows", osVersion: "10", now: now,
+                                              credentialFiles: [], board: UsageBoard(snapshots: []), recentLog: [],
+                                              setup: lines)
+        XCTAssertFalse(report.lowercased().contains("dana"))
+        XCTAssertTrue(report.contains("== Setup"))
+    }
+
+    func testKeepingNameRules() {
+        XCTAssertEqual(DiagnosticsPath.keepingName("D:\\tools\\codex.exe", home: "C:\\Users\\dana", windows: true), "custom folder\\codex.exe")
+        XCTAssertEqual(DiagnosticsPath.keepingName("/opt/bin/codex", home: "/Users/dana", windows: false), "custom folder/codex")
+        XCTAssertEqual(DiagnosticsPath.keepingName("/opt/bin/Dana", home: "/Users/dana", windows: false), "custom folder")
+        XCTAssertEqual(DiagnosticsPath.keepingName("", home: "/Users/dana", windows: false), "nothing found")
+        XCTAssertEqual(DiagnosticsPath.keepingName("/opt/codex", home: "", windows: false), "custom folder")
+    }
+
+    func testNoInstallerOutput() {
+        let output = InstallText.output(exitCode: 1, started: true)
+        XCTAssertNotEqual(output.output, "secret text")
+        let record = InstallRecord(method: "npm", startedAt: now, seconds: 3,
+                                   exitCode: output.exitCode, outcome: .from(exitCode: 1, output: "secret text", seconds: 3, timeout: 60),
+                                   shellVersion: nil)
+        let lines = setupLines(lookups: [:], installs: [.codex: record])
+        XCTAssertFalse(lines.joined().contains("secret text"))
+    }
 }
 
 final class DiagnosticsReportLeakTests: XCTestCase {
