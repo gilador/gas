@@ -109,15 +109,33 @@ extension CLITool {
         return URL(fileURLWithPath: path)
     }
 
+    public func locateOnWindowsTrace(environment: [String: String],
+                                     fileExists: (String) -> (exists: Bool, isDirectory: Bool),
+                                     whereLookup: (String) async -> String?) async -> LookupTrace {
+        await CLILookup.run(known: windowsKnownPaths(environment: environment),
+                            check: { Self.windowsCheck($0, fileExists: fileExists) },
+                            pathLookup: {
+            await whereLookup(rawValue).map { $0.split(whereSeparator: \.isNewline).map(String.init) }
+        })
+    }
+
     public func locateOnWindows() async -> URL? {
         let environment = ProcessInfo.processInfo.environment
-        return await locateOnWindows(environment: environment, isExecutable: Self.isWindowsExecutable,
-                                     whereLookup: { name in
+        let trace = await locateOnWindowsTrace(environment: environment, fileExists: Self.windowsFileExists,
+                                               whereLookup: { name in
             // `$PATH:` keeps where.exe out of the current folder.
             let output = await ProcessRunner.run(executable: Self.windowsWhere(environment: environment),
                                                  arguments: ["$PATH:\(name)"], timeout: 10, captureOutput: true)
             return output.exitCode == 0 ? output.output : nil
         })
+        SetupTraceStore.shared.recordLookup(self, trace)
+        return trace.used.map { URL(fileURLWithPath: $0) }
+    }
+
+    static func windowsFileExists(_ path: String) -> (exists: Bool, isDirectory: Bool) {
+        var isDirectory: ObjCBool = false
+        let exists = FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+        return (exists, isDirectory.boolValue)
     }
 
     public static func isWindowsExecutable(_ path: String) -> Bool {
@@ -125,13 +143,6 @@ extension CLITool {
         guard lower.hasSuffix(".exe") || lower.hasSuffix(".cmd") else { return false }
         var isDirectory: ObjCBool = false
         return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && !isDirectory.boolValue
-    }
-
-    static func isAbsoluteWindowsPath(_ path: String) -> Bool {
-        if path.hasPrefix("\\\\") { return true }
-        let scalars = Array(path.unicodeScalars.prefix(3))
-        guard scalars.count == 3, scalars[0].isASCII, CharacterSet.letters.contains(scalars[0]) else { return false }
-        return scalars[1] == ":" && (scalars[2] == "\\" || scalars[2] == "/")
     }
 }
 #endif

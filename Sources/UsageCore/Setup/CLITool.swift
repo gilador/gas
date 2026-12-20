@@ -66,26 +66,52 @@ public enum CLITool: String, CaseIterable {
         }
     }
 
+    public func locateTrace(home: String, isExecutable: (String) -> Bool,
+                            shellLookup: (String) async -> String?) async -> LookupTrace {
+        await CLILookup.run(known: knownPaths(home: home),
+                            check: { path in
+            guard path.hasPrefix("/") else { return .skipped("not a full path") }
+            return isExecutable(path) ? .usable : .missing
+        },
+                            pathLookup: {
+            await shellLookup(rawValue).map { $0.split(whereSeparator: \.isNewline).map(String.init) }
+        })
+    }
+
     public func locate(home: String, isExecutable: (String) -> Bool,
                        shellLookup: (String) async -> String?) async -> URL? {
-        if let path = knownPaths(home: home).first(where: isExecutable) {
-            return URL(fileURLWithPath: path)
-        }
-        guard let output = await shellLookup(rawValue),
-              let path = output.split(whereSeparator: \.isNewline).map(String.init)
-                .first(where: { $0.hasPrefix("/") && isExecutable($0) }) else { return nil }
-        return URL(fileURLWithPath: path)
+        await locateTrace(home: home, isExecutable: isExecutable, shellLookup: shellLookup)
+            .used.map { URL(fileURLWithPath: $0) }
     }
 
     public func locate() async -> URL? {
-        await locate(home: FileManager.default.homeDirectoryForCurrentUser.path,
-                     isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
-                     shellLookup: { name in
+        let trace = await locateTrace(home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                      isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+                                      shellLookup: { name in
             let output = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
                                                  arguments: ["-lc", "command -v \(name)"], timeout: 10,
                                                  captureOutput: true)
             return output.exitCode == 0 ? output.output : nil
         })
+        SetupTraceStore.shared.recordLookup(self, trace)
+        return trace.used.map { URL(fileURLWithPath: $0) }
+    }
+
+    public static func windowsCheck(_ path: String,
+                                    fileExists: (String) -> (exists: Bool, isDirectory: Bool)) -> LookupCheck {
+        guard isAbsoluteWindowsPath(path) else { return .skipped("not a full path") }
+        let lower = path.lowercased()
+        guard lower.hasSuffix(".exe") || lower.hasSuffix(".cmd") else { return .skipped("not .exe or .cmd") }
+        let found = fileExists(path)
+        guard found.exists else { return .missing }
+        return found.isDirectory ? .skipped("a folder") : .usable
+    }
+
+    static func isAbsoluteWindowsPath(_ path: String) -> Bool {
+        if path.hasPrefix("\\\\") { return true }
+        let scalars = Array(path.unicodeScalars.prefix(3))
+        guard scalars.count == 3, scalars[0].isASCII, CharacterSet.letters.contains(scalars[0]) else { return false }
+        return scalars[1] == ":" && (scalars[2] == "\\" || scalars[2] == "/")
     }
 
     public func parseLoginStatus(output: String, exitCode: Int32?) -> LoginStatus {
