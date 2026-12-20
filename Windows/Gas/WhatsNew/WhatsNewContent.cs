@@ -20,6 +20,7 @@ public static class WhatsNewGlyphs
         ["panel"] = "",
         ["login"] = "",
         ["update"] = "",
+        ["fixes"] = "",
         ["holiday"] = "",
         ["holiday-christmas"] = "",
         ["holiday-newyear"] = "",

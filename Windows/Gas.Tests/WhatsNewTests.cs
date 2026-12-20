@@ -27,10 +27,10 @@ public class WhatsNewTests
         var whatsNew = State("state-healthy.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
         Assert.Equal("What's new in gas", whatsNew.Title);
-        Assert.Equal(4, whatsNew.Revision);
-        Assert.Equal(["sidebar", "panel", "login", "update"], whatsNew.Items.Select(item => item.Icon));
-        Assert.Equal("Settings sidebar", whatsNew.Items[0].Title);
-        Assert.Equal("Jump to any section from the list on the left.", whatsNew.Items[0].Detail);
+        Assert.Equal(5, whatsNew.Revision);
+        Assert.Equal(["fixes", "sidebar", "panel", "login", "update"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal("Bug fixes", whatsNew.Items[0].Title);
+        Assert.Equal("Copy diagnostics in Settings now shows why setting up a tool failed.", whatsNew.Items[0].Detail);
         Assert.False(State("state-grok.json").WhatsNew.Unseen);
         Assert.False(State("state-setup.json").WhatsNew.Unseen);
     }
@@ -66,14 +66,14 @@ public class WhatsNewTests
         Assert.Equal("What's new in gas", content.Title);
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Title), content.Items.Select(item => item.Title));
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Detail), content.Items.Select(item => item.Detail));
-        Assert.Equal([WhatsNewGlyphs.For("sidebar"), WhatsNewGlyphs.For("panel"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("update")], content.Items.Select(item => item.Glyph));
+        Assert.Equal([WhatsNewGlyphs.For("fixes"), WhatsNewGlyphs.For("sidebar"), WhatsNewGlyphs.For("panel"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("update")], content.Items.Select(item => item.Glyph));
     }
 
     [Fact]
     public void IconKeysMapToDistinctGlyphsAndUnknownKeysToTheDefault()
     {
-        var known = new[] { "sidebar", "panel", "login", "update", "holiday-christmas", "holiday-newyear" }.Select(WhatsNewGlyphs.For).ToList();
-        Assert.Equal(6, known.Distinct().Count());
+        var known = new[] { "fixes", "sidebar", "panel", "login", "update", "holiday-christmas", "holiday-newyear" }.Select(WhatsNewGlyphs.For).ToList();
+        Assert.Equal(7, known.Distinct().Count());
         Assert.Equal(WhatsNewGlyphs.For("holiday-christmas"), WhatsNewGlyphs.For("holiday"));
         Assert.DoesNotContain(WhatsNewGlyphs.Default, known);
         Assert.All(known, glyph => Assert.Single(glyph));
@@ -91,7 +91,7 @@ public class WhatsNewTests
             var path = Path.Combine(fonts, file);
             if (!File.Exists(path)) continue;
             var face = new System.Windows.Media.GlyphTypeface(new Uri(path));
-            foreach (var key in new[] { "holiday", "holiday-christmas", "holiday-newyear", "update" })
+            foreach (var key in new[] { "holiday", "holiday-christmas", "holiday-newyear", "update", "fixes" })
             {
                 var glyph = WhatsNewGlyphs.For(key)[0];
                 Assert.True(face.CharacterToGlyphMap.ContainsKey(glyph), $"{file} has no U+{(int)glyph:X4}");
@@ -112,8 +112,8 @@ public class WhatsNewTests
     {
         var whatsNew = State("state-christmas.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
-        Assert.Equal(4, whatsNew.Revision);
-        Assert.Equal(["holiday-christmas", "sidebar", "panel", "login", "update"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(5, whatsNew.Revision);
+        Assert.Equal(["holiday-christmas", "fixes", "sidebar", "panel", "login", "update"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Merry Christmas 🎄", whatsNew.Items[0].Title);
         Assert.Equal("A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.", whatsNew.Items[0].Detail);
     }
@@ -219,7 +219,7 @@ public class WhatsNewTests
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
-        Assert.Equal(4, items);
+        Assert.Equal(5, items);
     }
 
     [Fact]
