@@ -734,12 +734,11 @@ public actor Engine {
     }
 
     private func setupReportLines() -> [String] {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let windows = dependencies.platform == .windows
         let tools = CLITool.allCases.filter { dependencies.platform.providers.contains($0.provider) }
         let store = dependencies.setupTraceStore
         return DiagnosticsReport.setupSection(tools: tools, lookups: store.lookups, installs: store.installs,
-                                              display: { DiagnosticsPath.keepingName($0, home: home, windows: windows) })
+                                              home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                              windows: dependencies.platform == .windows)
     }
 
     private func send(_ message: OutboundMessage) {

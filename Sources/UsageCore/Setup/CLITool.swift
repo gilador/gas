@@ -67,19 +67,17 @@ public enum CLITool: String, CaseIterable {
     }
 
     public func locateTrace(home: String, isExecutable: (String) -> Bool,
-                            shellLookup: (String) async -> String?) async -> LookupTrace {
+                            shellLookup: (String) async -> ProcessOutput) async -> LookupTrace {
         await CLILookup.run(known: knownPaths(home: home),
                             check: { path in
-            guard path.hasPrefix("/") else { return .skipped("not a full path") }
+            guard path.hasPrefix("/") else { return .notAPath }
             return isExecutable(path) ? .usable : .missing
         },
-                            pathLookup: {
-            await shellLookup(rawValue).map { $0.split(whereSeparator: \.isNewline).map(String.init) }
-        })
+                            pathLookup: { PathLookup.from(await shellLookup(rawValue)) })
     }
 
     public func locate(home: String, isExecutable: (String) -> Bool,
-                       shellLookup: (String) async -> String?) async -> URL? {
+                       shellLookup: (String) async -> ProcessOutput) async -> URL? {
         await locateTrace(home: home, isExecutable: isExecutable, shellLookup: shellLookup)
             .used.map { URL(fileURLWithPath: $0) }
     }
@@ -88,10 +86,8 @@ public enum CLITool: String, CaseIterable {
         let trace = await locateTrace(home: FileManager.default.homeDirectoryForCurrentUser.path,
                                       isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
                                       shellLookup: { name in
-            let output = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                                 arguments: ["-lc", "command -v \(name)"], timeout: 10,
-                                                 captureOutput: true)
-            return output.exitCode == 0 ? output.output : nil
+            await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
+                                    arguments: ["-lc", "command -v \(name)"], timeout: 10, captureOutput: true)
         })
         SetupTraceStore.shared.recordLookup(self, trace)
         return trace.used.map { URL(fileURLWithPath: $0) }
@@ -99,7 +95,7 @@ public enum CLITool: String, CaseIterable {
 
     public static func windowsCheck(_ path: String,
                                     fileExists: (String) -> (exists: Bool, isDirectory: Bool)) -> LookupCheck {
-        guard isAbsoluteWindowsPath(path) else { return .skipped("not a full path") }
+        guard isAbsoluteWindowsPath(path) else { return .notAPath }
         let lower = path.lowercased()
         guard lower.hasSuffix(".exe") || lower.hasSuffix(".cmd") else { return .skipped("not .exe or .cmd") }
         let found = fileExists(path)

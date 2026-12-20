@@ -6,7 +6,7 @@ final class SetupTraceTests: XCTestCase {
         let trace = await CLILookup.run(
             known: ["/a", "/b"],
             check: { $0 == "/b" ? .usable : .missing },
-            pathLookup: { XCTFail("PATH must not be asked"); return nil })
+            pathLookup: { XCTFail("PATH must not be asked"); return .lines([]) })
         XCTAssertEqual(trace.used, "/b")
         XCTAssertEqual(trace.steps, [
             LookupStep(source: "known", path: "/a", check: .missing),
@@ -18,7 +18,7 @@ final class SetupTraceTests: XCTestCase {
         let trace = await CLILookup.run(
             known: ["/a"],
             check: { $0.hasSuffix(".ps1") ? .skipped("not .exe or .cmd") : ($0.hasSuffix(".cmd") ? .usable : .missing) },
-            pathLookup: { ["C:\\x\\codex.ps1", "", "  C:\\y\\codex.cmd  "] })
+            pathLookup: { .lines(["C:\\x\\codex.ps1", "", "  C:\\y\\codex.cmd  "]) })
         XCTAssertEqual(Array(trace.steps.suffix(2)), [
             LookupStep(source: "PATH", path: "C:\\x\\codex.ps1", check: .skipped("not .exe or .cmd")),
             LookupStep(source: "PATH", path: "C:\\y\\codex.cmd", check: .usable),
@@ -27,17 +27,44 @@ final class SetupTraceTests: XCTestCase {
     }
 
     func testNoPathResult() async {
-        let trace = await CLILookup.run(known: ["/a"], check: { _ in .missing }, pathLookup: { nil })
-        XCTAssertEqual(trace.steps.last, LookupStep(source: "PATH", path: "", check: .missing))
-        XCTAssertNil(trace.used)
+        for answer in [PathLookup.lines([]), .lines(["", "  "])] {
+            let trace = await CLILookup.run(known: ["/a"], check: { _ in .missing }, pathLookup: { answer })
+            XCTAssertEqual(trace.steps.last, LookupStep(source: "PATH", path: "", check: .missing))
+            XCTAssertNil(trace.used)
+        }
+    }
+
+    func testAFailedPathLookupIsNotNothingFound() async {
+        let failed = await CLILookup.run(known: [], check: { _ in .usable }, pathLookup: { .failed(2) })
+        XCTAssertEqual(failed.steps, [LookupStep(source: "PATH", path: "", check: .lookupFailed(2))])
+        let unfinished = await CLILookup.run(known: [], check: { _ in .usable }, pathLookup: { .unfinished })
+        XCTAssertEqual(unfinished.steps, [LookupStep(source: "PATH", path: "", check: .lookupUnfinished)])
+    }
+
+    func testPathLookupFromExitCode() {
+        XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 0, output: "/a\n/b\n")), .lines(["/a", "/b"]))
+        XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 1, output: "INFO: Could not find files")), .lines([]))
+        XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 2, output: "ERROR")), .failed(2))
+        XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 127, output: "")), .failed(127))
+        XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: nil, output: "")), .unfinished)
+    }
+
+    func testALineThatIsNotAPathIsNotKept() async {
+        let alias = "alias codex='OPENAI_API_KEY=sk-FAKE-123 npx codex'"
+        let mac = await CLITool.codex.locateTrace(home: "/h", isExecutable: { _ in false },
+                                                  shellLookup: { _ in ProcessOutput(exitCode: 0, output: alias + "\n") })
+        XCTAssertEqual(mac.steps.last, LookupStep(source: "PATH", path: "", check: .notAPath))
+        let windows = await CLILookup.run(known: [], check: { CLITool.windowsCheck($0, fileExists: { _ in (true, false) }) },
+                                          pathLookup: { .lines(["INFO: Could not find files for the given pattern(s)."]) })
+        XCTAssertEqual(windows.steps, [LookupStep(source: "PATH", path: "", check: .notAPath)])
     }
 
     func testMacLocateTraceMatchesLocate() async {
         let executable: Set<String> = ["/usr/local/bin/codex"]
         let trace = await CLITool.codex.locateTrace(home: "/h", isExecutable: { executable.contains($0) },
-                                                    shellLookup: { _ in nil })
+                                                    shellLookup: { _ in ProcessOutput(exitCode: 1, output: "") })
         let url = await CLITool.codex.locate(home: "/h", isExecutable: { executable.contains($0) },
-                                             shellLookup: { _ in nil })
+                                             shellLookup: { _ in ProcessOutput(exitCode: 1, output: "") })
         XCTAssertEqual(url, URL(fileURLWithPath: "/usr/local/bin/codex"))
         XCTAssertEqual(trace.used, "/usr/local/bin/codex")
         XCTAssertEqual(trace.steps, [
@@ -49,9 +76,9 @@ final class SetupTraceTests: XCTestCase {
 
     func testMacLocateTraceFromPath() async {
         let trace = await CLITool.grok.locateTrace(home: "/h", isExecutable: { $0 == "/x/grok" },
-                                                   shellLookup: { _ in "grok: not found\n/x/grok\n" })
+                                                   shellLookup: { _ in ProcessOutput(exitCode: 0, output: "grok: not found\n/x/grok\n") })
         XCTAssertEqual(Array(trace.steps.suffix(2)), [
-            LookupStep(source: "PATH", path: "grok: not found", check: .skipped("not a full path")),
+            LookupStep(source: "PATH", path: "", check: .notAPath),
             LookupStep(source: "PATH", path: "/x/grok", check: .usable),
         ])
         XCTAssertEqual(trace.used, "/x/grok")
@@ -62,7 +89,7 @@ final class SetupTraceTests: XCTestCase {
             "C:\\a\\codex.exe": (true, false), "C:\\a\\dir.exe": (true, true),
         ]
         let fileExists: (String) -> (exists: Bool, isDirectory: Bool) = { files[$0] ?? (false, false) }
-        XCTAssertEqual(CLITool.windowsCheck("codex.exe", fileExists: fileExists), .skipped("not a full path"))
+        XCTAssertEqual(CLITool.windowsCheck("codex.exe", fileExists: fileExists), .notAPath)
         XCTAssertEqual(CLITool.windowsCheck("C:\\a\\codex.ps1", fileExists: fileExists), .skipped("not .exe or .cmd"))
         XCTAssertEqual(CLITool.windowsCheck("C:\\a\\gone.CMD", fileExists: fileExists), .missing)
         XCTAssertEqual(CLITool.windowsCheck("C:\\a\\dir.exe", fileExists: fileExists), .skipped("a folder"))

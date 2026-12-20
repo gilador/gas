@@ -64,8 +64,7 @@ final class DiagnosticsReportTests: XCTestCase {
 
     private func setupLines(lookups: [CLITool: LookupTrace], installs: [CLITool: InstallRecord],
                             home: String = "C:\\Users\\dana", windows: Bool = true) -> [String] {
-        DiagnosticsReport.setupSection(tools: [.codex], lookups: lookups, installs: installs,
-                                       display: { DiagnosticsPath.keepingName($0, home: home, windows: windows) })
+        DiagnosticsReport.setupSection(tools: [.codex], lookups: lookups, installs: installs, home: home, windows: windows)
     }
 
     func testSetupSectionShape() {
@@ -121,6 +120,34 @@ final class DiagnosticsReportTests: XCTestCase {
         XCTAssertTrue(report.contains("== Setup"))
     }
 
+    func testMacKnownPathsShowInFull() async {
+        let trace = await CLITool.codex.locateTrace(home: "/Users/dana", isExecutable: { _ in false },
+                                                    shellLookup: { _ in ProcessOutput(exitCode: 1, output: "") })
+        XCTAssertEqual(setupLines(lookups: [.codex: trace], installs: [:], home: "/Users/dana", windows: false), [
+            "== Setup",
+            "Codex CLI · not found",
+            "  ~/.local/bin/codex · not found",
+            "  /opt/homebrew/bin/codex · not found",
+            "  /usr/local/bin/codex · not found",
+            "  PATH · nothing found"
+        ])
+        let found = LookupTrace(steps: [LookupStep(source: "known", path: "/opt/homebrew/bin/codex", check: .usable)],
+                                used: "/opt/homebrew/bin/codex")
+        XCTAssertEqual(setupLines(lookups: [.codex: found], installs: [:], home: "/Users/dana", windows: false)[1],
+                       "Codex CLI · found at /opt/homebrew/bin/codex")
+        let onPath = LookupTrace(steps: [LookupStep(source: "PATH", path: "/opt/homebrew/bin/codex", check: .usable)],
+                                 used: "/opt/homebrew/bin/codex")
+        XCTAssertEqual(setupLines(lookups: [.codex: onPath], installs: [:], home: "/Users/dana", windows: false),
+                       ["== Setup", "Codex CLI · found at custom folder/codex", "  PATH · custom folder/codex · found"])
+    }
+
+    func testAFailedLookupIsNotNothingFound() {
+        let failed = LookupTrace(steps: [LookupStep(source: "PATH", path: "", check: .lookupFailed(2))], used: nil)
+        XCTAssertEqual(setupLines(lookups: [.codex: failed], installs: [:]).last, "  PATH · lookup failed (exit 2)")
+        let unfinished = LookupTrace(steps: [LookupStep(source: "PATH", path: "", check: .lookupUnfinished)], used: nil)
+        XCTAssertEqual(setupLines(lookups: [.codex: unfinished], installs: [:]).last, "  PATH · lookup did not finish")
+    }
+
     func testKeepingNameRules() {
         XCTAssertEqual(DiagnosticsPath.keepingName("D:\\tools\\codex.exe", home: "C:\\Users\\dana", windows: true), "custom folder\\codex.exe")
         XCTAssertEqual(DiagnosticsPath.keepingName("/opt/bin/codex", home: "/Users/dana", windows: false), "custom folder/codex")
@@ -160,6 +187,48 @@ final class DiagnosticsReportTests: XCTestCase {
 }
 
 final class DiagnosticsReportLeakTests: XCTestCase {
+    private func macSetup(_ output: String) async -> [String] {
+        let trace = await CLITool.codex.locateTrace(home: "/Users/dana", isExecutable: { _ in false },
+                                                    shellLookup: { _ in ProcessOutput(exitCode: 0, output: output) })
+        return DiagnosticsReport.setupSection(tools: [.codex], lookups: [.codex: trace], installs: [:],
+                                              home: "/Users/dana", windows: false)
+    }
+
+    func testAnAliasLineNeverShows() async {
+        for alias in ["alias codex='OPENAI_API_KEY=sk-FAKE-123 npx codex'",
+                      "alias codex='TOKEN=sk-FAKE-123 /usr/bin/env codex'",
+                      "codex: aliased to TOKEN=sk-FAKE-123 /usr/bin/env codex"] {
+            let lines = await macSetup(alias + "\n")
+            XCTAssertEqual(lines.last, "  PATH · a line that is not a path · skipped")
+            XCTAssertFalse(lines.joined(separator: "\n").contains("FAKE"), alias)
+        }
+    }
+
+    func testAWindowsLineThatIsNotAPathNeverShows() async {
+        let text = "INFO: Could not find files for the given pattern(s)."
+        let trace = await CLILookup.run(known: [], check: { CLITool.windowsCheck($0, fileExists: { _ in (true, false) }) },
+                                        pathLookup: { .lines([text]) })
+        let lines = DiagnosticsReport.setupSection(tools: [.codex], lookups: [.codex: trace], installs: [:],
+                                                   home: "C:\\Users\\dana", windows: true)
+        XCTAssertEqual(lines.last, "  PATH · a line that is not a path · skipped")
+        XCTAssertFalse(lines.joined().contains("Could not find"))
+    }
+
+    func testAPathThatCarriesShellTextNeverShows() async {
+        let lines = await macSetup("/usr/bin/env TOKEN=sk-FAKE-123 codex\n/Users/dana/bin/x TOKEN=sk-FAKE-123\n")
+        XCTAssertFalse(lines.joined(separator: "\n").contains("FAKE"))
+        XCTAssertEqual(Array(lines.suffix(2)), ["  PATH · custom folder · not found", "  PATH · custom folder · not found"])
+    }
+
+    func testSetupLinesAreRedacted() {
+        let secret = String(repeating: "a1B2", count: 10)
+        let trace = LookupTrace(steps: [LookupStep(source: "PATH", path: "/Users/dana/\(secret)/codex", check: .missing)], used: nil)
+        let lines = DiagnosticsReport.setupSection(tools: [.codex], lookups: [.codex: trace], installs: [:],
+                                                   home: "/Users/dana", windows: false)
+        XCTAssertFalse(lines.joined().contains(secret))
+        XCTAssertTrue(lines.joined().contains("[redacted]"))
+    }
+
     func testReportCarriesNoServerTextOrSecrets() {
         let marker = "sk-test-SECRET-MARKER-0123456789abcdef"
         let url = URL(string: "https://api.example.com/usage")!

@@ -191,7 +191,7 @@ final class UsageViewModel: ObservableObject {
                                         setup: DiagnosticsReport.setupSection(
                                             tools: CLITool.allCases, lookups: SetupTraceStore.shared.lookups,
                                             installs: SetupTraceStore.shared.installs,
-                                            display: { DiagnosticsPath.keepingName($0, home: NSHomeDirectory(), windows: false) }))
+                                            home: FileManager.default.homeDirectoryForCurrentUser.path, windows: false))
     }
 
     /// Snapshots for enabled providers only; disabled providers stay hidden everywhere.

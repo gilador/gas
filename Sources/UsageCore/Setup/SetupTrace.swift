@@ -17,6 +17,25 @@ public enum LookupCheck: Equatable, Sendable {
     case usable
     case missing
     case skipped(String)
+    case notAPath
+    case lookupFailed(Int32)
+    case lookupUnfinished
+}
+
+/// What the login shell or where.exe answered; both exit 1 when they find nothing.
+public enum PathLookup: Equatable, Sendable {
+    case lines([String])
+    case failed(Int32)
+    case unfinished
+
+    public static func from(_ output: ProcessOutput) -> PathLookup {
+        guard let code = output.exitCode else { return .unfinished }
+        switch code {
+        case 0: return .lines(output.output.split(whereSeparator: \.isNewline).map(String.init))
+        case 1: return .lines([])
+        default: return .failed(code)
+        }
+    }
 }
 
 public struct LookupStep: Equatable, Sendable {
@@ -43,25 +62,35 @@ public struct LookupTrace: Equatable, Sendable {
 
 public enum CLILookup {
     public static func run(known: [String], check: (String) -> LookupCheck,
-                           pathLookup: () async -> [String]?) async -> LookupTrace {
+                           pathLookup: () async -> PathLookup) async -> LookupTrace {
         var steps: [LookupStep] = []
         for path in known {
             let result = check(path)
-            steps.append(LookupStep(source: "known", path: path, check: result))
+            steps.append(LookupStep(source: "known", path: result == .notAPath ? "" : path, check: result))
             if result == .usable { return LookupTrace(steps: steps, used: path) }
         }
-        guard let lines = await pathLookup() else {
-            steps.append(LookupStep(source: "PATH", path: "", check: .missing))
+        let lines: [String]
+        switch await pathLookup() {
+        case .lines(let found): lines = found
+        case .failed(let code):
+            steps.append(LookupStep(source: "PATH", path: "", check: .lookupFailed(code)))
+            return LookupTrace(steps: steps, used: nil)
+        case .unfinished:
+            steps.append(LookupStep(source: "PATH", path: "", check: .lookupUnfinished))
             return LookupTrace(steps: steps, used: nil)
         }
         var used: String?
+        var looked = false
         for line in lines {
             let path = line.trimmingCharacters(in: .whitespacesAndNewlines)
             if path.isEmpty { continue }
+            looked = true
             let result = check(path)
-            steps.append(LookupStep(source: "PATH", path: path, check: result))
+            // A shell alias prints its whole definition, which can hold a token.
+            steps.append(LookupStep(source: "PATH", path: result == .notAPath ? "" : path, check: result))
             if used == nil, result == .usable { used = path }
         }
+        if !looked { steps.append(LookupStep(source: "PATH", path: "", check: .missing)) }
         return LookupTrace(steps: steps, used: used)
     }
 }

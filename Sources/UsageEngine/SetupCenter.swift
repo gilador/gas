@@ -109,16 +109,11 @@ private struct EngineSetupRunner: SetupRunner {
 
     func install(_ tool: CLITool) async -> ProcessOutput {
         let timeout = 300
+        let attempted = backend.canInstall(tool)
         let startedAt = now()
-        let output: ProcessOutput
-        var version: String?
-        if backend.canInstall(tool) {
-            version = await backend.shellVersion()
-            output = await backend.install(tool)
-        } else {
-            output = InstallText.output(exitCode: nil, started: false)
-        }
+        let output = await attempted ? backend.install(tool) : InstallText.output(exitCode: nil, started: false)
         let seconds = max(0, Int(now().timeIntervalSince(startedAt)))
+        let version = await attempted ? backend.shellVersion() : nil
         store.recordInstall(tool, InstallRecord(
             method: "irm | iex", startedAt: startedAt, seconds: seconds, exitCode: output.exitCode,
             outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: timeout),

@@ -111,12 +111,10 @@ extension CLITool {
 
     public func locateOnWindowsTrace(environment: [String: String],
                                      fileExists: (String) -> (exists: Bool, isDirectory: Bool),
-                                     whereLookup: (String) async -> String?) async -> LookupTrace {
+                                     whereLookup: (String) async -> ProcessOutput) async -> LookupTrace {
         await CLILookup.run(known: windowsKnownPaths(environment: environment),
                             check: { Self.windowsCheck($0, fileExists: fileExists) },
-                            pathLookup: {
-            await whereLookup(rawValue).map { $0.split(whereSeparator: \.isNewline).map(String.init) }
-        })
+                            pathLookup: { PathLookup.from(await whereLookup(rawValue)) })
     }
 
     public func locateOnWindows() async -> URL? {
@@ -124,9 +122,8 @@ extension CLITool {
         let trace = await locateOnWindowsTrace(environment: environment, fileExists: Self.windowsFileExists,
                                                whereLookup: { name in
             // `$PATH:` keeps where.exe out of the current folder.
-            let output = await ProcessRunner.run(executable: Self.windowsWhere(environment: environment),
-                                                 arguments: ["$PATH:\(name)"], timeout: 10, captureOutput: true)
-            return output.exitCode == 0 ? output.output : nil
+            await ProcessRunner.run(executable: Self.windowsWhere(environment: environment),
+                                    arguments: ["$PATH:\(name)"], timeout: 10, captureOutput: true)
         })
         SetupTraceStore.shared.recordLookup(self, trace)
         return trace.used.map { URL(fileURLWithPath: $0) }
