@@ -1,0 +1,295 @@
+name: release
+
+run-name: release ${{ inputs.mode }} ${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: dry-run only plans, release builds and publishes
+        type: choice
+        options: [dry-run, release]
+        default: dry-run
+      commit:
+        description: Commit to release, the tip of main (release mode)
+        type: string
+        default: ''
+      version:
+        description: Version to use instead of the next one
+        type: string
+        default: ''
+      notes_since:
+        description: Start the release notes after this commit or tag
+        type: string
+        default: ''
+      no_whats_new:
+        description: Skip the What's new check, empty or mac, windows or both
+        type: string
+        default: ''
+      only:
+        description: Release only one app, empty or mac or windows, with the owner's OK
+        type: string
+        default: ''
+      build_only:
+        description: Build and check the files, make no release
+        type: boolean
+        default: false
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SWIFT_VERSION: "6.4.4"
+  XCODE_VERSION: "27.3"
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      version: ${{ steps.read.outputs.version }}
+      build: ${{ steps.read.outputs.build }}
+      commit: ${{ steps.read.outputs.commit }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GAS_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Plan the release
+        env:
+          IN_MODE: ${{ inputs.mode }}
+          IN_COMMIT: ${{ inputs.commit }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_NOTES_SINCE: ${{ inputs.notes_since }}
+          IN_NO_WHATS_NEW: ${{ inputs.no_whats_new }}
+          IN_ONLY: ${{ inputs.only }}
+        run: |
+          args=(--mode "$IN_MODE" --out plan)
+          [ -z "$IN_COMMIT" ] || args+=(--commit "$IN_COMMIT")
+          [ -z "$IN_VERSION" ] || args+=(--version "$IN_VERSION")
+          [ -z "$IN_NOTES_SINCE" ] || args+=(--notes-since "$IN_NOTES_SINCE")
+          [ -z "$IN_NO_WHATS_NEW" ] || args+=(--no-whats-new "$IN_NO_WHATS_NEW")
+          [ -z "$IN_ONLY" ] || args+=(--only "$IN_ONLY")
+          mkdir plan
+          scripts/release-plan.sh "${args[@]}"
+      - name: Write the summary
+        run: |
+          {
+            echo '### Plan'
+            echo '```'
+            cat plan/plan.env
+            echo '```'
+            echo '### Release notes'
+            cat plan/notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-plan
+          path: |
+            plan/plan.env
+            plan/notes.md
+          if-no-files-found: error
+          retention-days: 1
+      - name: Read the plan
+        id: read
+        run: |
+          {
+            echo "version=$(grep '^version=' plan/plan.env | cut -d= -f2-)"
+            echo "build=$(grep '^build=' plan/plan.env | cut -d= -f2-)"
+            echo "commit=$(grep '^commit=' plan/plan.env | cut -d= -f2-)"
+          } >> "$GITHUB_OUTPUT"
+
+  mac:
+    needs: plan
+    if: inputs.mode == 'release' && inputs.only != 'windows'
+    runs-on: xcode-27
+    timeout-minutes: 90
+    environment: release-build
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ needs.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - name: Set the version
+        run: scripts/set-version.sh "$VERSION" "$BUILD"
+      - name: Select Xcode
+        run: |
+          app=""
+          for candidate in "/Applications/Xcode_${XCODE_VERSION}"*.app; do
+            if [ -d "$candidate" ]; then
+              app="$candidate"
+              break
+            fi
+          done
+          if [ -z "$app" ]; then
+            echo "no Xcode $XCODE_VERSION in /Applications on this runner" >&2
+            exit 1
+          fi
+          sudo xcode-select -s "$app"
+          {
+            echo '### Xcode'
+            echo '```'
+            xcodebuild -version
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - run: brew install xcodegen
+      - run: swift test
+      - name: Package
+        env:
+          SIGN_IDENTITY: '-'
+          GAS_POSTHOG_KEY: ${{ secrets.GAS_POSTHOG_KEY }}
+        run: scripts/mac/package.sh all
+      - name: Verify the app
+        run: scripts/mac/verify-app.sh "dist/gas-$VERSION.dmg" "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mac-files
+          path: |
+            dist/gas-*.pkg
+            dist/gas-*.dmg
+            dist/gas-*.pkg.sha256
+          if-no-files-found: error
+          retention-days: 1
+
+  windows:
+    needs: plan
+    if: inputs.mode == 'release' && inputs.only != 'mac'
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ needs.plan.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.plan.outputs.commit }}
+          persist-credentials: false
+      - name: Set the version
+        shell: bash
+        run: bash scripts/set-version.sh "$VERSION" "$BUILD"
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Build
+        shell: pwsh
+        run: pwsh -File scripts/windows/build.ps1 -BuildRoot C:\gas-build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-files
+          path: C:\gas-build\dist\gas-*-windows-x64.exe*
+          if-no-files-found: error
+          retention-days: 1
+
+  draft:
+    needs: [plan, mac, windows]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.mode == 'release' && (needs.mac.result == 'success' || inputs.only == 'windows') && (needs.windows.result == 'success' || inputs.only == 'mac') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      ONLY: ${{ inputs.only }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.only != 'windows'
+        with:
+          name: mac-files
+          path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: inputs.only != 'mac'
+        with:
+          name: windows-files
+          path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-plan
+          path: plan
+      - name: Check the files
+        run: |
+          args=()
+          [ -z "$ONLY" ] || args+=(--only "$ONLY")
+          scripts/check-release-files.sh "${args[@]}" files "$VERSION"
+      - name: Try the Homebrew update
+        if: inputs.build_only
+        run: |
+          if [ "$ONLY" != windows ]; then
+            mkdir -p dist
+            cp "files/gas-$VERSION.dmg" dist/
+            scripts/mac/update-tap.sh --dry-run "$VERSION"
+          fi
+      - name: Create the draft release
+        if: ${{ !inputs.build_only }}
+        run: |
+          gh release create "v$VERSION" files/* --repo "$GITHUB_REPOSITORY" --draft --target "$COMMIT" --title "gas $VERSION" --notes-file plan/notes.md
+
+  publish:
+    needs: [plan, draft]
+    if: ${{ !cancelled() && needs.draft.result == 'success' && inputs.mode == 'release' && !inputs.build_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      BUILD: ${{ needs.plan.outputs.build }}
+      COMMIT: ${{ needs.plan.outputs.commit }}
+      ONLY: ${{ inputs.only }}
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      GAS_REPO: ${{ github.repository }}
+      GAS_BUMP_NAME: ${{ github.actor }}
+      GAS_BUMP_EMAIL: ${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ secrets.RELEASE_TOKEN }}
+          fetch-depth: 0
+      - name: Publish
+        run: |
+          args=()
+          [ -z "$ONLY" ] || args+=(--only "$ONLY")
+          scripts/publish-release.sh "${args[@]}" "$VERSION" "$BUILD" "$COMMIT"
+      - name: Link the release
+        run: |
+          url="$(gh release view "v$VERSION" --repo "$GAS_REPO" --json url --jq .url)"
+          echo "Release: $url" >> "$GITHUB_STEP_SUMMARY"

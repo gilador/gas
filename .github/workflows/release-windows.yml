@@ -1,8 +1,6 @@
 name: release-windows
 
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
       tag:
@@ -111,7 +109,7 @@ jobs:
           remote="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"')"
           for name in "gas-$version-windows-x64.exe" "gas-$version-windows-x64.exe.sha256"; do
             local_size="$(wc -c < "files/$name" | tr -d ' ')"
-            if ! grep -qx "$name $local_size" <<<"$remote"; then
+            if ! grep -Fxq "$name $local_size" <<<"$remote"; then
               echo "the size of $name on the release does not match the built file" >&2
               exit 1
             fi
