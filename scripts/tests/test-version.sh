@@ -48,3 +48,11 @@ test_next_version_refuses_a_bad_version() {
   new_repo 1.0.41 45
   assert_fails "$NEXT" 1.x
 }
+
+test_next_version_refuses_a_hostile_build() {
+  new_repo 1.0.41 45
+  sed 's/CURRENT_PROJECT_VERSION: "45"/CURRENT_PROJECT_VERSION: "a[$(touch pwned)]"/' project.yml > project.yml.new
+  mv project.yml.new project.yml
+  assert_fails "$NEXT"
+  [ ! -e pwned ] || assert_fail "command in project.yml ran"
+}
