@@ -1,7 +1,8 @@
 #!/bin/bash
 # Prints the release notes for the commits in <from-ref>..<to-ref>, followed by the install section.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+SELF="$(cd "$(dirname "$0")/.." && pwd)"
+cd "${GAS_ROOT:-$SELF}"
 
 [ $# -eq 2 ] || { echo "usage: scripts/release-notes.sh <from-ref> <to-ref>" >&2; exit 1; }
 
@@ -34,4 +35,4 @@ else
 fi
 
 printf '\n---\n\n'
-cat scripts/release-notes.md
+cat "$SELF/scripts/release-notes.md"

@@ -1,0 +1,2 @@
+*.sh text eol=lf
+scripts/tests/stubs/gh text eol=lf

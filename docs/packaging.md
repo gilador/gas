@@ -58,18 +58,15 @@ A Developer ID certificate + notarization (paid Apple Developer Program) removes
 
 ## Release
 
-Releases on GitHub are immutable once published, and every release carries both apps, so a release is a draft until it has the Mac and the Windows files (ADR 0020). In Claude Code, the `release` skill runs these steps for you.
+Releases on GitHub are immutable once published, and every release carries both apps, so a release is a draft until it has the Mac and the Windows files (ADR 0020). One GitHub workflow, `release.yml`, builds both apps and publishes. In Claude Code, the `release` skill runs these steps for you.
 
-1. `scripts/mac/release.sh --dry-run` runs the checks and prints the new version and the release notes, but changes nothing. The new version counts on from the highest version tag (1.0.25 → 1.0.26), or is the version you give. `--notes-since <tag>` writes the notes from that tag instead of from the latest release.
-2. `scripts/mac/release.sh` takes the latest `main` from GitHub, runs the tests, commits and pushes the version bump, tags that commit `v<version>` and pushes the tag, builds and signs ad-hoc, and creates a draft release with the pkg, the dmg and the `.sha256` file. It prints the tag, the commit, the draft's URL and the next steps.
-3. On the Windows PC, `scripts/windows/publish.ps1 -Tag v<version>` uploads the installer and its `.sha256` to the draft.
-4. `scripts/mac/finish-release.sh <version>` (try `--dry-run` first) checks that the draft has the 5 files and that `dist/gas-<version>.pkg` matches its `.sha256`, publishes the release as the latest, and points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg` (`scripts/mac/update-tap.sh <version>`; if that step fails, the release stays out and the script prints the command to rerun). Run it on the Mac that ran `release.sh`. `--mac-only` publishes without the Windows files, only with the owner's OK. `--win-only` publishes a draft with only the Windows files, not as the latest and without Homebrew, only with the owner's OK.
+1. Dry run: `gh workflow run release.yml -f mode=dry-run`. It checks everything and shows the new version, the commit and the release notes (the run's summary, and the `release-plan` artifact). It changes nothing. The new version counts on from the highest version tag (1.0.25 → 1.0.26), or is `-f version=…`. `-f notes_since=<tag>` writes the notes from that tag instead of from the latest release.
+2. Release: `gh workflow run release.yml -f mode=release -f commit=<commit from the dry run>`. It builds and tests the Mac app on a Mac runner and the Windows app on a Windows runner, checks the 5 files and makes a draft release. Then it waits.
+3. Approval: the owner approves the run in GitHub (Actions, the run, Review deployments), or in chat through the skill. Then the workflow pushes the version bump to `main`, tags it `v<version>`, publishes the release as the latest, and points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg`.
+4. Check: the latest release is the new version with 5 assets, and the cask has the new version and checksum.
 
-## Make the draft by hand
+The build stops without the PostHog key, the secret `GAS_POSTHOG_KEY` of the environment `release-build`. The environment `release` (the owner is its required reviewer) holds `RELEASE_TOKEN`, used only to publish. `only` (mac or windows) and `no_whats_new` are only for the owner's OK.
 
-1. Set `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, commit, and push `main`.
-2. Run `scripts/mac/package.sh all`. It writes the pkg, the dmg and `gas-<version>.pkg.sha256` to `dist/`.
-3. Run `scripts/mac/publish.sh <version>`. It checks the checksum, tags the pushed commit `v<version>`, and creates the draft release with the three files. Then go on with steps 3 and 4 above.
-   To use a gh account that is not the active one: `GH_TOKEN="$(gh auth token --user <account>)" scripts/mac/publish.sh <version>`.
+If the workflow cannot run, the way back is `scripts/mac/release.sh`, then `release-windows.yml` started by hand with `tag=v<version>` and `upload=true`, then `scripts/mac/finish-release.sh <version>`.
 
 gas checks the latest release on GitHub. It installs a release only if the release has both `gas-<version>.pkg` and `gas-<version>.pkg.sha256`.
