@@ -189,6 +189,9 @@ jobs:
         with:
           ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
+      - name: Set build root
+        shell: pwsh
+        run: '"GAS_BUILD_ROOT=$env:USERPROFILE\gas-build" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8'
       - name: Set the version
         shell: bash
         run: bash scripts/set-version.sh "$VERSION" "$BUILD"
@@ -198,11 +201,11 @@ jobs:
           swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
       - name: Build
         shell: pwsh
-        run: pwsh -File scripts/windows/build.ps1 -BuildRoot C:\gas-build
+        run: pwsh -File scripts/windows/build.ps1 -BuildRoot $env:GAS_BUILD_ROOT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: windows-files
-          path: C:\gas-build\dist\gas-*-windows-x64.exe*
+          path: ${{ env.GAS_BUILD_ROOT }}\dist\gas-*-windows-x64.exe*
           if-no-files-found: error
           retention-days: 1
 
