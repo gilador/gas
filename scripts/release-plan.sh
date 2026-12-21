@@ -34,7 +34,9 @@ case "$ONLY" in ""|mac|windows) ;; *) fail "--only needs mac or windows" ;; esac
 GAS_REPO="${GAS_REPO:-gilador/gas}"
 printf '%s\n' "$GAS_REPO" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' || fail "GAS_REPO is not owner/name"
 ACTOR="${GITHUB_ACTOR:-}"
+TRIGGERER="${GITHUB_TRIGGERING_ACTOR:-$ACTOR}"
 printf '%s\n' "$ACTOR" | grep -Eq '^[A-Za-z0-9-]+$' || fail "GITHUB_ACTOR is missing or not a user name"
+printf '%s\n' "$TRIGGERER" | grep -Eq '^[A-Za-z0-9-]+$' || fail "GITHUB_TRIGGERING_ACTOR is not a user name"
 if [ -n "$COMMIT" ]; then
   printf '%s\n' "$COMMIT" | grep -Eq '^[0-9a-f]{7,40}$' || fail "--commit must be a commit hash"
 fi
@@ -42,8 +44,13 @@ fi
 
 git fetch -q --tags origin
 
-PERMISSION=$(gh api "repos/$GAS_REPO/collaborators/$ACTOR/permission" --jq .permission) || fail "cannot read the permission of $ACTOR"
-[ "$PERMISSION" = admin ] || fail "$ACTOR is not an admin of $GAS_REPO, only admins release"
+DONE=" "
+for WHO in "$ACTOR" "$TRIGGERER"; do
+  case "$DONE" in *" $WHO "*) continue ;; esac
+  DONE="$DONE$WHO "
+  PERMISSION=$(gh api "repos/$GAS_REPO/collaborators/$WHO/permission" --jq .permission) || fail "cannot read the permission of $WHO"
+  [ "$PERMISSION" = admin ] || fail "$WHO is not an admin of $GAS_REPO, only admins release"
+done
 
 MAIN=$(git rev-parse --verify -q "origin/main^{commit}") || fail "origin/main not found"
 if [ -n "$COMMIT" ]; then
@@ -52,7 +59,15 @@ if [ -n "$COMMIT" ]; then
 fi
 SHA=$MAIN
 
-LATEST_TAG=$(gh release view --repo "$GAS_REPO" --json tagName --jq .tagName 2>/dev/null || true)
+LATEST_TAG=""
+if ! ANSWER=$(gh api "repos/$GAS_REPO/releases/latest" --jq .tag_name 2>&1); then
+  case "$ANSWER" in
+    *"HTTP 404"*) ;;
+    *) fail "cannot read the latest release, try again" ;;
+  esac
+else
+  LATEST_TAG=$ANSWER
+fi
 if [ -n "$LATEST_TAG" ]; then
   printf '%s\n' "$LATEST_TAG" | grep -Eq '^v[0-9]+(\.[0-9]+){1,3}$' || fail "latest release tag '$LATEST_TAG' is not a version"
   LATEST_SHA=$(git rev-parse --verify -q "refs/tags/$LATEST_TAG^{commit}") || fail "tag $LATEST_TAG of the latest release is not on origin"
@@ -74,7 +89,7 @@ SKIP_ARGS=()
 [ -z "$NO_WHATS_NEW" ] || SKIP_ARGS=(--skip "$NO_WHATS_NEW")
 "$HERE/check-whats-new.sh" ${SKIP_ARGS[@]+"${SKIP_ARGS[@]}"} "$FROM" "$SHA" || fail "What's new is behind, raise the revision or pass --no-whats-new with the owner's OK"
 
-RUNS=$(gh api "repos/$GAS_REPO/commits/$SHA/check-runs" --jq '.check_runs[] | [.name, .conclusion] | @tsv') || fail "cannot read the checks of ${SHA:0:7}"
+RUNS=$(gh api --paginate "repos/$GAS_REPO/commits/$SHA/check-runs" --jq '.check_runs[] | [.name, .conclusion] | @tsv') || fail "cannot read the checks of ${SHA:0:7}"
 REQUIRED="ci-scripts"
 case "$ONLY" in
   mac) REQUIRED="$REQUIRED ci-mac" ;;
@@ -82,7 +97,7 @@ case "$ONLY" in
   *) REQUIRED="$REQUIRED ci-mac ci-windows" ;;
 esac
 for NAME in $REQUIRED; do
-  CONCLUSION=$(printf '%s\n' "$RUNS" | awk -F'\t' -v n="$NAME" '$1 == n {print $2}' | head -1)
+  CONCLUSION=$(printf '%s\n' "$RUNS" | awk -F'\t' -v n="$NAME" '$1 == n {print $2; exit}')
   [ -n "$CONCLUSION" ] || fail "check $NAME has not run on ${SHA:0:7}, wait for it"
   [ "$CONCLUSION" = success ] || fail "check $NAME is $CONCLUSION on ${SHA:0:7}, fix it first"
 done
@@ -93,12 +108,20 @@ NEXT=$("$HERE/next-version.sh" ${NEXT_ARGS[@]+"${NEXT_ARGS[@]}"}) || exit 1
 V=$(printf '%s\n' "$NEXT" | sed -n 's/^version=//p')
 B=$(printf '%s\n' "$NEXT" | sed -n 's/^build=//p')
 
-if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null 2>&1; then
-  fail "tag v$V already exists on origin, pick another version"
-fi
-if gh release view "v$V" --repo "$GAS_REPO" >/dev/null 2>&1; then
+LS_RC=0
+git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null 2>&1 || LS_RC=$?
+case "$LS_RC" in
+  2) ;;
+  0) fail "tag v$V already exists on origin, pick another version" ;;
+  *) fail "cannot read the tags on origin, try again" ;;
+esac
+if ANSWER=$(gh api "repos/$GAS_REPO/releases/tags/v$V" --jq .tag_name 2>&1); then
   fail "a release for v$V already exists, pick another version"
 fi
+case "$ANSWER" in
+  *"HTTP 404"*) ;;
+  *) fail "cannot check for a release of v$V, try again" ;;
+esac
 
 DRAFTS=$(gh api "repos/$GAS_REPO/releases" --jq '[.[] | select(.draft)] | length') || fail "cannot list the releases"
 [ "$DRAFTS" = 0 ] || fail "a draft release is waiting, finish or delete it first"

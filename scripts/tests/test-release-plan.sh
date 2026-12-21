@@ -15,15 +15,26 @@ setup() {
   new_origin
   git push -q origin --tags
   export GAS_REPO=gilador/gas GITHUB_ACTOR=gilador
-  export PERM=admin CI_WINDOWS=success DRAFTS=0 LATEST=v1.0.41
+  export PERM=admin CI_WINDOWS=success DRAFTS=0 LATEST=v1.0.41 LATEST_ERR='' RELEASE_EXISTS='' NO_MAC='' BAD_USER=''
+  unset GITHUB_TRIGGERING_ACTOR
   OUT="$TEST_TMP/out"
   cat > "$TEST_TMP/handler.sh" <<'H'
+not_found() { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 gh_handle() {
   case "$*" in
-    *"release view"*"--json tagName"*) [ -n "$LATEST" ] || exit 1; echo "$LATEST" ;;
-    "release view"*) exit 1 ;;
-    *"/permission"*) echo "$PERM" ;;
-    *"/check-runs"*) printf 'ci-scripts\tsuccess\nci-mac\tsuccess\nci-windows\t%s\n' "$CI_WINDOWS" ;;
+    *"/permission"*)
+      case "$*" in *"/$BAD_USER/"*) echo write ;; *) echo "$PERM" ;; esac ;;
+    *"/check-runs"*)
+      [ -z "$NO_MAC" ] && printf 'ci-mac\tsuccess\n'
+      printf 'ci-scripts\tsuccess\nci-windows\t%s\n' "$CI_WINDOWS" ;;
+    *"/releases/latest"*)
+      [ "$LATEST_ERR" = 404 ] && not_found
+      [ -z "$LATEST_ERR" ] || { echo "gh: boom (HTTP 500)" >&2; exit 1; }
+      [ -n "$LATEST" ] || not_found
+      echo "$LATEST" ;;
+    *"/releases/tags/"*)
+      [ -z "$RELEASE_EXISTS" ] || { echo "${RELEASE_EXISTS}"; exit 0; }
+      not_found ;;
     *"/releases"*) echo "$DRAFTS" ;;
     *) exit 1 ;;
   esac
@@ -114,9 +125,92 @@ test_refuses_a_stale_whats_new() {
   assert_contains "$LAST_ERR" "What's new"
 }
 
-test_refuses_a_bad_actor_and_unknown_option() {
+test_refuses_a_bad_actor() {
   setup
   GITHUB_ACTOR='a/b' assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "GITHUB_ACTOR"
+}
+
+test_refuses_an_unknown_option() {
+  setup
   assert_fails "$PLAN" --mode dry-run --out "$OUT" --bogus
+  assert_contains "$LAST_ERR" "unknown option"
+}
+
+test_refuses_an_unknown_only() {
+  setup
   assert_fails "$PLAN" --mode dry-run --out "$OUT" --only linux
+  assert_contains "$LAST_ERR" "--only"
+}
+
+test_refuses_an_invalid_commit() {
+  setup
+  assert_fails "$PLAN" --mode release --commit "xyz;rm" --out "$OUT"
+  assert_contains "$LAST_ERR" "--commit"
+}
+
+test_refuses_a_missing_check_run() {
+  setup
+  export NO_MAC=1
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "ci-mac has not run"
+}
+
+test_only_windows_ignores_mac_ci() {
+  setup
+  export NO_MAC=1
+  "$PLAN" --mode dry-run --only windows --out "$OUT" >/dev/null
+  assert_contains "$(cat "$OUT/plan.env")" "only=windows"
+}
+
+test_notes_since_limits_the_notes() {
+  setup
+  "$PLAN" --mode dry-run --notes-since "$PREV" --out "$OUT" >/dev/null
+  case "$(cat "$OUT/notes.md")" in
+    *"A shiny thing"*) assert_fail "notes should start after $PREV" ;;
+  esac
+}
+
+test_refuses_a_bad_notes_since() {
+  setup
+  assert_fails "$PLAN" --mode dry-run --notes-since nope --out "$OUT"
+  assert_contains "$LAST_ERR" "--notes-since"
+}
+
+test_no_latest_release_starts_at_the_first_commit() {
+  setup
+  export LATEST=""
+  "$PLAN" --mode dry-run --no-whats-new both --out "$OUT" >/dev/null
+  assert_contains "$(cat "$OUT/notes.md")" "A shiny thing"
+}
+
+test_stops_on_an_error_from_the_latest_release() {
+  setup
+  export LATEST_ERR=500
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "latest release"
+}
+
+test_refuses_a_release_without_a_tag() {
+  setup
+  export RELEASE_EXISTS=v1.0.42
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "release for v1.0.42"
+}
+
+test_stops_when_origin_tags_cannot_be_read() {
+  setup
+  REAL=$(command -v git)
+  mkdir "$TEST_TMP/bin"
+  printf '#!/bin/bash\n[ "$1" = ls-remote ] && exit 128\nexec "%s" "$@"\n' "$REAL" > "$TEST_TMP/bin/git"
+  chmod +x "$TEST_TMP/bin/git"
+  PATH="$TEST_TMP/bin:$PATH" assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "cannot read the tags"
+}
+
+test_a_non_admin_who_reran_is_refused() {
+  setup
+  export GITHUB_TRIGGERING_ACTOR=mallory BAD_USER=mallory
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "mallory is not an admin"
 }
