@@ -59,6 +59,7 @@ gh_handle() {
       set_state draft 0
       set_state target "$target"
       case "$*" in *"--latest=false"*) set_state latest false ;; *) set_state latest true ;; esac
+      if [ -n "${WRONG_TAG:-}" ]; then target=$(git --git-dir="$ORIGIN" rev-parse "$target^"); fi
       git --git-dir="$ORIGIN" tag "v1.0.42" "$target" ;;
     *"releases/latest"*)
       if { [ "$(state draft)" = 0 ] && [ "$(state latest)" = true ]; } || [ -n "${FORCE_LATEST:-}" ]; then
@@ -133,6 +134,55 @@ test_rerun_after_publishing_goes_on_with_homebrew() {
   case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "edited a published release" ;; esac
   assert_contains "$(cat "$GH_LOG")" "-X PUT"
   assert_eq "$(origin_main_log | grep -c '^release:')" "1"
+}
+
+test_rerun_after_publishing_works_when_main_moved_since() {
+  setup
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  local bump
+  bump=$(origin_main)
+  git pull -q --ff-only origin main
+  git commit -q --allow-empty -m "feat(panel): newer"
+  git push -q origin main
+  printf 'cask "gas" do\n  version "1.0.41"\n  sha256 "%s"\nend\n' "$(printf 0%.0s $(seq 64))" > "$CASK_FILE"
+  local before
+  before=$(origin_main)
+  : > "$GH_LOG"
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "edited a published release" ;; esac
+  assert_contains "$(cat "$GH_LOG")" "-X PUT"
+  assert_eq "$(origin_main)" "$before"
+  assert_eq "$(origin_main_log | grep -c '^release:')" "1"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse v1.0.42)" "$bump"
+}
+
+test_publishes_targeting_the_bump_when_main_moved_after_it() {
+  setup
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  local bump
+  bump=$(origin_main)
+  git pull -q --ff-only origin main
+  git commit -q --allow-empty -m "feat(panel): newer"
+  git push -q origin main
+  printf 'draft=1\ntarget=\nlatest=true\n' > "$STATE"
+  git --git-dir="$ORIGIN" tag -d v1.0.42 >/dev/null
+  local before
+  before=$(origin_main)
+  : > "$GH_LOG"
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  assert_contains "$(cat "$GH_LOG")" "--target $bump --draft=false"
+  assert_eq "$(origin_main)" "$before"
+  assert_eq "$(origin_main_log | grep -c '^release:')" "1"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse v1.0.42)" "$bump"
+}
+
+test_stops_when_the_tag_lands_on_the_wrong_commit() {
+  setup
+  export WRONG_TAG=1 GAS_TAG_WAIT=0
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "its tag on origin is not on the bump"
+  assert_contains "$LAST_ERR" "delete nothing"
+  case "$(cat "$GH_LOG")" in *"-X PUT"*) assert_fail "touched Homebrew" ;; esac
 }
 
 test_windows_only_is_not_latest_and_skips_homebrew() {

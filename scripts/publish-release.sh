@@ -105,33 +105,43 @@ WANT_TREE=$(git -C "$WT" write-tree)
 [ "$WANT_TREE" != "$(git rev-parse "$COMMIT^{tree}")" ] || fail "the version bump changes nothing, is $VERSION already in ${COMMIT:0:7}?"
 
 MOVED="main moved while the release waited; delete the draft with the owner's OK and release again"
-if [ "$MAIN" != "$COMMIT" ]; then
-  PARENTS=$(git rev-list --parents -n 1 "$MAIN")
-  [ "$PARENTS" = "$MAIN $COMMIT" ] \
-    && [ "$(git log -1 --format=%s "$MAIN")" = "release: gas $VERSION" ] \
-    && [ "$(git rev-parse "$MAIN^{tree}")" = "$WANT_TREE" ] \
-    || fail "$MOVED"
-fi
 
-RC=0
-REMOTE_TAG=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}") || RC=$?
-[ "$RC" -eq 0 ] || fail "cannot read the tags on origin, try again"
-TAG_SHA=$(printf '%s\n' "$REMOTE_TAG" | awk '/\^\{\}$/ {print $1}' | head -1)
-[ -n "$TAG_SHA" ] || TAG_SHA=$(printf '%s\n' "$REMOTE_TAG" | awk 'NF {print $1; exit}')
+is_bump() {
+  [ "$(git rev-list --parents -n 1 "$1")" = "$1 $COMMIT" ] \
+    && [ "$(git log -1 --format=%s "$1")" = "release: gas $VERSION" ] \
+    && [ "$(git rev-parse "$1^{tree}")" = "$WANT_TREE" ]
+}
+
+remote_tag_sha() {
+  local out rc=0 sha
+  out=$(git ls-remote origin "refs/tags/$TAG" "refs/tags/$TAG^{}") || rc=$?
+  [ "$rc" -eq 0 ] || return 1
+  sha=$(printf '%s\n' "$out" | awk '/\^\{\}$/ {print $1}' | head -1)
+  [ -n "$sha" ] || sha=$(printf '%s\n' "$out" | awk 'NF {print $1; exit}')
+  printf '%s' "$sha"
+}
+
+TAG_SHA=$(remote_tag_sha) || fail "cannot read the tags on origin, try again"
 
 if [ "$IS_DRAFT" = true ]; then
-  if [ "$MAIN" = "$COMMIT" ]; then
-    [ -z "$TAG_SHA" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on a bump"
+  CAND=$(git rev-list --first-parent --reverse "$COMMIT..$MAIN" | sed -n 1p)
+  if [ -n "$CAND" ]; then
+    is_bump "$CAND" || fail "$MOVED"
+    [ -z "$TAG_SHA" ] || [ "$TAG_SHA" = "$CAND" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on the bump"
+    BUMP=$CAND
   else
-    [ -z "$TAG_SHA" ] || [ "$TAG_SHA" = "$MAIN" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on the bump"
+    [ "$MAIN" = "$COMMIT" ] || fail "$MOVED"
+    [ -z "$TAG_SHA" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on a bump"
+    BUMP=""
   fi
 else
   [ "$MAIN" != "$COMMIT" ] || fail "$TAG is published but the bump is not on main, ask the owner"
   [ -n "$TAG_SHA" ] || fail "$TAG is published but has no tag on origin"
-  [ "$TAG_SHA" = "$MAIN" ] || fail "$TAG is published at ${TAG_SHA:0:7}, not on the bump ${MAIN:0:7}"
+  is_bump "$TAG_SHA" || fail "$TAG is published at ${TAG_SHA:0:7}, not on the bump"
+  BUMP=$TAG_SHA
 fi
 
-if [ "$MAIN" = "$COMMIT" ]; then
+if [ -z "$BUMP" ]; then
   git -C "$WT" -c "user.name=$GAS_BUMP_NAME" -c "user.email=$GAS_BUMP_EMAIL" -c commit.gpgsign=false commit -q --no-verify -m "release: gas $VERSION" || fail "cannot commit the version bump"
   BUMP=$(git -C "$WT" rev-parse HEAD)
   RC=0
@@ -150,14 +160,19 @@ if [ "$MAIN" = "$COMMIT" ]; then
       fail "push failed, try again: $FIRST"
     fi
   fi
-else
-  BUMP=$MAIN
 fi
 
 if [ "$IS_DRAFT" = true ]; then
   LATEST_FLAG=--latest
   [ "$ONLY" != windows ] || LATEST_FLAG=--latest=false
   gh release edit "$TAG" --repo "$GAS_REPO" --target "$BUMP" --draft=false "$LATEST_FLAG" >/dev/null || fail "cannot publish $TAG"
+  GOT_TAG=""
+  for TRY in 1 2 3 4 5; do
+    GOT_TAG=$(remote_tag_sha || true)
+    [ "$GOT_TAG" != "$BUMP" ] || break
+    [ "$TRY" -eq 5 ] || sleep "${GAS_TAG_WAIT:-3}"
+  done
+  [ "$GOT_TAG" = "$BUMP" ] || fail "$TAG is published but its tag on origin is not on the bump ${BUMP:0:7}, check the tag on GitHub and ask the owner (delete nothing)"
 fi
 
 RC=0
