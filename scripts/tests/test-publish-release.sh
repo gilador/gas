@@ -61,10 +61,11 @@ gh_handle() {
       case "$*" in *"--latest=false"*) set_state latest false ;; *) set_state latest true ;; esac
       git --git-dir="$ORIGIN" tag "v1.0.42" "$target" ;;
     *"releases/latest"*)
-      if [ "$(state draft)" = 0 ] && [ "$(state latest)" = true ]; then
+      if { [ "$(state draft)" = 0 ] && [ "$(state latest)" = true ]; } || [ -n "${FORCE_LATEST:-}" ]; then
         echo v1.0.42
         echo "${IMMUTABLE:-true}"
         ls "$ASSETS"
+        [ -z "${EXTRA_ASSET:-}" ] || echo extra.zip
       else
         echo v1.0.41; echo true; echo gas-1.0.41.dmg
       fi ;;
@@ -183,4 +184,166 @@ test_rejects_a_short_commit() {
   setup
   assert_fails "$PUBLISH" 1.0.42 46 "${COMMIT:0:9}"
   assert_contains "$LAST_ERR" "full 40"
+}
+
+origin_main() { git --git-dir="$ORIGIN" rev-parse main; }
+
+bump_on_origin() {
+  local subject=$1
+  GAS_ROOT="$PWD" "$(dirname "$PUBLISH")/set-version.sh" 1.0.42 46
+  git commit -q -a -m "$subject"
+  git push -q origin main
+}
+
+wrap_git() {
+  local real
+  real=$(command -v git)
+  mkdir -p "$TEST_TMP/bin"
+  cat > "$TEST_TMP/bin/git" <<W
+#!/bin/bash
+real="$real"
+case " \$* " in
+  *" push "*)
+    case "\$WRAP" in
+      reject)
+        tree=\$("\$real" --git-dir="$ORIGIN" rev-parse 'main^{tree}')
+        c=\$(GIT_AUTHOR_NAME=x GIT_AUTHOR_EMAIL=x@x GIT_COMMITTER_NAME=x GIT_COMMITTER_EMAIL=x@x "\$real" --git-dir="$ORIGIN" commit-tree "\$tree" -p main -m other)
+        "\$real" --git-dir="$ORIGIN" update-ref refs/heads/main "\$c"
+        exec "\$real" "\$@" ;;
+      fail)
+        echo "fatal: unable to access 'https://x-access-token:SECRETVALUE@github.com/gilador/gas/': boom" >&2
+        exit 1 ;;
+      lie)
+        "\$real" "\$@"
+        exit 1 ;;
+    esac ;;
+esac
+exec "\$real" "\$@"
+W
+  chmod +x "$TEST_TMP/bin/git"
+  export PATH="$TEST_TMP/bin:$PATH"
+}
+
+test_push_rejected_because_main_moved() {
+  setup
+  wrap_git
+  export WRAP=reject
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "main moved"
+  assert_eq "$(origin_main_log | grep -c '^release:' || true)" "0"
+  case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "published" ;; esac
+}
+
+test_push_failing_for_another_reason_gives_no_destructive_advice() {
+  setup
+  wrap_git
+  export WRAP=fail
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "push failed, try again"
+  case "$LAST_ERR" in *"main moved"*|*"delete the draft"*|*SECRETVALUE*) assert_fail "wrong advice or a leak: $LAST_ERR" ;; esac
+  assert_eq "$(origin_main)" "$before"
+}
+
+test_push_that_reached_the_server_counts_as_success() {
+  setup
+  wrap_git
+  export WRAP=lie
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null 2>&1
+  assert_eq "$(origin_main_log | grep -c '^release:')" "1"
+  assert_contains "$(cat "$GH_LOG")" "release edit"
+}
+
+test_published_release_with_a_tag_off_the_bump_stops() {
+  setup
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  git --git-dir="$ORIGIN" tag -d v1.0.42 >/dev/null
+  git --git-dir="$ORIGIN" tag v1.0.42 "$COMMIT"
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not on the bump"
+}
+
+test_published_release_with_main_still_on_the_commit_stops_before_pushing() {
+  setup
+  printf 'draft=0\ntarget=\nlatest=true\n' > "$STATE"
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "bump is not on main"
+  assert_eq "$(origin_main)" "$before"
+}
+
+test_draft_with_a_tag_at_another_commit_stops_before_pushing() {
+  setup
+  git --git-dir="$ORIGIN" tag v1.0.42 "$COMMIT"
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "already exists on origin"
+  assert_eq "$(origin_main)" "$before"
+  case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "published" ;; esac
+}
+
+test_reuse_with_a_wrong_parent_stops() {
+  setup
+  git commit -q --allow-empty -m "fix(panel): another"
+  bump_on_origin "release: gas 1.0.42"
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "main moved"
+  assert_eq "$(origin_main)" "$before"
+}
+
+test_reuse_with_a_wrong_subject_stops() {
+  setup
+  bump_on_origin "chore: something"
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "main moved"
+}
+
+test_reuse_with_a_wrong_tree_stops() {
+  setup
+  git commit -q --allow-empty -m "release: gas 1.0.42"
+  git push -q origin main
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "main moved"
+  case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "published" ;; esac
+}
+
+test_windows_only_stops_when_it_is_the_latest() {
+  setup
+  rm "$ASSETS/gas-1.0.42.dmg" "$ASSETS/gas-1.0.42.pkg" "$ASSETS/gas-1.0.42.pkg.sha256"
+  export FORCE_LATEST=1
+  assert_fails "$PUBLISH" --only windows 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "must not be"
+}
+
+test_mac_only_publishes_with_homebrew() {
+  setup
+  rm "$ASSETS/gas-1.0.42-windows-x64.exe" "$ASSETS/gas-1.0.42-windows-x64.exe.sha256"
+  "$PUBLISH" --only mac 1.0.42 46 "$COMMIT" >/dev/null
+  assert_contains "$(cat "$GH_LOG")" "--draft=false --latest"
+  assert_contains "$(cat "$GH_LOG")" "-X PUT"
+}
+
+test_readback_with_a_wrong_asset_set_stops() {
+  setup
+  export EXTRA_ASSET=1
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not the expected set"
+  case "$(cat "$GH_LOG")" in *"-X PUT"*) assert_fail "touched Homebrew" ;; esac
+}
+
+test_rejects_a_version_with_a_newline() {
+  setup
+  assert_fails "$PUBLISH" "$(printf '1.0.42\nx')" 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "version must look like"
+}
+
+test_rejects_a_four_part_version() {
+  setup
+  assert_fails "$PUBLISH" 1.0.42.1 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "version must look like"
 }

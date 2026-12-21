@@ -25,11 +25,15 @@ BUILD=$2
 COMMIT=$3
 
 case "$ONLY" in ""|mac|windows) ;; *) fail "--only needs mac or windows" ;; esac
-printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+(\.[0-9]+){1,3}$' || fail "version must look like 1.0.42"
-printf '%s\n' "$BUILD" | grep -Eq '^[0-9]+$' || fail "build must be a number"
-printf '%s\n' "$COMMIT" | grep -Eq '^[0-9a-f]{40}$' || fail "commit must be a full 40 character hash"
+RE_VERSION='^[0-9]+\.[0-9]+\.[0-9]+$'
+RE_BUILD='^[0-9]+$'
+RE_COMMIT='^[0-9a-f]{40}$'
+RE_REPO='^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$'
+[[ $VERSION =~ $RE_VERSION ]] || fail "version must look like 1.0.42"
+[[ $BUILD =~ $RE_BUILD ]] || fail "build must be a number"
+[[ $COMMIT =~ $RE_COMMIT ]] || fail "commit must be a full 40 character hash"
 GAS_REPO="${GAS_REPO:-gilador/gas}"
-printf '%s\n' "$GAS_REPO" | grep -Eq '^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$' || fail "GAS_REPO is not owner/name"
+[[ $GAS_REPO =~ $RE_REPO ]] || fail "GAS_REPO is not owner/name"
 [ -n "${GAS_BUMP_NAME:-}" ] || fail "GAS_BUMP_NAME is not set"
 [ -n "${GAS_BUMP_EMAIL:-}" ] || fail "GAS_BUMP_EMAIL is not set"
 
@@ -52,10 +56,10 @@ trap cleanup EXIT
 
 git fetch -q origin +refs/heads/main:refs/remotes/origin/main --tags || fail "cannot fetch origin"
 MAIN=$(git rev-parse --verify -q "refs/remotes/origin/main^{commit}") || fail "origin/main not found"
-git rev-parse --verify -q "$COMMIT^{commit}" >/dev/null || fail "commit ${COMMIT:0:7} is not on origin"
+git rev-parse --verify -q "$COMMIT^{commit}" >/dev/null || fail "commit ${COMMIT:0:7} is not in this checkout"
 
 RC=0
-VIEW=$(gh release view "$TAG" --repo "$GAS_REPO" --json isDraft,tagName,targetCommitish,assets --jq '"\(.isDraft) \(.tagName)"' 2>&1) || RC=$?
+VIEW=$(gh release view "$TAG" --repo "$GAS_REPO" --json isDraft,tagName --jq '"\(.isDraft) \(.tagName)"' 2>&1) || RC=$?
 if [ "$RC" -ne 0 ]; then
   case "$VIEW" in
     *"release not found"*) fail "no draft for $TAG" ;;
@@ -79,17 +83,13 @@ git -C "$WT" add -A
 WANT_TREE=$(git -C "$WT" write-tree)
 [ "$WANT_TREE" != "$(git rev-parse "$COMMIT^{tree}")" ] || fail "the version bump changes nothing, is $VERSION already in ${COMMIT:0:7}?"
 
-if [ "$MAIN" = "$COMMIT" ]; then
-  git -C "$WT" -c "user.name=$GAS_BUMP_NAME" -c "user.email=$GAS_BUMP_EMAIL" commit -q -m "release: gas $VERSION" || fail "cannot commit the version bump"
-  BUMP=$(git -C "$WT" rev-parse HEAD)
-  git push -q origin "$BUMP:refs/heads/main" 2>/dev/null || fail "main moved while the release waited; delete the draft with the owner's OK and release again"
-else
+MOVED="main moved while the release waited; delete the draft with the owner's OK and release again"
+if [ "$MAIN" != "$COMMIT" ]; then
   PARENTS=$(git rev-list --parents -n 1 "$MAIN")
   [ "$PARENTS" = "$MAIN $COMMIT" ] \
     && [ "$(git log -1 --format=%s "$MAIN")" = "release: gas $VERSION" ] \
     && [ "$(git rev-parse "$MAIN^{tree}")" = "$WANT_TREE" ] \
-    || fail "main moved while the release waited; delete the draft with the owner's OK and release again"
-  BUMP=$MAIN
+    || fail "$MOVED"
 fi
 
 RC=0
@@ -99,13 +99,44 @@ TAG_SHA=$(printf '%s\n' "$REMOTE_TAG" | awk '/\^\{\}$/ {print $1}' | head -1)
 [ -n "$TAG_SHA" ] || TAG_SHA=$(printf '%s\n' "$REMOTE_TAG" | awk 'NF {print $1; exit}')
 
 if [ "$IS_DRAFT" = true ]; then
-  [ -z "$TAG_SHA" ] || [ "$TAG_SHA" = "$BUMP" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on the bump"
+  if [ "$MAIN" = "$COMMIT" ]; then
+    [ -z "$TAG_SHA" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on a bump"
+  else
+    [ -z "$TAG_SHA" ] || [ "$TAG_SHA" = "$MAIN" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on the bump"
+  fi
+else
+  [ "$MAIN" != "$COMMIT" ] || fail "$TAG is published but the bump is not on main, ask the owner"
+  [ -n "$TAG_SHA" ] || fail "$TAG is published but has no tag on origin"
+  [ "$TAG_SHA" = "$MAIN" ] || fail "$TAG is published at ${TAG_SHA:0:7}, not on the bump ${MAIN:0:7}"
+fi
+
+if [ "$MAIN" = "$COMMIT" ]; then
+  git -C "$WT" -c "user.name=$GAS_BUMP_NAME" -c "user.email=$GAS_BUMP_EMAIL" -c commit.gpgsign=false commit -q --no-verify -m "release: gas $VERSION" || fail "cannot commit the version bump"
+  BUMP=$(git -C "$WT" rev-parse HEAD)
+  RC=0
+  PUSH_ERR=$(git push -q origin "$BUMP:refs/heads/main" 2>&1) || RC=$?
+  if [ "$RC" -ne 0 ]; then
+    NOW=""
+    if git fetch -q origin +refs/heads/main:refs/remotes/origin/main 2>/dev/null; then
+      NOW=$(git rev-parse --verify -q "refs/remotes/origin/main^{commit}" || true)
+    fi
+    if [ "$NOW" = "$BUMP" ]; then
+      :
+    elif [ -n "$NOW" ] && [ "$NOW" != "$COMMIT" ]; then
+      fail "$MOVED"
+    else
+      FIRST=$(printf '%s\n' "$PUSH_ERR" | head -1 | sed 's|://[^/@ ]*@|://|g')
+      fail "push failed, try again: $FIRST"
+    fi
+  fi
+else
+  BUMP=$MAIN
+fi
+
+if [ "$IS_DRAFT" = true ]; then
   LATEST_FLAG=--latest
   [ "$ONLY" != windows ] || LATEST_FLAG=--latest=false
   gh release edit "$TAG" --repo "$GAS_REPO" --target "$BUMP" --draft=false "$LATEST_FLAG" >/dev/null || fail "cannot publish $TAG"
-else
-  [ -n "$TAG_SHA" ] || fail "$TAG is published but has no tag on origin"
-  [ "$TAG_SHA" = "$BUMP" ] || fail "$TAG is published at ${TAG_SHA:0:7}, not on the bump ${BUMP:0:7}"
 fi
 
 RC=0
