@@ -1,6 +1,6 @@
 # 0021. GitHub Actions builds both apps and publishes the release
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-17
 
 ## Context

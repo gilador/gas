@@ -1,6 +1,6 @@
 # Release pipeline for both apps
 
-Status: proposed, waits for the owner's decision. Nothing in this spec is built yet. Revised on 2026-12-17 after the owner asked for the workflow to do the version bump, with a dry run first, driven by the `release` skill. Revised on 2026-12-21: the owner chose that the workflow pushes the bump commit to `main` (option A).
+Status: approved by the owner on 2026-12-21. Nothing in this spec is built yet. Revised on 2026-12-17 after the owner asked for the workflow to do the version bump, with a dry run first, driven by the `release` skill. Revised on 2026-12-21: the owner chose that the workflow pushes the bump commit to `main` (option A).
 
 ## Why
 
@@ -248,6 +248,7 @@ Each step is one pull request and can be tried without touching a release. The o
    - If the upload fails at the first real release, the release is still a draft: the PC adds the files as today. For that, the PC's change to `publish.ps1` (accept a draft) must be in the repo first; the Windows session owns it.
 2. **CI for pull requests and `main`.** *Proves the Mac build on GitHub's machines and makes "tests on both systems" automatic.*
    - `ci.yml` as above. No secrets.
+   - After its first green run, the owner adds its checks as required status checks to the ruleset on `main`.
    - Try it: the pull request that adds it runs it. Compare `xcodebuild -version` with the owner's, and run the built app once from the artifact.
 3. **The whole release on GitHub Actions.** *Removes the Mac from the release: no local build, no local bump, no wait at the Mac.*
    - The owner creates the two environments and the two secrets (about 10 minutes, once).
@@ -274,10 +275,6 @@ What stays manual:
 - ADR 0010 stays true: the key is added only by the release build. Where the key is kept changes.
 - `AGENTS.md` says "the script releases `origin/main` only, from a clean working tree" and names `release.sh` and `finish-release.sh`. Those lines change in step 3.
 
-## Open questions for the owner
-
-1. **CI as a rule.** Once CI exists, should a pull request need green checks before it can merge? (You could still bypass it as admin.)
-
 ## Decided by the owner
 
 - The workflow, started by the `release` skill with a dry run first, owns the version (2026-12-17).
@@ -286,6 +283,7 @@ What stays manual:
 - Every release waits for his approval before it is published (2026-12-21).
 - The PostHog key and his token are stored as GitHub environment secrets, behind his approval (2026-12-21).
 - Mac-only and Windows-only releases stay as options that need his OK (2026-12-21).
+- CI must be green before a pull request can merge: a required status check in the ruleset on `main`, which he can still bypass as admin (2026-12-21).
 
 ## Calls made in this spec
 
