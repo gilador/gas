@@ -276,16 +276,16 @@ What stays manual:
 
 ## Open questions for the owner
 
-1. **One approval or two?** Do you want the approval before publishing (recommended at least for the first releases: it is the only moment to try the files GitHub built, and publishing cannot be undone), or is the yes after the dry run enough and the pipeline publishes by itself when all 5 files pass?
-2. **Secrets on GitHub.** Approach 1 puts the PostHog key, and one token of yours that can push to `main` and to the tap repo, into GitHub environments, behind your approval. OK?
-3. **One-app releases.** Keep `only: mac` and `only: windows` as options you must OK (recommended), or drop them so that every release has both apps, always?
-4. **CI as a rule.** Once CI exists, should a pull request need green checks before it can merge? (You could still bypass it as admin.)
+1. **CI as a rule.** Once CI exists, should a pull request need green checks before it can merge? (You could still bypass it as admin.)
 
 ## Decided by the owner
 
 - The workflow, started by the `release` skill with a dry run first, owns the version (2026-12-17).
 - The workflow pushes the bump commit to `main`, with a stored token, after his approval (option A, 2026-12-21).
 - All the way to approach 1: both apps built and published by GitHub Actions, through migration steps 1 to 4 (2026-12-21).
+- Every release waits for his approval before it is published (2026-12-21).
+- The PostHog key and his token are stored as GitHub environment secrets, behind his approval (2026-12-21).
+- Mac-only and Windows-only releases stay as options that need his OK (2026-12-21).
 
 ## Calls made in this spec
 
