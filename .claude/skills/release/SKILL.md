@@ -13,17 +13,17 @@ GitHub builds both apps in one workflow, `release.yml`. Nothing is built on this
 export GH_TOKEN="$(gh auth token --user gilador)"
 ```
 
-**Set up once (the owner, in the repo settings):** two environments. `release-build`: branch `main` only, no reviewer, secret `GAS_POSTHOG_KEY`. `release`: branch `main` only, the owner as required reviewer, secret `RELEASE_TOKEN` (a token of the owner's for `gilador/gas` and `gilador/homebrew-tap`, Contents read and write, nothing else). Never ask for, read or print a secret value. If a run says an environment or secret is missing, tell the owner.
+**Set up once (the owner, in the repo settings):** two environments. `release-build`: branch `main` only, no reviewer, secret `GAS_POSTHOG_KEY`. `release`: branch `main` only, the owner as required reviewer with "Prevent self-review" off, secret `RELEASE_TOKEN` (a token of the owner's for `gilador/gas` and `gilador/homebrew-tap`, Contents read and write, nothing else). Never ask for, read or print a secret value. If a run says an environment or secret is missing, tell the owner.
 
-1. **Dry run.** Record the time (10 seconds early, for clock skew), start the run, and find it:
+1. **Dry run.** Record the newest run id, start the run, and find the new one:
 
    ```bash
-   START="$(date -u -v-10S +%Y-%m-%dT%H:%M:%SZ)"
+   BEFORE="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0' --repo gilador/gas)"
    gh workflow run release.yml --repo gilador/gas -f mode=dry-run
-   gh run list --repo gilador/gas --workflow release.yml --event workflow_dispatch --limit 5 --json databaseId,createdAt,status
+   gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0' --repo gilador/gas
    ```
 
-   Repeat the `gh run list` for up to 60 seconds until a run created at or after `START` appears (the newest one if several); its `databaseId` is `<id>`. Then:
+   Repeat the last command for up to 60 seconds until it prints a number larger than `BEFORE`; that is `<id>`. Then:
 
    ```bash
    gh run watch <id> --repo gilador/gas --exit-status
@@ -34,14 +34,13 @@ export GH_TOKEN="$(gh auth token --user gilador)"
 
 2. **Confirm.** Compare `xcodebuild -version` on this Mac with `XCODE_VERSION` in `.github/workflows/release.yml`, and say so if they differ. Show the user `plan.env` (version, build, commit) and `notes.md`. Tell them the version, the commit and the commits since the last release. Wait for a yes.
 
-3. **Release run.** Start it with the commit from `plan.env` and the same options as the dry run (`version`, `notes_since`, `no_whats_new`, `only`: the plan checks again), found as in step 1:
+3. **Release run.** Start it with the commit from `plan.env` and the same options as the dry run (`version`, `notes_since`, `no_whats_new`, `only`: the plan checks again), found as in step 1 (record `BEFORE` first, then wait for a larger id):
 
    ```bash
-   START="$(date -u -v-10S +%Y-%m-%dT%H:%M:%SZ)"
    gh workflow run release.yml --repo gilador/gas -f mode=release -f commit=<commit from plan.env> [the same -f options]
    ```
 
-   It plans again, builds both apps, checks the files and makes a draft release, then waits for approval. Never use `gh run watch` for that wait: a run waiting for approval never ends, so it hangs. Poll every 30 seconds until it prints `waiting`:
+   It plans again, builds both apps, checks the files and makes a draft release, then waits for approval. Never use `gh run watch` for that wait: a run waiting for approval never ends, so it hangs. Poll every 30 seconds until it prints `waiting`, for about 30 minutes at most; if it is still not `waiting` then, stop and ask the owner:
 
    ```bash
    gh run view <id> --repo gilador/gas --json status --jq .status
@@ -65,7 +64,7 @@ export GH_TOKEN="$(gh auth token --user gilador)"
    gh api repos/gilador/gas/releases/latest --jq '[.tag_name, .draft, ([.assets[].name] | sort)]'
    ```
 
-   The tag must be the new version and `draft` false, with 5 assets: `gas-<version>.dmg`, `gas-<version>.pkg`, `gas-<version>.pkg.sha256`, `gas-<version>-windows-x64.exe`, `gas-<version>-windows-x64.exe.sha256`. (Don't use unauthenticated `curl` on the API; it hits rate limits.) For an `only` release: `only: mac` has the 3 Mac files and updates Homebrew; `only: windows` has the 2 Windows files, is not the latest and does not touch Homebrew.
+   The tag must be the new version and `draft` false, with 5 assets: `gas-<version>.dmg`, `gas-<version>.pkg`, `gas-<version>.pkg.sha256`, `gas-<version>-windows-x64.exe`, `gas-<version>-windows-x64.exe.sha256`. (Don't use unauthenticated `curl` on the API; it hits rate limits.) For an `only` release: `only: mac` has the 3 Mac files and updates Homebrew. For `only: windows`, `releases/latest` stays the previous version, so check `gh api repos/gilador/gas/releases/tags/v<version> --jq '[.draft, ([.assets[].name] | sort)]'` instead (`draft` false, the 2 Windows files) and that `gh api repos/gilador/gas/releases/latest --jq .tag_name` is still the previous version; it does not touch Homebrew.
 
    The Homebrew cask points at it:
 
