@@ -1,5 +1,4 @@
 #!/bin/bash
-# Runs every test_* function of scripts/tests/test-*.sh, each in its own subshell.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -9,7 +8,13 @@ FAILED=0
 
 for FILE in "$HERE"/test-*.sh; do
   [ -f "$FILE" ] || continue
-  FUNCS=$(bash -c 'source "$1"; declare -F' _ "$FILE" 2>/dev/null | awk '{print $3}' | grep '^test_' || true)
+  if ! LISTING=$(bash -c 'source "$1" && declare -F' _ "$FILE" 2>&1); then
+    echo "FAIL $(basename "$FILE" .sh): cannot be loaded"
+    printf '%s\n' "$LISTING"
+    FAILED=$((FAILED + 1))
+    continue
+  fi
+  FUNCS=$(printf '%s\n' "$LISTING" | awk '{print $3}' | grep '^test_' || true)
   for FN in $FUNCS; do
     NAME="$(basename "$FILE" .sh)/$FN"
     case "$NAME" in *"$FILTER"*) ;; *) continue ;; esac
@@ -40,4 +45,4 @@ for FILE in "$HERE"/test-*.sh; do
 done
 
 echo "$PASS passed, $FAILED failed"
-[ $FAILED -eq 0 ]
+[ $((PASS + FAILED)) -gt 0 ] && [ $FAILED -eq 0 ]

@@ -1,5 +1,4 @@
 #!/bin/bash
-# Test helpers; sourced by run.sh and the test files.
 
 LAST_ERR=""
 
@@ -59,4 +58,12 @@ new_origin() {
   git init -q --bare -b main "$origin"
   git remote add origin "$origin"
   git push -q origin main
+}
+
+sha256_of() {
+  if command -v shasum >/dev/null 2>&1; then
+    shasum -a 256 "$1" | cut -d' ' -f1
+  else
+    sha256sum "$1" | cut -d' ' -f1
+  fi
 }

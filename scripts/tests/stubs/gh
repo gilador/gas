@@ -1,5 +1,4 @@
 #!/bin/bash
 echo "$*" >> "$GH_LOG"
-# shellcheck disable=SC1090
 source "$GH_HANDLER"
 gh_handle "$@"

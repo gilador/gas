@@ -1,5 +1,4 @@
 #!/bin/bash
-# Fails unless <dir> holds exactly the expected release files and each .sha256 matches its file.
 set -euo pipefail
 
 fail() { echo "check-release-files.sh: $*" >&2; exit 1; }
@@ -45,8 +44,8 @@ for NAME in $EXPECTED; do
   case "$NAME" in
     *.sha256)
       TARGET="${NAME%.sha256}"
-      LINE=$(head -1 "$DIR/$NAME")
-      WANT_HASH="${LINE%% *}"
+      LINE=$(head -1 "$DIR/$NAME" | tr -d '\r')
+      WANT_HASH=$(printf '%s' "${LINE%% *}" | tr 'A-F' 'a-f')
       WANT_NAME="${LINE##* }"
       WANT_NAME="${WANT_NAME#\*}"
       [ "$WANT_NAME" = "$TARGET" ] || fail "$NAME names $WANT_NAME, not $TARGET"
