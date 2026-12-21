@@ -64,6 +64,23 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Check the actor is an admin
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$ACTOR" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "the actor is not a user name" >&2
+            exit 1
+          fi
+          permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)" || {
+            echo "cannot read the permission of $ACTOR" >&2
+            exit 1
+          }
+          if [ "$permission" != admin ]; then
+            echo "$ACTOR is not an admin, only admins release" >&2
+            exit 1
+          fi
       - name: Check the tag
         run: |
           if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then

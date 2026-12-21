@@ -2,24 +2,29 @@
 # Pushes the version bump to main, publishes the draft release and updates Homebrew.
 set -euo pipefail
 
+ORIG_PWD="$PWD"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 export GAS_ROOT="${GAS_ROOT:-$(cd "$HERE/.." && pwd)}"
 cd "$GAS_ROOT"
 
 fail() { echo "publish-release.sh: $*" >&2; exit 1; }
 
-ONLY=""
+ONLY="" SUMS=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --only)
       [ $# -ge 2 ] || fail "--only needs a value"
       ONLY=$2
       shift 2 ;;
+    --expect-sums)
+      [ $# -ge 2 ] || fail "--expect-sums needs a file"
+      SUMS=$2
+      shift 2 ;;
     -*) fail "unknown option '$1'" ;;
     *) break ;;
   esac
 done
-[ $# -eq 3 ] || fail "usage: publish-release.sh [--only mac|windows] <version> <build> <commit>"
+[ $# -eq 3 ] || fail "usage: publish-release.sh [--only mac|windows] [--expect-sums <file>] <version> <build> <commit>"
 VERSION=$1
 BUILD=$2
 COMMIT=$3
@@ -76,6 +81,22 @@ gh release download "$TAG" --repo "$GAS_REPO" --dir "$TMPS/assets" >/dev/null ||
 ONLY_ARGS=()
 [ -z "$ONLY" ] || ONLY_ARGS=(--only "$ONLY")
 "$HERE/check-release-files.sh" ${ONLY_ARGS[@]+"${ONLY_ARGS[@]}"} "$TMPS/assets" "$VERSION" || fail "the files of $TAG are wrong"
+
+if [ -n "$SUMS" ]; then
+  case "$SUMS" in /*) ;; *) SUMS="$ORIG_PWD/$SUMS" ;; esac
+  [ -f "$SUMS" ] || fail "$SUMS is not a file"
+  RE_SUM_LINE='^[0-9a-f]{64}  [A-Za-z0-9._-]+$'
+  [ -s "$SUMS" ] || fail "the sums file is empty"
+  while IFS= read -r LINE || [ -n "$LINE" ]; do
+    [[ $LINE =~ $RE_SUM_LINE ]] || fail "the sums file has a line that is not '<sha256>  <name>'"
+  done < "$SUMS"
+  HAVE=$(cd "$TMPS/assets" && for F in *; do
+    if command -v shasum >/dev/null 2>&1; then H=$(shasum -a 256 "$F" | cut -d' ' -f1); else H=$(sha256sum "$F" | cut -d' ' -f1); fi
+    printf '%s  %s\n' "$H" "$F"
+  done | LC_ALL=C sort)
+  WANT=$(LC_ALL=C sort "$SUMS")
+  [ "$HAVE" = "$WANT" ] || fail "the files of $TAG are not the files that were built"
+fi
 
 git worktree add -q --detach "$WT" "$COMMIT" || fail "cannot check out ${COMMIT:0:7}"
 GAS_ROOT="$WT" "$HERE/set-version.sh" "$VERSION" "$BUILD" || fail "cannot set the version"

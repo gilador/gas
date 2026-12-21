@@ -52,7 +52,6 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
-      actions: read
       checks: read
     defaults:
       run:
@@ -222,9 +221,26 @@ jobs:
       ONLY: ${{ inputs.only }}
       GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Check the actor is an admin
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$ACTOR" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "the actor is not a user name" >&2
+            exit 1
+          fi
+          permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)" || {
+            echo "cannot read the permission of $ACTOR" >&2
+            exit 1
+          }
+          if [ "$permission" != admin ]; then
+            echo "$ACTOR is not an admin, only admins release" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: ${{ needs.plan.outputs.commit }}
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: inputs.only != 'windows'
@@ -245,6 +261,21 @@ jobs:
           args=()
           [ -z "$ONLY" ] || args+=(--only "$ONLY")
           scripts/check-release-files.sh "${args[@]}" files "$VERSION"
+      - name: Write the checksums
+        run: |
+          (cd files && for f in *; do printf '%s  %s\n' "$(sha256sum "$f" | cut -d' ' -f1)" "$f"; done | LC_ALL=C sort) > SHA256SUMS
+          {
+            echo '### Checksums'
+            echo '```'
+            cat SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-sums
+          path: SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
       - name: Try the Homebrew update
         if: inputs.build_only
         run: |
@@ -274,22 +305,47 @@ jobs:
       BUILD: ${{ needs.plan.outputs.build }}
       COMMIT: ${{ needs.plan.outputs.commit }}
       ONLY: ${{ inputs.only }}
-      GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
       GAS_REPO: ${{ github.repository }}
       GAS_BUMP_NAME: ${{ github.actor }}
       GAS_BUMP_EMAIL: ${{ github.actor_id }}+${{ github.actor }}@users.noreply.github.com
     steps:
+      - name: Check the actor is an admin
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$ACTOR" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "the actor is not a user name" >&2
+            exit 1
+          fi
+          permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)" || {
+            echo "cannot read the permission of $ACTOR" >&2
+            exit 1
+          }
+          if [ "$permission" != admin ]; then
+            echo "$ACTOR is not an admin, only admins release" >&2
+            exit 1
+          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
-          token: ${{ secrets.RELEASE_TOKEN }}
+          ref: ${{ needs.plan.outputs.commit }}
           fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-sums
+          path: sums
       - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
         run: |
+          gh auth setup-git
           args=()
           [ -z "$ONLY" ] || args+=(--only "$ONLY")
-          scripts/publish-release.sh "${args[@]}" "$VERSION" "$BUILD" "$COMMIT"
+          scripts/publish-release.sh "${args[@]}" --expect-sums sums/SHA256SUMS "$VERSION" "$BUILD" "$COMMIT"
       - name: Link the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           url="$(gh release view "v$VERSION" --repo "$GAS_REPO" --json url --jq .url)"
           echo "Release: $url" >> "$GITHUB_STEP_SUMMARY"

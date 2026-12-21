@@ -347,3 +347,55 @@ test_rejects_a_four_part_version() {
   assert_fails "$PUBLISH" 1.0.42.1 46 "$COMMIT"
   assert_contains "$LAST_ERR" "version must look like"
 }
+
+make_sums() {
+  (cd "$ASSETS" && for f in *; do printf '%s  %s\n' "$(sha256_of "$f")" "$f"; done | LC_ALL=C sort) > "$TEST_TMP/SHA256SUMS"
+}
+
+test_matching_sums_publish() {
+  setup
+  make_sums
+  "$PUBLISH" --expect-sums "$TEST_TMP/SHA256SUMS" 1.0.42 46 "$COMMIT" >/dev/null
+  assert_eq "$(origin_main_log | grep -c '^release:')" "1"
+}
+
+test_a_changed_byte_stops_before_pushing() {
+  setup
+  make_sums
+  printf 'dmg bytez' > "$ASSETS/gas-1.0.42.dmg"
+  local before
+  before=$(git --git-dir="$ORIGIN" rev-parse main)
+  assert_fails "$PUBLISH" --expect-sums "$TEST_TMP/SHA256SUMS" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not the files that were built"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse main)" "$before"
+}
+
+test_an_extra_sums_line_stops() {
+  setup
+  make_sums
+  printf '%s  gas-1.0.42-extra.zip\n' "$(printf a%.0s $(seq 64))" >> "$TEST_TMP/SHA256SUMS"
+  local before
+  before=$(git --git-dir="$ORIGIN" rev-parse main)
+  assert_fails "$PUBLISH" --expect-sums "$TEST_TMP/SHA256SUMS" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not the files that were built"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse main)" "$before"
+}
+
+test_a_missing_sums_line_stops() {
+  setup
+  make_sums
+  grep -v 'windows-x64.exe$' "$TEST_TMP/SHA256SUMS" > "$TEST_TMP/short"
+  local before
+  before=$(git --git-dir="$ORIGIN" rev-parse main)
+  assert_fails "$PUBLISH" --expect-sums "$TEST_TMP/short" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not the files that were built"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse main)" "$before"
+}
+
+test_a_malformed_sums_line_stops() {
+  setup
+  make_sums
+  echo "garbage" >> "$TEST_TMP/SHA256SUMS"
+  assert_fails "$PUBLISH" --expect-sums "$TEST_TMP/SHA256SUMS" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "not '<sha256>  <name>'"
+}
