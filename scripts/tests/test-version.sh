@@ -14,7 +14,8 @@ test_set_version_changes_only_version_lines() {
 
 test_set_version_refuses_a_bad_version() {
   new_repo 1.0.41 45
-  assert_fails "$SET" 1.0 x
+  assert_fails "$SET" abc 46
+  assert_fails "$SET" 1.0.42 x
   assert_fails "$SET" 1.0.42 0
   assert_fails "$SET" 1 46
   assert_eq "$(git status --porcelain)" ""
