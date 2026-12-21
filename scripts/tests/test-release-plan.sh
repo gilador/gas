@@ -99,6 +99,13 @@ test_refuses_while_a_draft_waits() {
   assert_contains "$LAST_ERR" "draft"
 }
 
+test_refuses_when_a_draft_is_on_a_later_page() {
+  setup
+  export DRAFTS=$'0\n0\n1'
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "draft"
+}
+
 test_refuses_with_no_new_commits() {
   setup
   git tag -d v1.0.41 >/dev/null

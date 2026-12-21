@@ -36,7 +36,7 @@ on:
         default: false
 
 concurrency:
-  group: release
+  group: release-${{ inputs.mode }}
   cancel-in-progress: false
 
 permissions:
@@ -48,6 +48,7 @@ env:
 
 jobs:
   plan:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -274,6 +275,7 @@ jobs:
         with:
           name: release-sums
           path: SHA256SUMS
+          overwrite: true
           if-no-files-found: error
           retention-days: 1
       - name: Try the Homebrew update
@@ -283,6 +285,18 @@ jobs:
             mkdir -p dist
             cp "files/gas-$VERSION.dmg" dist/
             scripts/mac/update-tap.sh --dry-run "$VERSION"
+          fi
+      - name: Check no draft is waiting
+        if: ${{ !inputs.build_only }}
+        run: |
+          pages="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '[.[] | select(.draft)] | length')" || {
+            echo "cannot list the releases" >&2
+            exit 1
+          }
+          drafts="$(printf '%s\n' "$pages" | awk '{n += $1} END {print n + 0}')"
+          if [ "$drafts" != 0 ]; then
+            echo "a draft release is waiting, finish or delete it first" >&2
+            exit 1
           fi
       - name: Create the draft release
         if: ${{ !inputs.build_only }}

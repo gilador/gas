@@ -123,7 +123,8 @@ case "$ANSWER" in
   *) fail "cannot check for a release of v$V, try again" ;;
 esac
 
-DRAFTS=$(gh api "repos/$GAS_REPO/releases" --jq '[.[] | select(.draft)] | length') || fail "cannot list the releases"
+PAGES=$(gh api --paginate "repos/$GAS_REPO/releases" --jq '[.[] | select(.draft)] | length') || fail "cannot list the releases"
+DRAFTS=$(printf '%s\n' "$PAGES" | awk '{n += $1} END {print n + 0}')
 [ "$DRAFTS" = 0 ] || fail "a draft release is waiting, finish or delete it first"
 
 mkdir -p "$OUT"
