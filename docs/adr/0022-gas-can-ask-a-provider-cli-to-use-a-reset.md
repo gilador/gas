@@ -22,6 +22,15 @@ gas may ask a provider's own CLI to use a limit reset, under these rules:
 7. **Unknown is said as unknown.** After a timeout gas does not claim success or failure; it refreshes usage and shows what the provider reports.
 8. The path gets a security review before it ships, as a new provider does.
 
+### Which providers
+
+Resets are optional for a provider. Not every provider gives them.
+
+- A provider without resets shows nothing new, on the panel and in the menu.
+- A new provider is checked for resets before it ships, in the same review as ADR 0004: does it give resets, and can gas read the count from data it already fetches?
+- A readable count goes into the shared reset summary, so the panel, the menu and the notification work without new UI for that provider.
+- `Use reset` is offered only when the provider's own CLI has a documented way to redeem, under rules 1 to 8. Without one, gas shows the count and sends the user to the provider's page.
+
 Reading stays as ADR 0004 says. This record adds one narrow way to act; it does not loosen the read-only rule for credential stores or allow gas to call write endpoints.
 
 ## Consequences
