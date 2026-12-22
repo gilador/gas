@@ -54,7 +54,7 @@ public final class ResetCenter: @unchecked Sendable {
 
     private enum Attempt {
         case running
-        case ended(at: Date)
+        case ended(at: Date, account: String, undecided: Bool)
     }
 
     private struct Details {
@@ -80,8 +80,6 @@ public final class ResetCenter: @unchecked Sendable {
         var reading: Task<Void, Never>?
         var arrival: Shown<String?>?
         var attempt: Attempt?
-        var unclear = false
-        var keyTag: String?
         var result: Shown<ResetResult>?
     }
 
@@ -100,6 +98,9 @@ public final class ResetCenter: @unchecked Sendable {
         self.store = store
         self.clock = clock
         self.makeClient = makeClient
+        for provider in ProviderID.allCases {
+            if let mark = store.newMark(provider) { entries[provider] = Entry(arrival: Shown(value: mark.account)) }
+        }
     }
 
     public func state(for snapshot: UsageSnapshot) -> ResetState {
@@ -119,7 +120,10 @@ public final class ResetCenter: @unchecked Sendable {
         guard snapshot.status == .ok, let resets = snapshot.resets else { return }
         update(snapshot.provider) { entry in
             entry.latest = resets
-            if let arrival = entry.arrival, resets.available < 1 || arrival.value != resets.accountTag { entry.arrival = nil }
+            if let arrival = entry.arrival, resets.available < 1 || arrival.value != resets.accountTag {
+                entry.arrival = nil
+                store.clearNewMark(snapshot.provider)
+            }
             settle(&entry, snapshot, resets)
         }
         onChange?()
@@ -135,7 +139,7 @@ public final class ResetCenter: @unchecked Sendable {
             outcome = await client.consume(idempotencyKey: key, expectedAccountTag: attempt.accountTag,
                                            timeout: CodexResetClient.consumeTimeLimit)
         }
-        let needsRefresh = end(outcome, provider, reusedKey: attempt.reusedKey)
+        let needsRefresh = end(outcome, provider, account: attempt.accountTag, reusedKey: attempt.reusedKey)
         onChange?()
         return ResetUse(outcome: outcome, needsRefresh: needsRefresh)
     }
@@ -148,10 +152,16 @@ public final class ResetCenter: @unchecked Sendable {
 
     /// Reads the date first, then marks the reset as new; nil when it is gone by then.
     public func announce(_ arrival: ResetArrival, in snapshot: UsageSnapshot) async -> ResetNotice? {
-        await readDetails(for: snapshot)
         guard let resets = snapshot.resets else { return nil }
+        // Saved before the date is read: gas can quit meanwhile, and the arrival is not noticed twice.
+        store.markNew(arrival.provider, account: resets.accountTag)
+        await readDetails(for: snapshot)
         let items = update(arrival.provider) { entry -> [ResetItem]? in
-            if let latest = entry.latest, latest.available < 1 || latest.accountTag != resets.accountTag { return nil }
+            if let latest = entry.latest, latest.available < 1 || latest.accountTag != resets.accountTag {
+                store.clearNewMark(arrival.provider)
+                return nil
+            }
+            store.markNew(arrival.provider, account: resets.accountTag)
             entry.arrival = Shown(value: resets.accountTag)
             return Self.merge(entry.details, into: resets).items
         }
@@ -163,11 +173,12 @@ public final class ResetCenter: @unchecked Sendable {
     /// Ends the glow; "New: " and a result line stay for this opening and are gone at the next one.
     public func menuOpened() {
         locked {
-            entries = entries.mapValues { entry in
-                var entry = entry
+            for provider in entries.keys {
+                guard var entry = entries[provider] else { continue }
+                if entry.arrival != nil { store.clearNewMark(provider) }
                 entry.arrival = Self.opened(entry.arrival)
                 entry.result = Self.opened(entry.result)
-                return entry
+                entries[provider] = entry
             }
         }
         onChange?()
@@ -196,53 +207,40 @@ public final class ResetCenter: @unchecked Sendable {
         update(snapshot.provider) { entry in
             guard button(entry, snapshot) == .ready, let resets = snapshot.resets, let tag = resets.accountTag else { return nil }
             entry.attempt = .running
-            entry.unclear = false
-            entry.keyTag = tag
             entry.result = nil
-            let reused = store.pendingAvailable(snapshot.provider) != nil
-            return (store.begin(snapshot.provider, available: resets.available), tag, reused)
+            let reused = store.pendingAvailable(snapshot.provider, account: tag) != nil
+            return (store.begin(snapshot.provider, account: tag, available: resets.available), tag, reused)
         }
     }
 
-    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, reusedKey: Bool) -> Bool {
+    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, account: String, reusedKey: Bool) -> Bool {
         update(provider) { entry in
             // The key of an earlier unclear attempt outlives a failure, because that attempt may have gone through.
             let undecided = outcome == .unconfirmed || (outcome == .failed && reusedKey)
-            if !undecided { forgetKey(&entry, provider) }
+            if !undecided { store.finish(provider, account: account) }
             let needsRefresh = undecided || (outcome != .failed && outcome != .nothingToReset)
             // Data fetched while the CLI worked can still hold the count from before the reset.
-            entry.attempt = needsRefresh ? .ended(at: clock()) : nil
-            entry.unclear = undecided
+            entry.attempt = needsRefresh ? .ended(at: clock(), account: account, undecided: undecided) : nil
             entry.result = Shown(value: ResetText.result(outcome, for: provider))
             return needsRefresh
         }
     }
 
     private func settle(_ entry: inout Entry, _ snapshot: UsageSnapshot, _ resets: ResetSummary) {
+        guard let account = resets.accountTag else { return }
+        var unclear = false
         switch entry.attempt {
         case .running: return
-        case .ended(let end) where snapshot.fetchedAt <= end: return
+        case .ended(let end, _, _) where snapshot.fetchedAt <= end: return
+        case .ended(_, account, let undecided): unclear = undecided
+        case .ended(_, _, true): entry.result = nil
         default: break
         }
-        if let tag = entry.keyTag, tag != resets.accountTag {
-            guard resets.accountTag != nil else { return }
-            entry.attempt = nil
-            if entry.unclear { entry.result = nil }
-            entry.unclear = false
-            return
-        }
         entry.attempt = nil
-        if let pending = store.pendingAvailable(snapshot.provider) {
-            let used = resets.available < pending
-            if used { forgetKey(&entry, snapshot.provider) }
-            if entry.unclear { entry.result = Shown(value: ResetText.result(used ? .reset : .failed, for: snapshot.provider)) }
-        }
-        entry.unclear = false
-    }
-
-    private func forgetKey(_ entry: inout Entry, _ provider: ProviderID) {
-        store.finish(provider)
-        entry.keyTag = nil
+        guard let pending = store.pendingAvailable(snapshot.provider, account: account) else { return }
+        let used = resets.available < pending
+        if used { store.finish(snapshot.provider, account: account) }
+        if unclear { entry.result = Shown(value: ResetText.result(used ? .reset : .failed, for: snapshot.provider)) }
     }
 
     private func startReading(_ snapshot: UsageSnapshot) -> Task<Void, Never>? {

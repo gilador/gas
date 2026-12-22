@@ -307,64 +307,93 @@ final class ResetAttemptStoreTests: XCTestCase {
 
     func testKeyStaysUntilFinish() throws {
         let store = ResetAttemptStore(fileURL: url)
-        let first = try XCTUnwrap(store.begin(.openai, available: 1))
-        XCTAssertEqual(store.begin(.openai, available: 1), first)
-        XCTAssertNotEqual(store.begin(.claude, available: 1), first)
-        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, available: 1), first)
-        store.finish(.openai)
-        XCTAssertNotEqual(ResetAttemptStore(fileURL: url).begin(.openai, available: 1), first)
-        XCTAssertNotEqual(store.begin(.openai, available: 1), first)
+        let first = try XCTUnwrap(store.begin(.openai, account: "a", available: 1))
+        XCTAssertEqual(store.begin(.openai, account: "a", available: 1), first)
+        XCTAssertNotEqual(store.begin(.claude, account: "a", available: 1), first)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1), first)
+        store.finish(.openai, account: "a")
+        XCTAssertNotEqual(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1), first)
+        XCTAssertNotEqual(store.begin(.openai, account: "a", available: 1), first)
     }
 
     func testPendingAvailableIsTheCountOfTheFirstBegin() {
         let store = ResetAttemptStore(fileURL: url)
-        XCTAssertNil(store.pendingAvailable(.openai))
-        _ = store.begin(.openai, available: 2)
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
-        XCTAssertNil(store.pendingAvailable(.claude))
-        _ = store.begin(.openai, available: 5)
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
-        XCTAssertEqual(ResetAttemptStore(fileURL: url).pendingAvailable(.openai), 2)
-        store.finish(.openai)
-        XCTAssertNil(store.pendingAvailable(.openai))
-        XCTAssertNil(ResetAttemptStore(fileURL: url).pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+        _ = store.begin(.openai, account: "a", available: 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+        XCTAssertNil(store.pendingAvailable(.claude, account: "a"))
+        _ = store.begin(.openai, account: "a", available: 5)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).pendingAvailable(.openai, account: "a"), 2)
+        store.finish(.openai, account: "a")
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+        XCTAssertNil(ResetAttemptStore(fileURL: url).pendingAvailable(.openai, account: "a"))
+    }
+
+    func testEachAccountHasItsOwnAttempt() throws {
+        let store = ResetAttemptStore(fileURL: url)
+        let first = try XCTUnwrap(store.begin(.openai, account: "a", available: 2))
+        let second = try XCTUnwrap(store.begin(.openai, account: "b", available: 1))
+        XCTAssertNotEqual(first, second)
+        store.finish(.openai, account: "b")
+        let restarted = ResetAttemptStore(fileURL: url)
+        XCTAssertEqual(restarted.pendingAvailable(.openai, account: "a"), 2)
+        XCTAssertNil(restarted.pendingAvailable(.openai, account: "b"))
+        XCTAssertEqual(restarted.begin(.openai, account: "a", available: 1), first)
+    }
+
+    func testNewMarkIsSavedUntilCleared() {
+        let store = ResetAttemptStore(fileURL: url)
+        XCTAssertNil(store.newMark(.openai))
+        store.markNew(.openai, account: "a")
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).newMark(.openai), ResetMark(account: "a"))
+        XCTAssertNil(store.newMark(.claude))
+        store.clearNewMark(.openai)
+        XCTAssertNil(ResetAttemptStore(fileURL: url).newMark(.openai))
+    }
+
+    func testOldFormatLoadsEmpty() throws {
+        try #"{"openai":{"key":"11111111-2222-3333-4444-555555555555","available":2}}"#
+            .write(to: url, atomically: true, encoding: .utf8)
+        let key = ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1)
+        XCTAssertNotEqual(key, UUID(uuidString: "11111111-2222-3333-4444-555555555555"))
     }
 
     func testFileHoldsOnlyTheKeyAndTheCount() throws {
-        let key = try XCTUnwrap(ResetAttemptStore(fileURL: url).begin(.openai, available: 2))
+        let key = try XCTUnwrap(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 2))
         let saved = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? NSDictionary
-        XCTAssertEqual(saved, ["openai": ["key": key.uuidString, "available": 2]])
+        XCTAssertEqual(saved, ["attempts": ["openai#a": ["key": key.uuidString, "available": 2]], "new": [:]])
     }
 
     func testCorruptFileLoadsEmpty() throws {
-        for text in ["not json", #"{"openai":{"key":"not a uuid","available":1}}"#] {
+        for text in ["not json", #"{"attempts":{"openai#a":{"key":"not a uuid","available":1}},"new":{}}"#] {
             try text.write(to: url, atomically: true, encoding: .utf8)
             let store = ResetAttemptStore(fileURL: url)
-            XCTAssertNil(store.pendingAvailable(.openai))
-            let key = try XCTUnwrap(store.begin(.openai, available: 1))
-            XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, available: 1), key)
+            XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+            let key = try XCTUnwrap(store.begin(.openai, account: "a", available: 1))
+            XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1), key)
         }
     }
 
     func testMissingFolderIsCreated() throws {
         let nested = url.appendingPathComponent("a/reset-attempts.json")
-        let key = try XCTUnwrap(ResetAttemptStore(fileURL: nested).begin(.openai, available: 1))
-        XCTAssertEqual(ResetAttemptStore(fileURL: nested).begin(.openai, available: 1), key)
+        let key = try XCTUnwrap(ResetAttemptStore(fileURL: nested).begin(.openai, account: "a", available: 1))
+        XCTAssertEqual(ResetAttemptStore(fileURL: nested).begin(.openai, account: "a", available: 1), key)
     }
 
     func testKeyThatCannotBeSavedIsNotGiven() throws {
         try Data().write(to: url)
         let store = ResetAttemptStore(fileURL: url.appendingPathComponent("reset-attempts.json"))
-        XCTAssertNil(store.begin(.openai, available: 1))
-        XCTAssertNil(store.pendingAvailable(.openai))
-        XCTAssertNil(store.begin(.openai, available: 1))
+        XCTAssertNil(store.begin(.openai, account: "a", available: 1))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+        XCTAssertNil(store.begin(.openai, account: "a", available: 1))
     }
 
     func testWithoutAFileTheKeyStaysInMemory() throws {
         let store = ResetAttemptStore(fileURL: nil)
-        let key = try XCTUnwrap(store.begin(.openai, available: 1))
-        XCTAssertEqual(store.begin(.openai, available: 1), key)
-        store.finish(.openai)
-        XCTAssertNotEqual(store.begin(.openai, available: 1), key)
+        let key = try XCTUnwrap(store.begin(.openai, account: "a", available: 1))
+        XCTAssertEqual(store.begin(.openai, account: "a", available: 1), key)
+        store.finish(.openai, account: "a")
+        XCTAssertNotEqual(store.begin(.openai, account: "a", available: 1), key)
     }
 }

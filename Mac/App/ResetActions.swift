@@ -105,8 +105,8 @@ final class ResetActions: ObservableObject {
 #if DEBUG
 /// Stands in for Codex and its CLI, so the whole flow can be seen without spending a reset.
 private final class ResetDemo: ResetClient, @unchecked Sendable {
-    static let current = ProcessInfo.processInfo.environment["GAS_DEBUG_RESETS"].flatMap { Int($0) }
-        .flatMap { (1...2).contains($0) ? ResetDemo(count: $0) : nil }
+    // Any value means the demo, so a typo never reaches the real CLI.
+    static let current = ProcessInfo.processInfo.environment["GAS_DEBUG_RESETS"].map { ResetDemo(count: $0 == "2" ? 2 : 1) }
 
     private let lock = NSLock()
     private let expiry = Date().addingTimeInterval(4 * 86400)

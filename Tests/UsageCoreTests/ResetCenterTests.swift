@@ -131,7 +131,7 @@ final class ResetCenterTests: XCTestCase {
             XCTAssertNil(outcome)
         }
         XCTAssertEqual(cli.madeCount, 0)
-        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
     }
 
     // MARK: one attempt
@@ -183,7 +183,7 @@ final class ResetCenterTests: XCTestCase {
             cli.answer(outcome)
             let reading = fresh(1)
             _ = await center.use(reading)
-            XCTAssertNil(store.pendingAvailable(.openai), "\(outcome)")
+            XCTAssertNil(store.pendingAvailable(.openai, account: "a"), "\(outcome)")
             XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai))
         }
         XCTAssertEqual(Set(cli.keys).count, 5)
@@ -194,7 +194,7 @@ final class ResetCenterTests: XCTestCase {
         let reading = fresh(1)
         let outcome = await center.use(reading)
         XCTAssertEqual(outcome, ResetUse(outcome: .failed, needsRefresh: false))
-        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
         XCTAssertEqual(center.state(for: reading).result?.pageURL, ResetText.codexUsagePage)
     }
 
@@ -235,16 +235,16 @@ final class ResetCenterTests: XCTestCase {
     func testAFailureWithAnEarlierKeyLetsTheFreshCountDecide() async {
         for (after, verdict) in [(0, ResetOutcome.reset), (1, .failed)] {
             let store = ResetAttemptStore(fileURL: nil)
-            _ = store.begin(.openai, available: 1)
+            _ = store.begin(.openai, account: "a", available: 1)
             center = makeCenter(store)
             cli.answer(.failed)
             let reading = fresh(1)
             let use = await center.use(reading)
             XCTAssertEqual(use, ResetUse(outcome: .failed, needsRefresh: true))
             XCTAssertEqual(button(reading), .checking)
-            XCTAssertEqual(store.pendingAvailable(.openai), 1)
+            XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 1)
             XCTAssertEqual(center.state(for: fresh(after)).result, ResetText.result(verdict, for: .openai))
-            XCTAssertEqual(store.pendingAvailable(.openai), after == 0 ? nil : 1)
+            XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), after == 0 ? nil : 1)
         }
     }
 
@@ -263,9 +263,9 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertEqual(center.state(for: same).result, ResetText.result(.failed, for: .openai))
         XCTAssertEqual(button(same), .ready)
         _ = await center.use(same)
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
         _ = await center.use(fresh(2))
-        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
         XCTAssertEqual(cli.keys.count, 3)
         XCTAssertEqual(Set(cli.keys).count, 1)
     }
@@ -275,7 +275,7 @@ final class ResetCenterTests: XCTestCase {
         _ = await center.use(fresh(1))
         let after = fresh(0)
         XCTAssertEqual(center.state(for: after).result, ResetText.result(.reset, for: .openai))
-        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
     }
 
     func testAFetchDuringAnAttemptNeitherSettlesNorForgetsTheKey() async {
@@ -285,7 +285,7 @@ final class ResetCenterTests: XCTestCase {
         let attempt = Task { await center.use(reading) }
         await cli.waitUntil { cli.keys.count == 1 }
         fresh(0)
-        XCTAssertEqual(store.pendingAvailable(.openai), 1)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 1)
         cli.advance(1)
         cli.release()
         _ = await attempt.value
@@ -298,9 +298,63 @@ final class ResetCenterTests: XCTestCase {
         let other = fresh(1, tag: "b")
         XCTAssertNil(center.state(for: other).result)
         XCTAssertEqual(button(other), .ready)
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
         fresh(1, tag: "b")
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+    }
+
+    func testClickingOnAnotherAccountNeverTouchesTheFirstOnesKey() async {
+        for answer in [ResetOutcome.unconfirmed, .failed] {
+            let store = ResetAttemptStore(fileURL: nil)
+            center = makeCenter(store)
+            let before = cli.keys.count
+            cli.answer(.unconfirmed, .unconfirmed, answer, .unconfirmed)
+            _ = await center.use(fresh(2))
+            _ = await center.use(fresh(1, tag: "b"))
+            fresh(1, tag: "b")
+            _ = await center.use(fresh(1, tag: "b"))
+            let unchanged = fresh(1, tag: "b")
+            XCTAssertEqual(center.state(for: unchanged).result, ResetText.result(.failed, for: .openai))
+            XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+            XCTAssertEqual(store.pendingAvailable(.openai, account: "b"), 1)
+            _ = await center.use(fresh(2))
+            let keys = Array(cli.keys[before...])
+            XCTAssertNotEqual(keys[0], keys[1])
+            XCTAssertEqual(keys[1], keys[2])
+            XCTAssertEqual(keys[3], keys[0], "back on the first account")
+        }
+    }
+
+    func testAFailureOnAnotherAccountIsNotJudgedByTheFirstOnesKey() async {
+        cli.answer(.unconfirmed, .failed)
+        _ = await center.use(fresh(2))
+        let other = fresh(1, tag: "b")
+        let use = await center.use(other)
+        XCTAssertEqual(use, ResetUse(outcome: .failed, needsRefresh: false))
+        XCTAssertEqual(center.state(for: fresh(1, tag: "b")).result, ResetText.result(.failed, for: .openai))
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+        XCTAssertNil(store.pendingAvailable(.openai, account: "b"))
+    }
+
+    func testADefiniteAnswerOnAnotherAccountLeavesTheFirstOnesKey() async {
+        for answer in [ResetOutcome.reset, .alreadyRedeemed, .nothingToReset, .noCredit] {
+            let store = ResetAttemptStore(fileURL: nil)
+            center = makeCenter(store)
+            cli.answer(.unconfirmed, answer)
+            _ = await center.use(fresh(2))
+            _ = await center.use(fresh(1, tag: "b"))
+            fresh(0, tag: "b")
+            XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2, "\(answer)")
+        }
+    }
+
+    func testAfterARestartAnotherAccountsLowerCountSettlesNothing() {
+        _ = store.begin(.openai, account: "a", available: 2)
+        fresh(1, tag: "b")
+        fresh(0, tag: nil)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+        fresh(1)
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
     }
 
     func testDataWithoutAnAccountKeepsAnUnclearAttemptWaiting() async {
@@ -312,18 +366,18 @@ final class ResetCenterTests: XCTestCase {
     }
 
     func testAfterARestartTheFreshCountSettlesAPendingKey() {
-        _ = store.begin(.openai, available: 2)
+        _ = store.begin(.openai, account: "a", available: 2)
         fresh(2)
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
         let lower = fresh(1)
-        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
         XCTAssertNil(center.state(for: lower).result)
     }
 
     func testAFailedFetchSettlesNothing() {
-        _ = store.begin(.openai, available: 2)
+        _ = store.begin(.openai, account: "a", available: 2)
         center.received(snapshot(1, status: .stale(reason: "offline")))
-        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
     }
 
     // MARK: details
@@ -425,6 +479,56 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertFalse(center.state(for: fresh(1)).glows)
         _ = await center.announce(arrival, in: fresh(1))
         XCTAssertFalse(center.state(for: fresh(1, tag: "b")).glows)
+    }
+
+    private func withRestarts(_ body: (() -> ResetCenter) async -> Void) async {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("reset-attempts-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        await body { makeCenter(ResetAttemptStore(fileURL: url)) }
+    }
+
+    func testTheNewMarkSurvivesARestartUntilTheMenuOpens() async {
+        await withRestarts { restart in
+            let first = restart()
+            _ = await first.announce(arrival, in: fresh(1, in: first))
+            let second = restart()
+            for reading in [snapshot(1, tag: nil), fresh(1, in: second)] {
+                XCTAssertTrue(second.state(for: reading).glows)
+                XCTAssertEqual(second.state(for: reading).rowText, "New: 1 reset available")
+            }
+            second.menuOpened()
+            XCTAssertEqual(second.state(for: snapshot(1)).rowText, "New: 1 reset available")
+            let third = restart()
+            XCTAssertFalse(third.state(for: fresh(1, in: third)).glows)
+            XCTAssertEqual(third.state(for: snapshot(1)).rowText, "1 reset available")
+        }
+    }
+
+    func testAMarkThatEndedDoesNotComeBackAfterARestart() async {
+        for (count, tag) in [(0, "a"), (1, "b")] {
+            await withRestarts { restart in
+                let first = restart()
+                _ = await first.announce(arrival, in: fresh(1, in: first))
+                let second = restart()
+                fresh(count, tag: tag, in: second)
+                XCTAssertFalse(restart().state(for: snapshot(1)).glows)
+            }
+        }
+    }
+
+    func testQuittingWhileTheDateIsReadKeepsTheMark() async {
+        await withRestarts { restart in
+            let first = restart()
+            cli.hold()
+            let reading = fresh(1, in: first)
+            let announced = Task { await first.announce(arrival, in: reading) }
+            await cli.waitUntil { cli.readCount == 1 }
+            XCTAssertTrue(restart().state(for: reading).glows)
+            fresh(0, in: first)
+            cli.release()
+            _ = await announced.value
+            XCTAssertFalse(restart().state(for: reading).glows)
+        }
     }
 
     func testAResultIsShownForOneMenuOpening() async {
