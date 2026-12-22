@@ -104,7 +104,7 @@ With more than one: "1+ resets available · first expires Dec 26". Without a kno
 
 ### Use reset
 
-1. The button shows whenever the count is above 0.
+1. The button shows when the count is above 0 and the provider's data is current (step 7).
 2. A click opens a confirmation in gas: "Use a Codex reset? It refills your Codex limits now. This can't be undone." with `Use reset` and `Cancel`.
 3. On confirm, gas finds the Codex CLI the way setup does and starts `codex app-server`. It sends `initialize` and `initialized`, then `account/rateLimits/read`. gas goes on only if the CLI's account is the one whose usage gas shows and the CLI also reports at least one available reset; otherwise it stops with the failure message. This keeps a CLI signed in to another account from spending that account's reset.
 4. Then gas sends `account/rateLimitResetCredit/consume` with a UUID as `idempotencyKey` and no `creditId` (the provider picks the next reset).
