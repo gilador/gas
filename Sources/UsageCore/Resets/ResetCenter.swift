@@ -30,14 +30,16 @@ public enum ResetButton: Equatable, Sendable {
 /// What one provider's resets look like now; all empty for a provider without resets.
 public struct ResetState: Equatable, Sendable {
     public var countText: String?
+    public var countHelp: String?
     public var rowText: String?
     public var glows: Bool
     public var button: ResetButton
     public var result: ResetResult?
 
-    public init(countText: String? = nil, rowText: String? = nil, glows: Bool = false,
+    public init(countText: String? = nil, countHelp: String? = nil, rowText: String? = nil, glows: Bool = false,
                 button: ResetButton = .hidden, result: ResetResult? = nil) {
         self.countText = countText
+        self.countHelp = countHelp
         self.rowText = rowText
         self.glows = glows
         self.button = button
@@ -108,6 +110,7 @@ public final class ResetCenter: @unchecked Sendable {
         guard let resets = snapshot.resets, resets.available > 0 else { return ResetState(result: entry.result?.value) }
         let shown = Self.merge(entry.details, into: resets)
         return ResetState(countText: ResetCountText.text(for: resets.available),
+                          countHelp: ResetText.badgeHelp(available: resets.available),
                           rowText: ResetText.row(available: resets.available, firstExpiry: shown.firstExpiry,
                                                  isNew: entry.arrival != nil),
                           glows: entry.arrival?.seen == false,

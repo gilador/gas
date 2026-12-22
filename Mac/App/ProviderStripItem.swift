@@ -72,7 +72,7 @@ struct ProviderStripItem: View {
 
     @ViewBuilder
     private var resetBadge: some View {
-        if let count = resets.countText { ResetBadge(count: count, glows: resets.glows) }
+        if let count = resets.countText { ResetBadge(count: count, glows: resets.glows, help: resets.countHelp) }
     }
 
     private var icon: some View {

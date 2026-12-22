@@ -23,6 +23,14 @@ final class ResetTextTests: XCTestCase {
         XCTAssertEqual(row(3, isNew: true), "New: 1+ resets available")
     }
 
+    func testBadgeHelp() {
+        XCTAssertNil(ResetText.badgeHelp(available: -1))
+        XCTAssertNil(ResetText.badgeHelp(available: 0))
+        XCTAssertEqual(ResetText.badgeHelp(available: 1), "1 reset is available")
+        XCTAssertEqual(ResetText.badgeHelp(available: 2), "More than 1 reset is available")
+        XCTAssertEqual(ResetText.badgeHelp(available: 7), "More than 1 reset is available")
+    }
+
     func testConfirmation() {
         XCTAssertEqual(ResetText.confirmationTitle(.openai), "Use a Codex reset?")
         XCTAssertEqual(ResetText.confirmationDetail(.openai), "It refills your Codex limits now. This can't be undone.")

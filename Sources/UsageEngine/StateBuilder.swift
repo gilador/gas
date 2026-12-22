@@ -174,6 +174,7 @@ public enum StateBuilder {
         let page = state.result?.pageURL
         return ResetsState(
             countText: state.countText,
+            countHelp: state.countHelp,
             rowText: state.rowText,
             isNew: state.glows,
             canUse: offered.offer != nil,
@@ -308,6 +309,7 @@ public enum StateBuilder {
             minimizedText: minimized.text,
             minimizedLowFuel: minimized.lowFuel,
             resetsText: resets?.countText,
+            resetsHelp: resets?.countHelp,
             resetsNew: resets?.countText == nil ? nil : resets?.glows)
     }
 

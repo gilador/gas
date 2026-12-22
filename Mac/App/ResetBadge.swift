@@ -6,6 +6,7 @@ struct ResetBadge: View {
     let count: String
     var glows = false
     var size: CGFloat = 9
+    var help: String? = nil
 
     var body: some View {
         HStack(spacing: 2) {
@@ -15,6 +16,8 @@ struct ResetBadge: View {
         }
         .foregroundStyle(LimitPalette.healthy)
         .fixedSize()
+        .contentShape(Rectangle())
+        .help(help ?? "")
     }
 }
 

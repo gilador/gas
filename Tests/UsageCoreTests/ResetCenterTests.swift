@@ -122,6 +122,8 @@ final class ResetCenterTests: XCTestCase {
         let state = center.state(for: snapshot(2, tag: nil, age: 5000, status: .stale(reason: "offline")))
         XCTAssertEqual(state.countText, "1+")
         XCTAssertEqual(state.rowText, "1+ resets available")
+        XCTAssertEqual(state.countHelp, "More than 1 reset is available")
+        XCTAssertEqual(center.state(for: snapshot(1)).countHelp, "1 reset is available")
     }
 
     func testUseSendsNothingWhenNotOffered() async {

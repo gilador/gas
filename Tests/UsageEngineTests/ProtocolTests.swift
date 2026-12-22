@@ -376,6 +376,7 @@ enum ProtocolFixtures {
 
     static var resetsState: StateMessage {
         resetsState(ResetState(countText: ResetCountText.text(for: 1),
+                               countHelp: ResetText.badgeHelp(available: 1),
                                rowText: ResetText.row(available: 1, firstExpiry: now.addingTimeInterval(10 * 86_400), isNew: true,
                                                       calendar: utcCalendar),
                                glows: true, button: .ready))
@@ -383,6 +384,7 @@ enum ProtocolFixtures {
 
     static var resetsFailedState: StateMessage {
         resetsState(ResetState(countText: ResetCountText.text(for: 2),
+                               countHelp: ResetText.badgeHelp(available: 2),
                                rowText: ResetText.row(available: 2, firstExpiry: nil, isNew: false, calendar: utcCalendar),
                                button: .checking, result: ResetText.result(.failed, for: .openai)))
     }

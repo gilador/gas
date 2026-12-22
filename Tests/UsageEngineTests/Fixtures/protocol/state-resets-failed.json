@@ -139,6 +139,7 @@
         "minimizedLowFuel" : false,
         "minimizedText" : "46%",
         "percentText" : "46%",
+        "resetsHelp" : "More than 1 reset is available",
         "resetsNew" : false,
         "resetsText" : "1+"
       },
@@ -151,6 +152,7 @@
         "checkingText" : "Checking your limits…",
         "confirmDetail" : "It refills your Codex limits now. This can't be undone.",
         "confirmTitle" : "Use a Codex reset?",
+        "countHelp" : "More than 1 reset is available",
         "countText" : "1+",
         "fallbackText" : "Open Codex",
         "fallbackURL" : "https://chatgpt.com/codex/settings/usage",

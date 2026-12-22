@@ -48,6 +48,11 @@ public enum ResetText {
         return text
     }
 
+    public static func badgeHelp(available: Int) -> String? {
+        guard available > 0 else { return nil }
+        return available == 1 ? "1 reset is available" : "More than 1 reset is available"
+    }
+
     public static func confirmationTitle(_ provider: ProviderID) -> String {
         "Use a \(product(provider)) reset?"
     }

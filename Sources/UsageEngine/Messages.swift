@@ -175,6 +175,7 @@ public struct ProviderState: Codable, Equatable, Sendable {
 /// Left out for a provider with no reset and no result to show, so older messages stay as they were.
 public struct ResetsState: Codable, Equatable, Sendable {
     public var countText: String?
+    public var countHelp: String?
     public var rowText: String?
     public var isNew: Bool
     public var canUse: Bool
@@ -234,6 +235,7 @@ public struct PanelState: Codable, Equatable, Sendable {
     public var minimizedText: String
     public var minimizedLowFuel: Bool
     public var resetsText: String?
+    public var resetsHelp: String?
     public var resetsNew: Bool?
 }
 

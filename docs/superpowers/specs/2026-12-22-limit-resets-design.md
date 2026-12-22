@@ -69,6 +69,8 @@ The owner's words: "showing it is first priority, and also notify when a new cou
 
 Count text: `1` for one, `1+` for more. One icon everywhere, two circular arrows, in the green gas uses for a healthy bar. *(Owner's pick, 2026-12-22: start with the circular arrows.)*
 
+Hovering the icon and its number reads "1 reset is available", or "More than 1 reset is available".
+
 Floating panel, vertical layout, above the "4m ago" line of that provider:
 
 ```

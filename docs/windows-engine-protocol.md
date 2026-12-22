@@ -115,6 +115,7 @@ The whole picture. Draw from the latest `state` only.
 | `panel.minimizedText` | string | The number for the minimized panel: the time left (`1h 20m`) while the provider runs low, as in the Mac menu bar, else the same text as `panel.percentText`. |
 | `panel.minimizedLowFuel` | bool | True when `panel.minimizedText` is the time left; the UI draws it in orange. |
 | `panel.resetsText` | string? | The number next to the circular-arrows icon, `1` or `1+`. Absent when the provider has no reset: draw no icon and leave no space. |
+| `panel.resetsHelp` | string? | The tooltip for the circular-arrows icon and its number, shown on hover. Present exactly when `panel.resetsText` is. |
 | `panel.resetsNew` | bool? | The circular-arrows icon glows (a slow, soft green pulse on the icon alone). Present exactly when `panel.resetsText` is; the same value as `resets.isNew`. |
 | `lowFuel`, `lowFuelText` | bool, string? | The pump mark and its time, for example `25m`. |
 | `alert` | object? | Blinking badge: `startedAt`, `critical`, `lowFuel`, `badge` (`warning`, `critical` or `lowFuel`). |
@@ -149,6 +150,7 @@ A limit reset is a one-time refill of the usage limits, saved on the user's acco
 | Field | Type | Meaning |
 |---|---|---|
 | `countText` | string? | `1`, or `1+` for more than one. For the circular-arrows icon at the right end of the provider's header line. Absent when only a result is left to show. |
+| `countHelp` | string? | The tooltip for the circular-arrows icon and its number, shown on hover. Present exactly when `countText` is. |
 | `rowText` | string? | The whole menu row, for example `New: 1 reset available · use by Dec 26`. Absent exactly when `countText` is: then draw no row. |
 | `isNew` | bool | The panel icon glows. `resetsSeen` ends it. `rowText` keeps its `New: ` until the next `resetsSeen`. |
 | `canUse` | bool | Show the button with `useText`, enabled. |

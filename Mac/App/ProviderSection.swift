@@ -17,7 +17,7 @@ struct ProviderSection: View {
                 Text(snapshot.provider.displayName)
                 if let count = resets().countText {
                     Spacer()
-                    ResetBadge(count: count)
+                    ResetBadge(count: count, help: resets().countHelp)
                 }
             }
             .font(.caption.bold())
