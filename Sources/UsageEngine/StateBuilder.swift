@@ -30,7 +30,7 @@ public struct StateInput {
     public var setup: SetupInput?
     public var update: UpdateInput
     public var seasonOverride: SeasonOverride?
-    public var resets: [ProviderID: ResetState]
+    public var resets: [ProviderID: OfferedResets]
 
     public init(now: Date, board: UsageBoard, history: UsageHistory, settings: SettingsStore,
                 nextRefresh: [ProviderID: Date] = [:], manualDebounceEnd: Date? = nil, inFlight: Bool = false,
@@ -38,7 +38,7 @@ public struct StateInput {
                 calendar: Calendar = .current, platform: EnginePlatform = .current,
                 whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil,
                 update: UpdateInput = UpdateInput(), seasonOverride: SeasonOverride? = nil,
-                resets: [ProviderID: ResetState] = [:]) {
+                resets: [ProviderID: OfferedResets] = [:]) {
         self.now = now
         self.board = board
         self.history = history
@@ -161,7 +161,7 @@ public enum StateBuilder {
             sessionLimitId: snapshot.sessionLimit.map { Sanitizer.label($0.id) },
             weeklyLimitId: snapshot.weeklyLimit.map { Sanitizer.label($0.id) },
             scopedLimitId: snapshot.scopedLimit.map { Sanitizer.label($0.id) },
-            panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, resets: resets, now: now),
+            panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, resets: resets?.state, now: now),
             lowFuel: lowFuelTime != nil,
             lowFuelText: lowFuelText,
             alert: input.alerts[snapshot.provider].map(alert),
@@ -169,13 +169,15 @@ public enum StateBuilder {
             resets: resets.map { self.resets($0, provider: snapshot.provider) })
     }
 
-    static func resets(_ state: ResetState, provider: ProviderID) -> ResetsState {
+    static func resets(_ offered: OfferedResets, provider: ProviderID) -> ResetsState {
+        let state = offered.state
         let page = state.result?.pageURL
         return ResetsState(
             countText: state.countText,
             rowText: state.rowText,
             isNew: state.glows,
-            canUse: state.button == .ready,
+            canUse: offered.offer != nil,
+            offer: offered.offer,
             working: state.button == .checking,
             resultText: state.result?.text,
             fallbackURL: page?.absoluteString,

@@ -60,14 +60,18 @@ final class ResetActions: ObservableObject {
     }
 
     func use(_ provider: ProviderID) {
-        // Read again after the confirmation, which can stay open while the data gets old.
-        guard confirms(provider),
-              let snapshot = viewModel?.visibleSnapshots.first(where: { $0.provider == provider }) else { return }
+        guard let clicked = visibleSnapshot(provider), confirms(provider) else { return }
+        // The account can change while the confirmation is open.
+        let current = visibleSnapshot(provider)
         Task {
-            guard let use = await center.use(snapshot) else { return }
+            guard let use = await center.use(confirmed: clicked, current: current) else { return }
             if use.outcome.usedReset && !Self.isDemo { AnalyticsService.shared.recordResetUsed() }
             if use.needsRefresh { await viewModel?.refreshAfterReset(provider) }
         }
+    }
+
+    private func visibleSnapshot(_ provider: ProviderID) -> UsageSnapshot? {
+        viewModel?.visibleSnapshots.first { $0.provider == provider }
     }
 
     private func confirms(_ provider: ProviderID) -> Bool {
@@ -99,7 +103,7 @@ final class ResetActions: ObservableObject {
 
     #if DEBUG
     func announceDemo() {
-        guard Self.isDemo, let snapshot = viewModel?.visibleSnapshots.first(where: { $0.provider == .openai }) else { return }
+        guard Self.isDemo, let snapshot = visibleSnapshot(.openai) else { return }
         Task { _ = await center.announce(ResetDemo.arrival, in: snapshot) }
     }
     #endif

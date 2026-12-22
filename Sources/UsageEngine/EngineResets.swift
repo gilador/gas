@@ -34,9 +34,43 @@ public struct ResetServices: Sendable {
         #endif
     }
 
-    /// Where the CLI finds its sign-in and the network, and nothing else that can hold a secret.
     static func cliEnvironment(from environment: [String: String]) -> [String: String] {
-        WindowsEnvironment.keeping(cliNames, from: environment)
+        var kept = WindowsEnvironment.keeping(cliNames, from: environment)
+        // cmd.exe would otherwise run a `node` from the working folder before the one on PATH.
+        kept["NoDefaultCurrentDirectoryInExePath"] = "1"
+        return kept
+    }
+}
+
+/// What the UI is told about one provider's resets; `offer` names the account the button is for.
+public struct OfferedResets: Equatable, Sendable {
+    public let state: ResetState
+    /// Present exactly when the button is ready.
+    public let offer: String?
+
+    public init(_ state: ResetState, offer: String) {
+        self.state = state
+        self.offer = state.button == .ready ? offer : nil
+    }
+}
+
+/// One random value per provider and account, for the engine's lifetime.
+private final class ResetOffers: @unchecked Sendable {
+    private struct Owner: Hashable {
+        let provider: ProviderID
+        let accountTag: String?
+    }
+
+    private let lock = NSLock()
+    private var offers: [Owner: String] = [:]
+
+    func offer(for snapshot: UsageSnapshot) -> String {
+        lock.lock(); defer { lock.unlock() }
+        let owner = Owner(provider: snapshot.provider, accountTag: snapshot.resets?.accountTag)
+        if let offer = offers[owner] { return offer }
+        let offer = UUID().uuidString
+        offers[owner] = offer
+        return offer
     }
 }
 
@@ -44,21 +78,25 @@ public struct ResetServices: Sendable {
 final class EngineResets: Sendable {
     let center: ResetCenter
     let demo: ResetDemo?
+    private let offers = ResetOffers()
 
-    init(_ services: ResetServices, clock: @escaping @Sendable () -> Date) {
+    init(_ services: ResetServices, clock: @escaping @Sendable () -> Date, writer: FileWriter) {
         demo = services.demo
         if let demo = services.demo {
             center = demo.makeCenter(clock: clock)
         } else {
-            center = ResetCenter(store: ResetAttemptStore(fileURL: services.attemptsFile), clock: clock,
-                                 makeClient: services.makeClient)
+            let store = ResetAttemptStore(fileURL: services.attemptsFile, write: { data, url in
+                guard writer.write(data, to: url) else { throw CocoaError(.fileWriteUnknown) }
+            })
+            center = ResetCenter(store: store, clock: clock, makeClient: services.makeClient)
         }
     }
 
     /// Nil for a provider with nothing to show about resets.
-    func state(for snapshot: UsageSnapshot) -> ResetState? {
-        let state = center.state(for: shown(snapshot))
-        return state.countText == nil && state.result == nil ? nil : state
+    func state(for snapshot: UsageSnapshot) -> OfferedResets? {
+        let snapshot = shown(snapshot)
+        let state = center.state(for: snapshot)
+        return state.countText == nil && state.result == nil ? nil : OfferedResets(state, offer: offers.offer(for: snapshot))
     }
 
     /// Call for each snapshot a refresh fetched, also while the user wants no notification, so that the saved count advances.
@@ -77,9 +115,10 @@ final class EngineResets: Sendable {
         await center.readDetails(for: shown(snapshot))
     }
 
-    /// True when the usage data has to be read again.
-    func use(_ snapshot: UsageSnapshot) async -> Bool {
-        await center.use(shown(snapshot))?.needsRefresh ?? false
+    /// True when the usage data has to be read again. Another offer than the current one does nothing.
+    func use(_ snapshot: UsageSnapshot, offer: String) async -> Bool {
+        guard state(for: snapshot)?.offer == offer else { return false }
+        return await center.use(shown(snapshot))?.needsRefresh ?? false
     }
 
     /// The board keeps the provider's own kind names; only known ones may reach the UI. The center needs the account tag.

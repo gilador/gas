@@ -152,6 +152,7 @@ A limit reset is a one-time refill of the usage limits, saved on the user's acco
 | `rowText` | string? | The whole menu row, for example `New: 1 reset available · use by Dec 26`. Absent exactly when `countText` is: then draw no row. |
 | `isNew` | bool | The panel icon glows. `resetsSeen` ends it. `rowText` keeps its `New: ` until the next `resetsSeen`. |
 | `canUse` | bool | Show the button with `useText`, enabled. |
+| `offer` | string? | What the button is for: an opaque random value, one per provider and account while the engine runs. `useReset` has to repeat it. Present exactly when `canUse` is true. |
 | `working` | bool | Show the button with `checkingText`, disabled: an attempt runs, or newer data has not arrived yet. With both `canUse` and `working` false there is no button. They are never both true. |
 | `resultText` | string? | How the last attempt ended, a line under the row. |
 | `fallbackURL` | string? | Show a link with `fallbackText` under `resultText` that opens this page in the browser. Nothing is sent, and nothing opens by itself. |
@@ -160,6 +161,7 @@ A limit reset is a one-time refill of the usage limits, saved on the user's acco
 | `confirmTitle`, `confirmDetail`, `cancelText` | string | The confirmation: `Use a Codex reset?`, `It refills your Codex limits now. This can't be undone.`, `Cancel`. Its other button is `useText`. |
 
 - The button opens the confirmation. Only the confirmation's `useText` button sends `useReset`; Enter must not press it and Escape cancels, because a reset cannot be taken back.
+- Keep the `offer` of the `state` the confirmation was opened for, and send that one with `useReset`. Close the confirmation without sending when `canUse` turns false or `offer` changes: the reset the user was asked about is no longer on offer.
 - After `useReset` a `state` with `working` true follows, then one with `resultText`. The engine then refreshes as soon as its request floor allows, and `working` turns false with the new data.
 - A second `useReset` while `working` is ignored. The engine never repeats an attempt by itself.
 - The button goes away by itself when the data is ten minutes old or the last fetch failed; the count stays.
@@ -297,7 +299,7 @@ So the UI never runs anything for updates. There is no message that carries a fi
 | `setupInspect` | | Checks every row again (CLI installed, logged in). Send it when the setup window opens. |
 | `whatsNewSeen` | | The user opened What's new (the popup section or the window). Stores the current revision as seen; `whatsNew.unseen` turns false. |
 | `update` | `action` (string) | `check` (Settings' "Check for updates"), `install` (the `install` button of the banner, or Settings' `installLabel` button) or `later` (the `later` button). See `update`. Any other action is ignored. |
-| `useReset` | `provider` (string), `confirmed` (bool) | Uses one limit reset through the provider's CLI. Send it only after the user confirmed, with `confirmed` `true`; with any other value, or without the field, the engine does nothing. Only `openai` can do it today; any other provider is ignored. See `providers[].resets`. |
+| `useReset` | `provider` (string), `confirmed` (bool), `offer` (string) | Uses one limit reset through the provider's CLI. Send it only after the user confirmed, with `confirmed` `true` and the `offer` the confirmation was opened for. With any other `confirmed`, with an `offer` that is not the current one, or without one of them, the engine does nothing. Only `openai` can do it today; any other provider is ignored. See `providers[].resets`. |
 | `resetsSeen` | `provider` (string) | The popup opened while a provider has `resets`. Send it once per opening, not once per provider and not on every `state`: the first one ends the glow, the next one also removes `New: ` and an old `resultText`. |
 | `signIn` | `provider` (string) | The popup's "Sign in…" link. The engine opens a console window that signs in, and refreshes when it is done. If the CLI is missing or the window cannot open, `setup.openRequest` grows and the rows are checked again. |
 
@@ -340,5 +342,5 @@ Grok (`xai`) is offered on Windows as on the Mac and is off by default (`provide
 ## Using a reset on Windows
 
 - The engine finds Codex as setup does and starts `codex app-server` hidden, in a job that ends with the engine, for one conversation: to read the expiry dates when it has none for the current count (after a failure no sooner than ten minutes later), and once per `useReset`. A `.cmd` shim from npm runs through `cmd.exe`, as in setup.
-- The child gets the system variables that the update installer gets, plus `CODEX_HOME` and the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`), so no API key or token reaches it.
+- The child gets the system variables that the update installer gets, plus `CODEX_HOME` and the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`), so no API key or token variable reaches it. `NoDefaultCurrentDirectoryInExePath` is set to `1`, so that `cmd.exe` runs no program from the working folder.
 - Its stderr is dropped. Nothing it writes is shown, logged or put in the diagnostics report.

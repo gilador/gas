@@ -37,7 +37,7 @@ final class InboundDecodingTests: XCTestCase {
                                      .setSetting(key: "usageDisplay", value: .string("used")),
                                      .setProviderEnabled(provider: .claude, enabled: true),
                                      .networkChanged(connected: false),
-                                     .useReset(provider: .openai, confirmed: true), .resetsSeen(provider: .openai)]
+                                     .useReset(provider: .openai, confirmed: true, offer: ProtocolFixtures.resetOffer), .resetsSeen(provider: .openai)]
         for message in all {
             XCTAssertEqual(MessageCodec.decodeInbound(MessageCodec.encodeInbound(message)), message)
         }
@@ -149,7 +149,7 @@ final class ProtocolFixtureTests: XCTestCase {
             "update-check.json": .update(.check),
             "update-install.json": .update(.install),
             "update-later.json": .update(.later),
-            "useReset.json": .useReset(provider: .openai, confirmed: true),
+            "useReset.json": .useReset(provider: .openai, confirmed: true, offer: ProtocolFixtures.resetOffer),
             "resetsSeen.json": .resetsSeen(provider: .openai)
         ]
         let inbound = Self.folder.appendingPathComponent("inbound", isDirectory: true)
@@ -372,6 +372,8 @@ enum ProtocolFixtures {
     static let resetNotify = NotificationTexts.message(for: ResetText.notice(
         ResetArrival(provider: .openai, kind: nil, expiresAt: now.addingTimeInterval(10 * 86_400)), calendar: utcCalendar))
 
+    static let resetOffer = "5B0C6C5E-6F0B-4B59-9E43-0C1B7C1F2D3A"
+
     static var resetsState: StateMessage {
         resetsState(ResetState(countText: ResetCountText.text(for: 1),
                                rowText: ResetText.row(available: 1, firstExpiry: now.addingTimeInterval(10 * 86_400), isNew: true,
@@ -397,7 +399,8 @@ enum ProtocolFixtures {
             now: now, board: UsageBoard(snapshots: [claude, openAI]), history: UsageHistory(),
             settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
-            calendar: utcCalendar, platform: .windows, update: idleUpdate, resets: [.openai: resets]))
+            calendar: utcCalendar, platform: .windows, update: idleUpdate,
+            resets: [.openai: OfferedResets(resets, offer: resetOffer)]))
     }
 
     static let idleUpdate = UpdateInput(installedVersion: "1.0.40")

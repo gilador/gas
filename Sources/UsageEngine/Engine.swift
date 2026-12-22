@@ -113,7 +113,7 @@ public actor Engine {
     private let resets: EngineResets
     private var resetTasks: [UUID: Task<Void, Never>] = [:]
     private var resetRefreshes: Set<ProviderID> = []
-    private var emittedResets: [ProviderID: ResetState] = [:]
+    private var emittedResets: [ProviderID: OfferedResets] = [:]
 
     public init(_ dependencies: EngineDependencies) {
         self.dependencies = dependencies
@@ -132,7 +132,7 @@ public actor Engine {
         self.updateSchedule = UpdateSchedule(start: start)
         if case .installing = dependencies.updates.initialPhase { installingSince = start }
         self.nextSeasonChange = SeasonalTheme.nextChange(after: start, calendar: dependencies.calendar)
-        self.resets = EngineResets(dependencies.resets, clock: dependencies.clock)
+        self.resets = EngineResets(dependencies.resets, clock: dependencies.clock, writer: dependencies.fileWriter)
     }
 
     static func updatesFolder(_ settings: SettingsStore) -> URL {
@@ -210,8 +210,10 @@ public actor Engine {
             settings.markWhatsNewSeen(WhatsNewNotes.revision)
         case .update(let action):
             update(action)
-        case .useReset(let provider, let confirmed):
-            if confirmed, ResetCenter.providers.contains(provider) { followResets { await self.useReset(provider) } }
+        case .useReset(let provider, let confirmed, let offer):
+            if confirmed, let offer, ResetCenter.providers.contains(provider) {
+                followResets { await self.useReset(provider, offer: offer) }
+            }
         case .resetsSeen:
             resets.center.menuOpened()
         }
@@ -458,8 +460,9 @@ public actor Engine {
         _ = await resets.announce(ResetDemo.arrival, in: snapshot)
     }
 
-    private func useReset(_ provider: ProviderID) async {
-        guard isVisible(provider), let snapshot = board.snapshot(for: provider), await resets.use(snapshot) else { return }
+    private func useReset(_ provider: ProviderID, offer: String) async {
+        guard isVisible(provider), let snapshot = board.snapshot(for: provider),
+              await resets.use(snapshot, offer: offer) else { return }
         resetRefreshes.insert(provider)
         resetRefreshStep(now: now)
     }
@@ -486,8 +489,8 @@ public actor Engine {
         }
     }
 
-    private func resetStates() -> [ProviderID: ResetState] {
-        var states: [ProviderID: ResetState] = [:]
+    private func resetStates() -> [ProviderID: OfferedResets] {
+        var states: [ProviderID: OfferedResets] = [:]
         for snapshot in board.snapshots where isVisible(snapshot.provider) { states[snapshot.provider] = resets.state(for: snapshot) }
         return states
     }

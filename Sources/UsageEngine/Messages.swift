@@ -178,6 +178,8 @@ public struct ResetsState: Codable, Equatable, Sendable {
     public var rowText: String?
     public var isNew: Bool
     public var canUse: Bool
+    /// Present exactly when `canUse` is true; `useReset` has to repeat it.
+    public var offer: String?
     public var working: Bool
     public var resultText: String?
     public var fallbackURL: String?
@@ -301,7 +303,7 @@ public enum InboundMessage: Equatable, Sendable {
     case signIn(provider: ProviderID)
     case whatsNewSeen
     case update(UpdateAction)
-    case useReset(provider: ProviderID, confirmed: Bool)
+    case useReset(provider: ProviderID, confirmed: Bool, offer: String?)
     case resetsSeen(provider: ProviderID)
 }
 
@@ -374,7 +376,8 @@ public enum MessageCodec {
             return .update(action)
         case "useReset":
             guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
-            return .useReset(provider: provider, confirmed: object["confirmed"] == .bool(true))
+            return .useReset(provider: provider, confirmed: object["confirmed"] == .bool(true),
+                             offer: object["offer"]?.stringValue)
         case "resetsSeen":
             guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
             return .resetsSeen(provider: provider)
@@ -414,8 +417,9 @@ public enum MessageCodec {
         case .update(let action): object = ["type": .string("update"), "action": .string(action.rawValue)]
         case .signIn(let provider):
             object = ["type": .string("signIn"), "provider": .string(provider.rawValue)]
-        case .useReset(let provider, let confirmed):
+        case .useReset(let provider, let confirmed, let offer):
             object = ["type": .string("useReset"), "provider": .string(provider.rawValue), "confirmed": .bool(confirmed)]
+            if let offer { object["offer"] = .string(offer) }
         case .resetsSeen(let provider):
             object = ["type": .string("resetsSeen"), "provider": .string(provider.rawValue)]
         }

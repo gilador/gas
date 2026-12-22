@@ -134,6 +134,37 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
     }
 
+    // MARK: the confirmed snapshot
+
+    func testAnotherAccountAfterTheConfirmationSendsAndShowsNothing() async {
+        let clicked = fresh(1)
+        for current in [snapshot(1, tag: "b"), snapshot(1, tag: nil), snapshot(nil), snapshot(1, provider: .claude), nil] {
+            let use = await center.use(confirmed: clicked, current: current)
+            XCTAssertNil(use)
+        }
+        XCTAssertEqual(cli.madeCount, 0)
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+        XCTAssertEqual(button(clicked), .ready)
+        XCTAssertNil(center.state(for: clicked).result)
+    }
+
+    func testTheSameAccountAfterTheConfirmationIsUsedOnce() async {
+        cli.answer(.reset)
+        let clicked = fresh(2)
+        let use = await center.use(confirmed: clicked, current: fresh(2))
+        XCTAssertEqual(use, ResetUse(outcome: .reset, needsRefresh: true))
+        XCTAssertEqual(cli.tags, ["a"])
+    }
+
+    func testACountThatFellDuringTheConfirmationDoesNotConfirmAnUnclearReset() async {
+        cli.answer(.unconfirmed)
+        let clicked = fresh(2)
+        _ = await center.use(confirmed: clicked, current: fresh(1))
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 1)
+        XCTAssertEqual(center.state(for: fresh(1)).result, ResetText.result(.failed, for: .openai))
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 1)
+    }
+
     // MARK: one attempt
 
     func testOneClickSendsOneConsumeAndASecondClickIsIgnored() async {

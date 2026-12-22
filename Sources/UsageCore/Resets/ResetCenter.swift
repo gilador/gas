@@ -144,6 +144,16 @@ public final class ResetCenter: @unchecked Sendable {
         return ResetUse(outcome: outcome, needsRefresh: needsRefresh)
     }
 
+    /// `use` for the snapshot the user confirmed; nil, and nothing sent, when the provider shows another account by now.
+    public func use(confirmed: UsageSnapshot, current: UsageSnapshot?) async -> ResetUse? {
+        guard let current, current.provider == confirmed.provider, let clicked = confirmed.resets, let latest = current.resets,
+              let account = clicked.accountTag, latest.accountTag == account else { return nil }
+        // The lower count: a drop while the user decided must not pass for this reset later.
+        let resets = ResetSummary(available: min(clicked.available, latest.available), items: clicked.items, accountTag: account)
+        return await use(UsageSnapshot(provider: confirmed.provider, fetchedAt: confirmed.fetchedAt, limits: confirmed.limits,
+                                       status: confirmed.status, resets: resets))
+    }
+
     /// Asks the CLI for expiry dates when this snapshot needs them; returns when they are in or the read failed.
     public func readDetails(for snapshot: UsageSnapshot) async {
         while let reading = locked({ entries[snapshot.provider]?.reading }) { await reading.value }
