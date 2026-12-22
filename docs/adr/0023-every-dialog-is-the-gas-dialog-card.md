@@ -18,7 +18,7 @@ Every dialog gas shows on the Mac is the gas dialog card, never a stock alert.
 
 The rules for what the card shows are `DialogQueue` in `UsageCore`; the card is `NoticeDialog.swift` in the Mac app.
 
-Windows aligns its dialogs in the same pull request (ADR 0017).
+Windows differs in two ways, by the owner's choice (the exception to the parity of ADR 0017). It announces a new reset and a critical limit with a system notification, not a card. Its `Use reset` confirmation is its own dialog and keeps Escape to cancel; like the card, it never confirms on Enter and ignores early clicks.
 
 ## Consequences
 
