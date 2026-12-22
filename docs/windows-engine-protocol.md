@@ -154,7 +154,7 @@ A limit reset is a one-time refill of the usage limits, saved on the user's acco
 | `rowText` | string? | The whole menu row, for example `New: 1 reset available · use by Dec 26`. Absent exactly when `countText` is: then draw no row. |
 | `isNew` | bool | The panel icon glows. `resetsSeen` ends it. `rowText` keeps its `New: ` until the next `resetsSeen`. |
 | `canUse` | bool | Show the button with `useText`, enabled. |
-| `offer` | string? | What the button is for: an opaque random value, one per provider and account while the engine runs. `useReset` has to repeat it. Present exactly when `canUse` is true. |
+| `offer` | string? | What the button is for: an opaque random value, good for one attempt. `useReset` has to repeat it. It changes after each attempt, and when the account or its count changes. Present exactly when `canUse` is true. |
 | `working` | bool | Show the button with `checkingText`, disabled: an attempt runs, or newer data has not arrived yet. With both `canUse` and `working` false there is no button. They are never both true. |
 | `resultText` | string? | How the last attempt ended, a line under the row. |
 | `fallbackURL` | string? | Show a link with `fallbackText` under `resultText` that opens this page in the browser. Nothing is sent, and nothing opens by itself. |
@@ -163,7 +163,7 @@ A limit reset is a one-time refill of the usage limits, saved on the user's acco
 | `confirmTitle`, `confirmDetail`, `cancelText` | string | The confirmation: `Use a Codex reset?`, `It refills your Codex limits now. This can't be undone.`, `Cancel`. Its other button is `useText`. |
 
 - The button opens the confirmation, and so does a click on the count while `canUse` is true. Only the confirmation's `useText` button sends `useReset`; Enter must not press it and Escape cancels, because a reset cannot be taken back.
-- Keep the `offer` of the `state` the confirmation was opened for, and send that one with `useReset`. Close the confirmation without sending when `canUse` turns false or `offer` changes: the reset the user was asked about is no longer on offer.
+- Keep the `offer` of the `state` the confirmation was opened for, and send that one with `useReset`. Close the confirmation without sending when `canUse` turns false or `offer` changes: the reset the user was asked about is no longer on offer. An offer that was sent once is used up: never send it again, take the next one from the `state`.
 - After `useReset` a `state` with `working` true follows, then one with `resultText`. The engine then refreshes as soon as its request floor allows, and `working` turns false with the new data.
 - A second `useReset` while `working` is ignored. The engine never repeats an attempt by itself.
 - The button goes away by itself when the data is ten minutes old or the last fetch failed; the count stays.

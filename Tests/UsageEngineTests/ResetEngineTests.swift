@@ -314,6 +314,55 @@ final class ResetEngineTests: XCTestCase {
         XCTAssertEqual(cli.tags, ["0ddba11c0de0feed"])
     }
 
+    func testAnOfferIsGoodForOneAttempt() async throws {
+        for (outcome, refreshed) in [(ResetOutcome.failed, false), (.nothingToReset, false), (.reset, true), (.unconfirmed, true)] {
+            clock.advance(300)
+            let harness = makeHarness([codex(2)])
+            await harness.start()
+            cli.answer(outcome)
+            let before = cli.keys.count
+            let first = use(harness)
+            await harness.send(first)
+            if refreshed { await harness.advance(60) }
+            XCTAssertEqual(resets(harness)?.canUse, true, "\(outcome)")
+            await harness.send(first)
+            XCTAssertEqual(cli.keys.count, before + 1, "\(outcome)")
+            let second = use(harness)
+            XCTAssertNotEqual(second, first)
+            await harness.send(second)
+            XCTAssertEqual(cli.keys.count, before + 2, "\(outcome)")
+        }
+    }
+
+    func testTheSameCommandManyTimesAtOnceIsOneAttempt() async {
+        cli.answer(.failed)
+        let harness = makeHarness([codex(1)])
+        await harness.start()
+        let use = use(harness)
+        for _ in 0..<20 { await harness.engine.handle(use) }
+        await harness.engine.waitForIdle()
+        XCTAssertEqual(cli.keys.count, 1)
+    }
+
+    func testAnOfferEndsWhenTheCountChanges() async throws {
+        let codex = codex(1)
+        let harness = makeHarness([codex])
+        await harness.start()
+        for counts in [[2], [1], [0, 1]] {
+            let old = use(harness)
+            for count in counts {
+                codex.answer { [self] _ in outcome(count) }
+                await harness.advance(300)
+            }
+            XCTAssertEqual(resets(harness)?.canUse, true)
+            XCTAssertNotEqual(use(harness), old, "\(counts)")
+            await harness.send(old)
+            XCTAssertEqual(cli.keys, [])
+        }
+        await harness.send(use(harness))
+        XCTAssertEqual(cli.keys.count, 1)
+    }
+
     func testAnOfferIsRandomAndPresentOnlyWithTheButton() async throws {
         let first = makeHarness([codex(1)])
         await first.start()

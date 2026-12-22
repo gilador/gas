@@ -42,7 +42,7 @@ public struct ResetServices: Sendable {
     }
 }
 
-/// What the UI is told about one provider's resets; `offer` names the account the button is for.
+/// What the UI is told about one provider's resets; `offer` names the one attempt the button is for.
 public struct OfferedResets: Equatable, Sendable {
     public let state: ResetState
     /// Present exactly when the button is ready.
@@ -54,22 +54,37 @@ public struct OfferedResets: Equatable, Sendable {
     }
 }
 
-/// One random value per provider and account, for the engine's lifetime.
+/// One random value per provider, good for one attempt and only while the account and its count stay the same.
 private final class ResetOffers: @unchecked Sendable {
-    private struct Owner: Hashable {
-        let provider: ProviderID
+    private struct Issued {
         let accountTag: String?
+        let available: Int?
+        let offer: String
     }
 
     private let lock = NSLock()
-    private var offers: [Owner: String] = [:]
+    private var issued: [ProviderID: Issued] = [:]
 
     func offer(for snapshot: UsageSnapshot) -> String {
         lock.lock(); defer { lock.unlock() }
-        let owner = Owner(provider: snapshot.provider, accountTag: snapshot.resets?.accountTag)
-        if let offer = offers[owner] { return offer }
+        return current(snapshot)
+    }
+
+    /// True for one caller only, also when the same offer comes twice at once.
+    func take(_ offer: String, for snapshot: UsageSnapshot) -> Bool {
+        lock.lock(); defer { lock.unlock() }
+        guard current(snapshot) == offer else { return false }
+        issued[snapshot.provider] = nil
+        return true
+    }
+
+    private func current(_ snapshot: UsageSnapshot) -> String {
+        let resets = snapshot.resets
+        if let last = issued[snapshot.provider], last.accountTag == resets?.accountTag, last.available == resets?.available {
+            return last.offer
+        }
         let offer = UUID().uuidString
-        offers[owner] = offer
+        issued[snapshot.provider] = Issued(accountTag: resets?.accountTag, available: resets?.available, offer: offer)
         return offer
     }
 }
@@ -96,7 +111,9 @@ final class EngineResets: Sendable {
     func state(for snapshot: UsageSnapshot) -> OfferedResets? {
         let snapshot = shown(snapshot)
         let state = center.state(for: snapshot)
-        return state.countText == nil && state.result == nil ? nil : OfferedResets(state, offer: offers.offer(for: snapshot))
+        // Asked for also when nothing is shown, so that a count of 0 ends the offer before it.
+        let offer = offers.offer(for: snapshot)
+        return state.countText == nil && state.result == nil ? nil : OfferedResets(state, offer: offer)
     }
 
     /// Call for each snapshot a refresh fetched, also while the user wants no notification, so that the saved count advances.
@@ -115,10 +132,11 @@ final class EngineResets: Sendable {
         await center.readDetails(for: shown(snapshot))
     }
 
-    /// True when the usage data has to be read again. Another offer than the current one does nothing.
+    /// True when the usage data has to be read again. Another offer than the current one does nothing, and an attempt uses up its offer.
     func use(_ snapshot: UsageSnapshot, offer: String) async -> Bool {
-        guard state(for: snapshot)?.offer == offer else { return false }
-        return await center.use(shown(snapshot))?.needsRefresh ?? false
+        let snapshot = shown(snapshot)
+        guard center.state(for: snapshot).button == .ready, offers.take(offer, for: snapshot) else { return false }
+        return await center.use(snapshot)?.needsRefresh ?? false
     }
 
     /// The board keeps the provider's own kind names; only known ones may reach the UI. The center needs the account tag.
