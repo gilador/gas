@@ -13,7 +13,7 @@ public struct ResetItem: Codable, Equatable, Sendable {
 public struct ResetSummary: Codable, Equatable, Sendable {
     public let available: Int
     public let items: [ResetItem]
-    // In memory only: a stable account hash in a public report would link a user's reports.
+    // Never in the board or a report: a stable account hash in a public report would link a user's reports.
     public let accountTag: String?
 
     enum CodingKeys: String, CodingKey { case available, items }

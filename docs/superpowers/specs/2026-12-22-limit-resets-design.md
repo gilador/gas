@@ -1,6 +1,6 @@
 # Limit resets
 
-Status: draft for the owner's review, 2026-12-22. Nothing in this spec is built yet.
+Status: built on the Mac and on Windows, 2026-12-23. The owner's click on a real reset is still to come.
 
 ## Why
 

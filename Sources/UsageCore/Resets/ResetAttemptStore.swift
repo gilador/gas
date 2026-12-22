@@ -42,12 +42,7 @@ public final class ResetAttemptStore: @unchecked Sendable {
         try data.write(to: url, options: .atomic)
     }
 
-    /// The key of the account's pending attempt, or a new one; nil when the file can't be read or a new key can't be saved.
-    public func begin(_ provider: ProviderID, account: String, available: Int) -> UUID? {
-        claim(provider, account: account, available: available)?.key
-    }
-
-    /// `begin`, and whether the key is from an earlier attempt.
+    /// The key of the account's pending attempt (`reused`), or a new one; nil when the file can't be read or a new key can't be saved.
     func claim(_ provider: ProviderID, account: String, available: Int) -> (key: UUID, reused: Bool)? {
         lock.lock(); defer { lock.unlock() }
         guard var saved = load() else { return nil }

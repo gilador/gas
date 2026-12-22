@@ -303,14 +303,14 @@ final class ResetCenterTests: XCTestCase {
         for failures in 0...12 {
             let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
             defer { try? FileManager.default.removeItem(at: file) }
-            let key = try XCTUnwrap(ResetAttemptStore(fileURL: file).begin(.openai, account: "a", available: 1))
+            let key = try XCTUnwrap(ResetAttemptStore(fileURL: file).claim(.openai, account: "a", available: 1)?.key)
             center = makeCenter(ResetAttemptStore(fileURL: file, read: FileAccess(failures: failures).read))
             let before = cli.keys.count
             cli.answer(.failed)
             let use = await center.use(snapshot(1))
             XCTAssertEqual(use?.outcome, .failed)
             XCTAssertTrue(cli.keys[before...].allSatisfy { $0 == key }, "\(failures)")
-            XCTAssertEqual(ResetAttemptStore(fileURL: file).begin(.openai, account: "a", available: 1), key, "\(failures)")
+            XCTAssertEqual(ResetAttemptStore(fileURL: file).claim(.openai, account: "a", available: 1)?.key, key, "\(failures)")
         }
     }
 
@@ -338,7 +338,7 @@ final class ResetCenterTests: XCTestCase {
     func testAFailureWithAnEarlierKeyLetsTheFreshCountDecide() async {
         for (after, verdict) in [(0, ResetOutcome.reset), (1, .failed)] {
             let store = ResetAttemptStore(fileURL: nil)
-            _ = store.begin(.openai, account: "a", available: 1)
+            _ = store.claim(.openai, account: "a", available: 1)
             center = makeCenter(store)
             cli.answer(.failed)
             let reading = fresh(1)
@@ -452,7 +452,7 @@ final class ResetCenterTests: XCTestCase {
     }
 
     func testAfterARestartAnotherAccountsLowerCountSettlesNothing() {
-        _ = store.begin(.openai, account: "a", available: 2)
+        _ = store.claim(.openai, account: "a", available: 2)
         fresh(1, tag: "b")
         fresh(0, tag: nil)
         XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
@@ -469,7 +469,7 @@ final class ResetCenterTests: XCTestCase {
     }
 
     func testAfterARestartTheFreshCountSettlesAPendingKey() {
-        _ = store.begin(.openai, account: "a", available: 2)
+        _ = store.claim(.openai, account: "a", available: 2)
         fresh(2)
         XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
         let lower = fresh(1)
@@ -478,7 +478,7 @@ final class ResetCenterTests: XCTestCase {
     }
 
     func testAFailedFetchSettlesNothing() {
-        _ = store.begin(.openai, account: "a", available: 2)
+        _ = store.claim(.openai, account: "a", available: 2)
         center.received(snapshot(1, status: .stale(reason: "offline")))
         XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
     }
