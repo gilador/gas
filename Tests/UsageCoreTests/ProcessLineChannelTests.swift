@@ -151,7 +151,7 @@ final class ProcessLineChannelTests: XCTestCase {
           esac
         done
         """#)
-        let outcome = await CodexResetClient(channel: child, now: Date.init)
+        let outcome = await CodexResetClient(channel: child, now: { Date() }, appVersion: "1.2.3")
             .consume(idempotencyKey: UUID(), expectedAccountTag: ResetSummary.accountTag(for: "a"), timeout: 5)
         XCTAssertEqual(outcome, .reset)
     }
