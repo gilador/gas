@@ -10,6 +10,13 @@ public struct ResetArrival: Equatable, Sendable {
         self.kind = kind
         self.expiresAt = expiresAt
     }
+
+    /// Described by the reset that expires last, which is the newest one.
+    public init(provider: ProviderID, items: [ResetItem]) {
+        let dated = items.filter { $0.expiresAt != nil }
+        let newest = dated.max { $0.expiresAt! < $1.expiresAt! } ?? items.first
+        self.init(provider: provider, kind: newest?.kind, expiresAt: newest?.expiresAt)
+    }
 }
 
 /// One arrival each time an account's reset count goes up; the first count seen is silent.
@@ -20,8 +27,6 @@ public enum ResetArrivalEvaluator {
         let count = Double(resets.available)
         let seen = state.fired.updateValue(count, forKey: key)
         guard let seen, count > seen else { return nil }
-        let dated = resets.items.filter { $0.expiresAt != nil }
-        let newest = dated.max { $0.expiresAt! < $1.expiresAt! } ?? resets.items.first
-        return ResetArrival(provider: snapshot.provider, kind: newest?.kind, expiresAt: newest?.expiresAt)
+        return ResetArrival(provider: snapshot.provider, items: resets.items)
     }
 }

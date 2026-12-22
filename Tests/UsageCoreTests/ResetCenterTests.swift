@@ -1,0 +1,415 @@
+import XCTest
+@testable import UsageCore
+
+private final class FakeCLI: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 1_800_000_000)
+    private var consumed: [(key: UUID, tag: String)] = []
+    private var reads = 0
+    private var made = 0
+    private var outcomes: [ResetOutcome] = []
+    private var detailsAnswer: [ResetItem]?
+    private var isInstalled = true
+    private var gate: CheckedContinuation<Void, Never>?
+    private var isHeld = false
+
+    var now: Date { lock.withLock { date } }
+    var keys: [UUID] { lock.withLock { consumed.map(\.key) } }
+    var tags: [String] { lock.withLock { consumed.map(\.tag) } }
+    var readCount: Int { lock.withLock { reads } }
+    var madeCount: Int { lock.withLock { made } }
+
+    func advance(_ seconds: TimeInterval) { lock.withLock { date += seconds } }
+    func answer(_ outcome: ResetOutcome...) { lock.withLock { outcomes += outcome } }
+    func answerDetails(_ items: [ResetItem]?) { lock.withLock { detailsAnswer = items } }
+    func uninstall() { lock.withLock { isInstalled = false } }
+    func hold() { lock.withLock { isHeld = true } }
+
+    func release() {
+        let waiting = lock.withLock { () -> CheckedContinuation<Void, Never>? in
+            isHeld = false
+            defer { gate = nil }
+            return gate
+        }
+        waiting?.resume()
+    }
+
+    func waitUntil(_ condition: () -> Bool) async {
+        for _ in 0..<2000 where !condition() { try? await Task.sleep(nanoseconds: 1_000_000) }
+    }
+
+    func client() -> (any ResetClient)? {
+        lock.withLock {
+            made += 1
+            return isInstalled ? Client(cli: self) : nil
+        }
+    }
+
+    private func pass() async {
+        await withCheckedContinuation { continuation in
+            let free = lock.withLock { () -> Bool in
+                if isHeld { gate = continuation }
+                return !isHeld
+            }
+            if free { continuation.resume() }
+        }
+    }
+
+    private struct Client: ResetClient {
+        let cli: FakeCLI
+
+        func details(timeout: TimeInterval) async -> [ResetItem]? {
+            cli.lock.withLock { cli.reads += 1 }
+            await cli.pass()
+            return cli.lock.withLock { cli.detailsAnswer }
+        }
+
+        func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome {
+            cli.lock.withLock { cli.consumed.append((idempotencyKey, expectedAccountTag)) }
+            await cli.pass()
+            return cli.lock.withLock { cli.outcomes.isEmpty ? .failed : cli.outcomes.removeFirst() }
+        }
+    }
+}
+
+final class ResetCenterTests: XCTestCase {
+    private let cli = FakeCLI()
+    private let store = ResetAttemptStore(fileURL: nil)
+    private lazy var center = makeCenter(store)
+
+    private func makeCenter(_ store: ResetAttemptStore) -> ResetCenter {
+        ResetCenter(store: store, clock: { [cli] in cli.now }, makeClient: { [cli] _ in cli.client() })
+    }
+
+    private func snapshot(_ available: Int?, provider: ProviderID = .openai, tag: String? = "a", age: TimeInterval = 0,
+                          status: FetchStatus = .ok, items: [ResetItem] = []) -> UsageSnapshot {
+        UsageSnapshot(provider: provider, fetchedAt: cli.now.addingTimeInterval(-age), limits: [], status: status,
+                      resets: available.map { ResetSummary(available: $0, items: items, accountTag: tag) })
+    }
+
+    /// A fetch that ended after everything so far.
+    @discardableResult
+    private func fresh(_ available: Int?, tag: String? = "a", in other: ResetCenter? = nil) -> UsageSnapshot {
+        cli.advance(1)
+        let reading = snapshot(available, tag: tag)
+        (other ?? center).received(reading)
+        return reading
+    }
+
+    private func button(_ snapshot: UsageSnapshot) -> ResetButton { center.state(for: snapshot).button }
+
+    // MARK: offering
+
+    func testOfferedOnlyOnCurrentDataWithAnAccount() {
+        XCTAssertEqual(button(snapshot(1)), .ready)
+        XCTAssertEqual(button(snapshot(1, age: 599)), .ready)
+        XCTAssertEqual(button(snapshot(1, age: 600)), .hidden)
+        XCTAssertEqual(button(snapshot(1, age: -3600)), .hidden)
+        XCTAssertEqual(button(snapshot(0)), .hidden)
+        XCTAssertEqual(button(snapshot(nil)), .hidden)
+        XCTAssertEqual(button(snapshot(1, tag: nil)), .hidden)
+        XCTAssertEqual(button(snapshot(1, status: .stale(reason: "offline"))), .hidden)
+        XCTAssertEqual(button(snapshot(1, provider: .claude)), .hidden)
+    }
+
+    func testAProviderWithoutResetsHasAnEmptyState() {
+        XCTAssertEqual(center.state(for: snapshot(nil)), ResetState())
+        XCTAssertEqual(center.state(for: snapshot(0)), ResetState())
+    }
+
+    func testAStaleSnapshotStillShowsItsCount() {
+        let state = center.state(for: snapshot(2, tag: nil, age: 5000, status: .stale(reason: "offline")))
+        XCTAssertEqual(state.countText, "1+")
+        XCTAssertEqual(state.rowText, "1+ resets available")
+    }
+
+    func testUseSendsNothingWhenNotOffered() async {
+        for reading in [snapshot(0), snapshot(1, age: 601), snapshot(1, tag: nil), snapshot(1, status: .needsSignIn),
+                        snapshot(1, provider: .claude)] {
+            let outcome = await center.use(reading)
+            XCTAssertNil(outcome)
+        }
+        XCTAssertEqual(cli.madeCount, 0)
+        XCTAssertNil(store.pendingAvailable(.openai))
+    }
+
+    // MARK: one attempt
+
+    func testOneClickSendsOneConsumeAndASecondClickIsIgnored() async {
+        cli.answer(.reset)
+        cli.hold()
+        let reading = fresh(1)
+        let first = Task { await center.use(reading) }
+        await cli.waitUntil { cli.keys.count == 1 }
+        XCTAssertEqual(button(reading), .checking)
+        let second = await center.use(reading)
+        XCTAssertNil(second)
+        cli.release()
+        let outcome = await first.value
+        XCTAssertEqual(outcome, .reset)
+        XCTAssertEqual(cli.keys.count, 1)
+        XCTAssertEqual(cli.tags, ["a"])
+        let third = await center.use(reading)
+        XCTAssertNil(third)
+        XCTAssertEqual(cli.keys.count, 1)
+    }
+
+    func testTheButtonWaitsForDataFetchedAfterTheOutcome() async {
+        cli.answer(.reset)
+        cli.hold()
+        let reading = fresh(2)
+        let attempt = Task { await center.use(reading) }
+        await cli.waitUntil { cli.keys.count == 1 }
+        let during = fresh(2)
+        XCTAssertEqual(button(during), .checking)
+        cli.advance(1)
+        cli.release()
+        _ = await attempt.value
+        center.received(during)
+        XCTAssertEqual(button(during), .checking)
+        XCTAssertEqual(button(fresh(1)), .ready)
+    }
+
+    func testDataWithoutACountKeepsWaiting() async {
+        cli.answer(.reset)
+        _ = await center.use(fresh(1))
+        fresh(nil)
+        XCTAssertEqual(button(snapshot(1)), .checking)
+    }
+
+    func testDefiniteAnswersForgetTheKey() async {
+        for outcome in [ResetOutcome.reset, .alreadyRedeemed, .nothingToReset, .noCredit, .failed] {
+            cli.answer(outcome)
+            let reading = fresh(1)
+            _ = await center.use(reading)
+            XCTAssertNil(store.pendingAvailable(.openai), "\(outcome)")
+            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai))
+        }
+        XCTAssertEqual(Set(cli.keys).count, 5)
+    }
+
+    func testAMissingCLIIsAFailureAndLeavesNoKey() async {
+        cli.uninstall()
+        let reading = fresh(1)
+        let outcome = await center.use(reading)
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertEqual(center.state(for: reading).result?.pageURL, ResetText.codexUsagePage)
+    }
+
+    func testAKeyThatCannotBeSavedSendsNothing() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try Data().write(to: file)
+        defer { try? FileManager.default.removeItem(at: file) }
+        center = makeCenter(ResetAttemptStore(fileURL: file.appendingPathComponent("attempts.json")))
+        let reading = fresh(1)
+        let outcome = await center.use(reading)
+        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(cli.madeCount, 0)
+        XCTAssertEqual(center.state(for: reading).result, ResetText.result(.failed, for: .openai))
+    }
+
+    func testWhatFollowsEachOutcome() {
+        let all: [ResetOutcome] = [.reset, .alreadyRedeemed, .nothingToReset, .noCredit, .unconfirmed, .failed]
+        XCTAssertEqual(all.filter(\.needsRefresh), [.reset, .alreadyRedeemed, .noCredit, .unconfirmed])
+        XCTAssertEqual(all.filter(\.usedReset), [.reset, .alreadyRedeemed])
+    }
+
+    // MARK: an unclear answer
+
+    func testAnUnclearAnswerKeepsTheKeyAndTheNextClickReusesIt() async {
+        cli.answer(.unconfirmed, .failed, .alreadyRedeemed)
+        _ = await center.use(fresh(2))
+        XCTAssertEqual(center.state(for: snapshot(2)).result, ResetText.result(.unconfirmed, for: .openai))
+        let same = fresh(2)
+        XCTAssertEqual(center.state(for: same).result, ResetText.result(.failed, for: .openai))
+        XCTAssertEqual(button(same), .ready)
+        _ = await center.use(same)
+        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        _ = await center.use(fresh(2))
+        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertEqual(cli.keys.count, 3)
+        XCTAssertEqual(Set(cli.keys).count, 1)
+    }
+
+    func testALowerFreshCountConfirmsAnUnclearReset() async {
+        cli.answer(.unconfirmed)
+        _ = await center.use(fresh(1))
+        let after = fresh(0)
+        XCTAssertEqual(center.state(for: after).result, ResetText.result(.reset, for: .openai))
+        XCTAssertNil(store.pendingAvailable(.openai))
+    }
+
+    func testAFetchDuringAnAttemptNeitherSettlesNorForgetsTheKey() async {
+        cli.answer(.unconfirmed)
+        cli.hold()
+        let reading = fresh(1)
+        let attempt = Task { await center.use(reading) }
+        await cli.waitUntil { cli.keys.count == 1 }
+        fresh(0)
+        XCTAssertEqual(store.pendingAvailable(.openai), 1)
+        cli.advance(1)
+        cli.release()
+        _ = await attempt.value
+        XCTAssertEqual(center.state(for: fresh(0)).result, ResetText.result(.reset, for: .openai))
+    }
+
+    func testAnotherAccountsCountDecidesNothing() async {
+        cli.answer(.unconfirmed)
+        _ = await center.use(fresh(2))
+        let other = fresh(1, tag: "b")
+        XCTAssertNil(center.state(for: other).result)
+        XCTAssertEqual(button(other), .ready)
+        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        fresh(1, tag: "b")
+        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+    }
+
+    func testDataWithoutAnAccountKeepsAnUnclearAttemptWaiting() async {
+        cli.answer(.unconfirmed)
+        _ = await center.use(fresh(1))
+        fresh(0, tag: nil)
+        XCTAssertEqual(button(snapshot(1)), .checking)
+        XCTAssertEqual(center.state(for: fresh(0)).result, ResetText.result(.reset, for: .openai))
+    }
+
+    func testAfterARestartTheFreshCountSettlesAPendingKey() {
+        _ = store.begin(.openai, available: 2)
+        fresh(2)
+        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+        let lower = fresh(1)
+        XCTAssertNil(store.pendingAvailable(.openai))
+        XCTAssertNil(center.state(for: lower).result)
+    }
+
+    func testAFailedFetchSettlesNothing() {
+        _ = store.begin(.openai, available: 2)
+        center.received(snapshot(1, status: .stale(reason: "offline")))
+        XCTAssertEqual(store.pendingAvailable(.openai), 2)
+    }
+
+    // MARK: details
+
+    private func items(_ days: Double) -> [ResetItem] {
+        [ResetItem(kind: nil, expiresAt: Date().addingTimeInterval(days * 86400))]
+    }
+
+    func testDetailsAreReadOncePerCount() async {
+        cli.answerDetails(items(4))
+        let one = fresh(1)
+        XCTAssertEqual(center.state(for: one).rowText, "1 reset available")
+        await center.readDetails(for: one)
+        XCTAssertEqual(center.state(for: one).rowText,
+                       ResetText.row(available: 1, firstExpiry: items(4)[0].expiresAt, isNew: false))
+        await center.readDetails(for: fresh(1))
+        XCTAssertEqual(cli.readCount, 1)
+        let two = fresh(2)
+        XCTAssertEqual(center.state(for: two).rowText, "1+ resets available")
+        await center.readDetails(for: two)
+        XCTAssertEqual(cli.readCount, 2)
+    }
+
+    func testDetailsOfAnotherAccountAreNotShown() async {
+        cli.answerDetails(items(4))
+        await center.readDetails(for: fresh(1))
+        let other = fresh(1, tag: "b")
+        XCTAssertEqual(center.state(for: other).rowText, "1 reset available")
+        await center.readDetails(for: other)
+        XCTAssertEqual(cli.readCount, 2)
+    }
+
+    func testAFailedReadWaitsTenMinutes() async {
+        await center.readDetails(for: fresh(1))
+        cli.advance(590)
+        await center.readDetails(for: fresh(1))
+        XCTAssertEqual(cli.readCount, 1)
+        cli.advance(10)
+        await center.readDetails(for: fresh(1))
+        XCTAssertEqual(cli.readCount, 2)
+    }
+
+    func testNothingToReadStartsNoCLI() async {
+        await center.readDetails(for: fresh(0))
+        await center.readDetails(for: fresh(nil))
+        await center.readDetails(for: snapshot(1, status: .stale(reason: "offline")))
+        await center.readDetails(for: snapshot(1, provider: .claude))
+        await center.readDetails(for: snapshot(1, items: items(4)))
+        XCTAssertEqual(cli.madeCount, 0)
+    }
+
+    // MARK: arrivals
+
+    private let arrival = ResetArrival(provider: .openai, kind: nil, expiresAt: nil)
+
+    func testAnArrivalWaitsForTheDateThenGlowsUntilTheMenuOpens() async {
+        cli.answerDetails(items(4))
+        cli.hold()
+        let reading = fresh(1)
+        let announced = Task { await center.announce(arrival, in: reading) }
+        await cli.waitUntil { cli.readCount == 1 }
+        XCTAssertFalse(center.state(for: reading).glows)
+        cli.release()
+        let notice = await announced.value
+        XCTAssertTrue(notice?.body.contains("Use by ") == true)
+        XCTAssertTrue(center.state(for: reading).glows)
+        XCTAssertTrue(center.state(for: reading).rowText?.hasPrefix("New: 1 reset available · use by ") == true)
+
+        center.menuOpened()
+        XCTAssertFalse(center.state(for: reading).glows)
+        XCTAssertTrue(center.state(for: reading).rowText?.hasPrefix("New: ") == true)
+        center.menuOpened()
+        XCTAssertTrue(center.state(for: reading).rowText?.hasPrefix("1 reset") == true)
+    }
+
+    func testAnArrivalWithoutADateIsStillAnnounced() async {
+        let reading = fresh(1)
+        let notice = await center.announce(arrival, in: reading)
+        XCTAssertEqual(notice, ResetText.notice(arrival))
+        XCTAssertTrue(center.state(for: reading).glows)
+    }
+
+    func testAnArrivalThatIsGoneByThenIsNotAnnounced() async {
+        cli.hold()
+        let reading = fresh(1)
+        let announced = Task { await center.announce(arrival, in: reading) }
+        await cli.waitUntil { cli.readCount == 1 }
+        fresh(0)
+        cli.release()
+        let notice = await announced.value
+        XCTAssertNil(notice)
+        XCTAssertFalse(center.state(for: snapshot(1)).glows)
+    }
+
+    func testTheGlowEndsWithTheResetOrTheAccount() async {
+        _ = await center.announce(arrival, in: fresh(1))
+        fresh(0)
+        XCTAssertFalse(center.state(for: fresh(1)).glows)
+        _ = await center.announce(arrival, in: fresh(1))
+        XCTAssertFalse(center.state(for: fresh(1, tag: "b")).glows)
+    }
+
+    func testAResultIsShownForOneMenuOpening() async {
+        cli.answer(.nothingToReset)
+        let reading = fresh(1)
+        _ = await center.use(reading)
+        center.menuOpened()
+        XCTAssertNotNil(center.state(for: reading).result)
+        center.menuOpened()
+        XCTAssertNil(center.state(for: reading).result)
+    }
+
+    func testChangesAreReported() async {
+        let changes = Counter()
+        center.onChange = { changes.add() }
+        cli.answer(.reset)
+        _ = await center.use(fresh(1))
+        XCTAssertGreaterThanOrEqual(changes.value, 2)
+    }
+}
+
+private final class Counter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
+}

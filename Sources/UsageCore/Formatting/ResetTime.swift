@@ -35,6 +35,9 @@ public enum ResetTime {
         return "in \(minutes)m"
     }
 
+    /// "Dec 26"
+    static func day(_ date: Date, calendar: Calendar) -> String { name(date, "MMM d", calendar: calendar) }
+
     private static func clock(_ date: Date, calendar: Calendar) -> String {
         let parts = calendar.dateComponents([.hour, .minute], from: date)
         let hour = parts.hour ?? 0
