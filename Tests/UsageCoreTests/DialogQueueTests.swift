@@ -10,6 +10,15 @@ final class DialogQueueTests: XCTestCase {
     private typealias Queue = DialogQueue<Notice, String>
 
     private var answers: [String] = []
+    private var time: TimeInterval = 0
+
+    /// Every look at the clock is a second later, so nothing here is too early.
+    private func slowQueue() -> Queue {
+        Queue(clock: { [unowned self] in
+            time += 1
+            return time
+        })
+    }
 
     private func ask(_ queue: Queue, _ request: String) {
         queue.ask(request) { [unowned self] in answers.append("\(request) \($0)") }
@@ -21,7 +30,7 @@ final class DialogQueueTests: XCTestCase {
     }
 
     func testNoticesShareTheCardInOrderAndTheLatestOfAKindWins() {
-        let queue = Queue()
+        let queue = slowQueue()
         XCTAssertNil(queue.content)
         queue.add(Notice(id: 2, text: "old"))
         queue.add(Notice(id: 1))
@@ -33,7 +42,7 @@ final class DialogQueueTests: XCTestCase {
 
     func testAConfirmationTakesTheCardAndNoticesComeBackAfterIt() throws {
         for confirmed in [true, false] {
-            let queue = Queue()
+            let queue = slowQueue()
             queue.add(Notice(id: 2))
             ask(queue, "quit")
             let ticket = try XCTUnwrap(ticket(queue))
@@ -46,7 +55,7 @@ final class DialogQueueTests: XCTestCase {
     }
 
     func testDismissingNoticesDoesNothingWhileAConfirmationIsOpen() throws {
-        let queue = Queue()
+        let queue = slowQueue()
         queue.add(Notice(id: 1))
         ask(queue, "quit")
         queue.dismissNotices()
@@ -56,7 +65,7 @@ final class DialogQueueTests: XCTestCase {
     }
 
     func testASecondConfirmationCancelsTheFirstOnce() throws {
-        let queue = Queue()
+        let queue = slowQueue()
         ask(queue, "reset")
         let first = try XCTUnwrap(ticket(queue))
         ask(queue, "quit")
@@ -74,6 +83,37 @@ final class DialogQueueTests: XCTestCase {
         XCTAssertNil(queue.content)
     }
 
+    func testAConfirmationIsNotConfirmedInItsFirstMoment() throws {
+        let queue = Queue(clock: { [unowned self] in time })
+        ask(queue, "reset")
+        let first = try XCTUnwrap(ticket(queue))
+        time = 0.59
+        queue.answer(first, confirmed: true)
+        XCTAssertEqual(answers, [])
+        XCTAssertEqual(queue.content, .confirmation("reset", ticket: first))
+
+        ask(queue, "quit")
+        let second = try XCTUnwrap(ticket(queue))
+        time = 1
+        queue.answer(first, confirmed: true)
+        queue.answer(second, confirmed: true)
+        XCTAssertEqual(answers, ["reset false"])
+        XCTAssertEqual(queue.content, .confirmation("quit", ticket: second))
+
+        time = 0.59 + 0.6
+        queue.answer(second, confirmed: true)
+        XCTAssertEqual(answers, ["reset false", "quit true"])
+        XCTAssertNil(queue.content)
+    }
+
+    func testCancelWorksAtOnce() throws {
+        let queue = Queue(clock: { 0 })
+        ask(queue, "reset")
+        queue.answer(try XCTUnwrap(ticket(queue)), confirmed: false)
+        XCTAssertEqual(answers, ["reset false"])
+        XCTAssertNil(queue.content)
+    }
+
     func testAnUnansweredConfirmationIsNeverConfirmed() {
         var queue: Queue? = Queue()
         ask(queue!, "reset")
@@ -82,7 +122,7 @@ final class DialogQueueTests: XCTestCase {
     }
 
     func testTheCardChangesBeforeTheAnswerRunsAndAnAnswerCanAskAgain() throws {
-        let queue = Queue()
+        let queue = slowQueue()
         var shown: [Queue.Content?] = []
         queue.onChange = { [unowned queue] in shown.append(queue.content) }
         queue.ask("first") { [unowned self, unowned queue] _ in

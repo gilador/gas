@@ -1,3 +1,5 @@
+import Foundation
+
 /// Decides what the one dialog card shows: a confirmation takes the card, and notices wait behind it.
 public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: Comparable {
     public enum Content {
@@ -8,16 +10,24 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
     private struct Pending {
         let request: Request
         let ticket: Int
+        let confirmableAt: TimeInterval
         let answer: (Bool) -> Void
     }
 
+    /// The second click of a double-click can land on the new card, so an action button starts to answer after this.
+    private static var confirmDelay: TimeInterval { 0.6 }
+
     /// Called after every change of `content`, before an answer runs.
     public var onChange: (() -> Void)?
+    private let clock: () -> TimeInterval
     private var notices: [Notice] = []
     private var pending: Pending?
     private var lastTicket = 0
 
-    public init() {}
+    /// `clock` counts seconds and never goes back.
+    public init(clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.clock = clock
+    }
 
     public var content: Content? {
         if let pending { return .confirmation(pending.request, ticket: pending.ticket) }
@@ -41,7 +51,8 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
     public func ask(_ request: Request, answer: @escaping (Bool) -> Void) {
         let replaced = pending
         lastTicket += 1
-        pending = Pending(request: request, ticket: lastTicket, answer: answer)
+        pending = Pending(request: request, ticket: lastTicket,
+                          confirmableAt: clock() + Self.confirmDelay, answer: answer)
         onChange?()
         replaced?.answer(false)
     }
@@ -49,6 +60,7 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
     /// The ticket keeps a late click on a replaced confirmation from answering the new one.
     public func answer(_ ticket: Int, confirmed: Bool) {
         guard let pending, pending.ticket == ticket else { return }
+        if confirmed && clock() < pending.confirmableAt { return }
         self.pending = nil
         onChange?()
         pending.answer(confirmed)
