@@ -16,12 +16,14 @@ public sealed class ResetUse
 {
     private readonly Action<EngineCommand> _send;
     private readonly Func<ResetsState, IResetPrompt> _makePrompt;
+    private readonly Func<bool> _running;
     private Asked? _asked;
 
-    public ResetUse(Action<EngineCommand> send, Func<ResetsState, IResetPrompt> makePrompt)
+    public ResetUse(Action<EngineCommand> send, Func<ResetsState, IResetPrompt> makePrompt, Func<bool>? running = null)
     {
         _send = send;
         _makePrompt = makePrompt;
+        _running = running ?? (() => true);
     }
 
     public bool Asking => _asked is not null;
@@ -30,7 +32,7 @@ public sealed class ResetUse
 
     public bool Request(StateMessage? state, string provider)
     {
-        if (Offered(state, provider) is not { } resets) return false;
+        if (!_running() || Offered(state, provider) is not { } resets) return false;
         var offer = resets.Offer!;
         if (_asked is { } asked)
         {
@@ -47,6 +49,11 @@ public sealed class ResetUse
         prompt.Confirmed += () =>
         {
             if (!ReferenceEquals(_asked, current)) return;
+            if (!_running())
+            {
+                Close();
+                return;
+            }
             _asked = null;
             _send(new UseResetCommand(current.Provider, current.Offer));
             prompt.Dismiss();
@@ -62,7 +69,7 @@ public sealed class ResetUse
     public void Accept(StateMessage? state)
     {
         if (_asked is not { } asked) return;
-        if (Offered(state, asked.Provider) is { } resets && resets.Offer == asked.Offer) return;
+        if (_running() && Offered(state, asked.Provider) is { } resets && resets.Offer == asked.Offer) return;
         Close();
     }
 

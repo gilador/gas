@@ -55,7 +55,7 @@ public sealed class TrayApp : IDisposable
         Session.Hooks.SignIn = provider => Session.Send(new SignInCommand(provider));
         Session.Hooks.HasFloatingPanel = true;
         _whatsNew = new WhatsNewTracker(Session.Send);
-        _resetUse = new ResetUse(Session.Send, resets => new ResetConfirmation(resets, ThemePalette.For(SystemTheme.Apps)));
+        _resetUse = new ResetUse(Session.Send, resets => new ResetConfirmation(resets, ThemePalette.For(SystemTheme.Apps)), () => Session.EngineStatus.Kind == EngineStatusKind.Running);
 
         _theme = SystemTheme.Apps;
         _settings = new SettingsModel(Session.Send, () => DateTimeOffset.UtcNow, (delay, action) => Schedule(dispatcher, delay, action));

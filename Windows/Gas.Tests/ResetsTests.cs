@@ -600,31 +600,196 @@ public class ResetsTests
     }
 
     [Fact]
-    public void TheDialogSwallowsEnterAndClosesOnEscape()
+    public void AnArmedDialogIgnoresEnterSpaceAndAccessKeysAndClosesOnEscape()
     {
-        var (enterHandled, afterEnter, escapeHandled, log) = TrayTests.RunOnSta(() =>
+        var (armed, focused, focusable, tabStop, afterKeys, escapeHandled, log) = TrayTests.RunOnSta(() =>
         {
-            var resets = State("state-resets.json").Providers[1].Resets!;
+            var resets = State("state-resets.json").Providers[1].Resets! with { UseText = "_Use reset" };
             var log = new List<string>();
-            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (_, _) => { }) { ShowActivated = false, Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual };
+            Action? arm = null;
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (_, action) => arm = action) { ShowActivated = false, Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual };
             dialog.Confirmed += () => log.Add("confirmed");
             dialog.Dismissed += () => log.Add("dismissed");
             dialog.Show();
-            dialog.UseButton.Focus();
+            dialog.Rendered();
+            arm!();
+            var armed = dialog.UseButton.IsEnabled;
+            var focused = dialog.UseButton.Focus();
             var source = PresentationSource.FromVisual(dialog)!;
-            KeyEventArgs Press(Key key) => new(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
-            var enter = Press(Key.Enter);
-            dialog.UseButton.RaiseEvent(enter);
-            var afterEnter = (dialog.IsVisible, log.ToList());
-            var escape = Press(Key.Escape);
+            foreach (var key in new[] { Key.Enter, Key.Space })
+            {
+                Type(dialog.UseButton, source, key);
+                Type(dialog.CancelButton, source, key);
+            }
+            AccessKeyManager.ProcessKey(dialog, "U", false);
+            var afterKeys = (dialog.IsVisible, log.ToList());
+            var escape = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Escape) { RoutedEvent = Keyboard.PreviewKeyDownEvent };
             dialog.UseButton.RaiseEvent(escape);
-            return (enter.Handled, afterEnter, escape.Handled, log);
+            return (armed, focused, dialog.UseButton.Focusable, dialog.UseButton.IsTabStop, afterKeys, escape.Handled, log);
         });
-        Assert.True(enterHandled);
-        Assert.True(afterEnter.IsVisible);
-        Assert.Empty(afterEnter.Item2);
+        Assert.True(armed);
+        Assert.False(focused);
+        Assert.False(focusable);
+        Assert.False(tabStop);
+        Assert.True(afterKeys.IsVisible);
+        Assert.Empty(afterKeys.Item2);
         Assert.True(escapeHandled);
         Assert.Equal(["dismissed"], log);
+        Assert.Equal(ResetKeyAction.Swallow, ResetConfirmation.KeyAction(Key.Space));
+    }
+
+    [Fact]
+    public void RaisingAnOpenDialogDisarmsItUntilTheFullDelayPassesAgain()
+    {
+        var (delays, states, log) = TrayTests.RunOnSta(() =>
+        {
+            var resets = State("state-resets.json").Providers[1].Resets!;
+            var log = new List<string>();
+            var delays = new List<TimeSpan>();
+            var arms = new List<Action>();
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (delay, action) =>
+            {
+                delays.Add(delay);
+                arms.Add(action);
+            });
+            dialog.Confirmed += () => log.Add("confirmed");
+            var states = new List<bool>();
+            void Click()
+            {
+                states.Add(dialog.UseButton.IsEnabled);
+                dialog.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, dialog.UseButton));
+            }
+            dialog.Rendered();
+            arms[0]();
+            dialog.BringToFront();
+            Click();
+            arms[0]();
+            Click();
+            dialog.BringToFront();
+            arms[1]();
+            Click();
+            arms[2]();
+            Click();
+            return (delays, states, log);
+        });
+        Assert.Equal([ResetConfirmation.ArmDelay, ResetConfirmation.ArmDelay, ResetConfirmation.ArmDelay], delays);
+        Assert.Equal([false, false, false, true], states);
+        Assert.Equal(["confirmed"], log);
+    }
+
+    [Fact]
+    public void TheRealTimerArmsTheDialogOnlyAfterTheDelay()
+    {
+        var (early, armed, log) = TrayTests.RunOnSta(() =>
+        {
+            var resets = State("state-resets.json").Providers[1].Resets!;
+            var log = new List<string>();
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark);
+            dialog.Confirmed += () => log.Add("confirmed");
+            void Click() => dialog.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, dialog.UseButton));
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            dialog.Rendered();
+            Pump(ResetConfirmation.ArmDelay - TimeSpan.FromMilliseconds(100));
+            var early = dialog.UseButton.IsEnabled;
+            Click();
+            while (!dialog.UseButton.IsEnabled && clock.Elapsed < ResetConfirmation.ArmDelay + TimeSpan.FromSeconds(5)) Pump(TimeSpan.FromMilliseconds(20));
+            var armed = dialog.UseButton.IsEnabled;
+            Click();
+            return (early, armed, log);
+        });
+        Assert.False(early);
+        Assert.True(armed);
+        Assert.Equal(["confirmed"], log);
+    }
+
+    [Fact]
+    public void ARequestForTheOfferAlreadyAskedRaisesThatDialog()
+    {
+        var prompts = new List<FakePrompt>();
+        var flow = new ResetUse(_ => { }, resets =>
+        {
+            var prompt = new FakePrompt(resets);
+            prompts.Add(prompt);
+            return prompt;
+        });
+        var state = State("state-resets.json");
+        Assert.True(flow.Request(state, "openai"));
+        Assert.Equal(0, prompts[0].Raised);
+        Assert.False(flow.Request(state, "openai"));
+        Assert.Equal(1, prompts[0].Raised);
+        Assert.Single(prompts);
+    }
+
+    [Fact]
+    public void NoDialogOpensWhileTheEngineIsNotRunning()
+    {
+        var running = false;
+        var prompts = 0;
+        var flow = new ResetUse(_ => { }, resets =>
+        {
+            prompts++;
+            return new FakePrompt(resets);
+        }, () => running);
+        Assert.False(flow.Request(State("state-resets.json"), "openai"));
+        Assert.False(flow.Asking);
+        Assert.Equal(0, prompts);
+        running = true;
+        Assert.True(flow.Request(State("state-resets.json"), "openai"));
+        Assert.Equal(1, prompts);
+    }
+
+    [Fact]
+    public void AnOpenDialogClosesWithoutSendingWhenTheEngineStops()
+    {
+        var running = true;
+        var sent = new List<EngineCommand>();
+        var prompts = new List<FakePrompt>();
+        var flow = new ResetUse(sent.Add, resets =>
+        {
+            var prompt = new FakePrompt(resets);
+            prompts.Add(prompt);
+            return prompt;
+        }, () => running);
+        var state = State("state-resets.json");
+        flow.Request(state, "openai");
+        running = false;
+        flow.Accept(state);
+        Assert.True(prompts[0].Dismissed);
+        Assert.False(flow.Asking);
+        prompts[0].Confirm();
+
+        running = true;
+        flow.Request(state, "openai");
+        running = false;
+        prompts[1].Confirm();
+        Assert.True(prompts[1].Dismissed);
+        Assert.False(flow.Asking);
+        Assert.Empty(sent);
+    }
+
+    private static void Type(UIElement target, PresentationSource source, Key key)
+    {
+        foreach (var (preview, bubble) in new[] { (Keyboard.PreviewKeyDownEvent, Keyboard.KeyDownEvent), (Keyboard.PreviewKeyUpEvent, Keyboard.KeyUpEvent) })
+        {
+            var args = new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, key) { RoutedEvent = preview };
+            target.RaiseEvent(args);
+            if (args.Handled) continue;
+            args.RoutedEvent = bubble;
+            target.RaiseEvent(args);
+        }
+    }
+
+    private static void Pump(TimeSpan time)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = time };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            frame.Continue = false;
+        };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
     }
 
     [Fact]
@@ -713,7 +878,9 @@ public class ResetsTests
 
         public void Open() => Opened = true;
 
-        public void BringToFront() { }
+        public int Raised { get; private set; }
+
+        public void BringToFront() => Raised++;
 
         public void Dismiss()
         {

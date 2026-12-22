@@ -24,6 +24,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     private bool _armed;
     private bool _rendered;
     private bool _shown;
+    private int _generation;
 
     public ResetConfirmation(ResetsState resets, ThemePalette theme, Action<TimeSpan, Action>? schedule = null)
     {
@@ -39,8 +40,15 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Gas;component/Theme/Controls.xaml", UriKind.Relative) });
         ThemeResources.Apply(Resources, theme);
 
-        // No IsDefault anywhere: a reset can't be taken back, so Enter must not use it.
-        UseButton = new Button { Content = resets.UseText, IsEnabled = false, Style = (Style)FindResource("Gas.AccentButton") };
+        // Only a mouse click may use a reset: no IsDefault, no focus, and a TextBlock so "_" makes no access key.
+        UseButton = new Button
+        {
+            Content = new TextBlock { Text = resets.UseText },
+            IsEnabled = false,
+            Focusable = false,
+            IsTabStop = false,
+            Style = (Style)FindResource("Gas.AccentButton"),
+        };
         UseButton.Click += (_, _) =>
         {
             if (_armed && !_dismissed) Confirmed?.Invoke();
@@ -93,7 +101,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     public static ResetKeyAction KeyAction(Key key) => key switch
     {
         Key.Escape => ResetKeyAction.Cancel,
-        Key.Enter => ResetKeyAction.Swallow,
+        Key.Enter or Key.Space => ResetKeyAction.Swallow,
         _ => ResetKeyAction.None,
     };
 
@@ -101,12 +109,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     {
         if (_rendered) return;
         _rendered = true;
-        _schedule(ArmDelay, () =>
-        {
-            if (_dismissed) return;
-            _armed = true;
-            UseButton.IsEnabled = true;
-        });
+        Arm();
     }
 
     public void Open()
@@ -118,6 +121,13 @@ public sealed class ResetConfirmation : Window, IResetPrompt
 
     public void BringToFront()
     {
+        // The click that raises a covered dialog may be half of a double-click aimed where Use reset now is.
+        if (_rendered)
+        {
+            _armed = false;
+            UseButton.IsEnabled = false;
+            Arm();
+        }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         NativeMethods.BringToFront(new WindowInteropHelper(this).Handle);
@@ -128,6 +138,17 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         if (_dismissed) return;
         if (_shown || IsVisible || IsLoaded) Close();
         else Finish();
+    }
+
+    private void Arm()
+    {
+        var generation = ++_generation;
+        _schedule(ArmDelay, () =>
+        {
+            if (_dismissed || generation != _generation) return;
+            _armed = true;
+            UseButton.IsEnabled = true;
+        });
     }
 
     private void After(TimeSpan delay, Action action)
