@@ -11,6 +11,7 @@ struct DesktopPanelView: View {
 
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var alerts: AlertCenter
+    @ObservedObject var resets: ResetActions
     @ObservedObject var pointer: PointerTracker
     @ObservedObject private var updates = UpdateModel.shared
     @ObservedObject private var whatsNew = WhatsNewModel.shared
@@ -134,7 +135,7 @@ struct DesktopPanelView: View {
                 ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
                                   lowFuel: lowFuelTime != nil,
                                   horizontal: horizontal, extended: mode.extended, minimized: mode.minimized,
-                                  lowFuelTime: lowFuelTime)
+                                  lowFuelTime: lowFuelTime, resets: resets.state(for: snapshot))
             }
         }
     }

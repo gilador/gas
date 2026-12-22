@@ -51,8 +51,8 @@ final class StatusItemController: NSObject {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(
-            rootView: MenuContentView(viewModel: viewModel, onSettings: onSettings, onSetup: onSetup,
-                                      onSignIn: onSignIn))
+            rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets, onSettings: onSettings,
+                                      onSetup: onSetup, onSignIn: onSignIn))
         AnalyticsService.shared.recordMenuOpen()
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

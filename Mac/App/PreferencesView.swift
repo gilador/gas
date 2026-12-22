@@ -31,6 +31,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
+    @AppStorage(ResetSettings.key) private var notifyNewReset = true
     @AppStorage(AnalyticsService.Key.disabled) private var analyticsDisabled = false
     @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
     @AppStorage(HolidaySettings.key) private var holidayDecoration = true
@@ -119,6 +120,7 @@ struct PreferencesView: View {
                     }
                     Slider(value: Binding(get: { criticalThreshold }, set: { criticalThreshold = $0.rounded() }), in: 15...100)
                 }
+                Toggle("Tell me when I get a reset", isOn: $notifyNewReset)
             }
             section(.floatingPanel) {
                 Toggle("Minimized panel", isOn: $panelMinimized)

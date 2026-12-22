@@ -6,6 +6,8 @@ public struct AnalyticsDetails: Equatable, Sendable {
     public var errorCategories: [ProviderID: [String: Int]]
     public var menuOpens: Int
     public var lowFuelWarnings: Int
+    public var resetNotifications: Int
+    public var resetsUsed: Int
     public var feedbackBugClicks: Int
     public var feedbackFeatureClicks: Int
     public var starClicks: Int
@@ -27,6 +29,8 @@ public struct AnalyticsDetails: Equatable, Sendable {
         errorCategories: [ProviderID: [String: Int]],
         menuOpens: Int,
         lowFuelWarnings: Int,
+        resetNotifications: Int,
+        resetsUsed: Int,
         feedbackBugClicks: Int,
         feedbackFeatureClicks: Int,
         starClicks: Int,
@@ -47,6 +51,8 @@ public struct AnalyticsDetails: Equatable, Sendable {
         self.errorCategories = errorCategories
         self.menuOpens = menuOpens
         self.lowFuelWarnings = lowFuelWarnings
+        self.resetNotifications = resetNotifications
+        self.resetsUsed = resetsUsed
         self.feedbackBugClicks = feedbackBugClicks
         self.feedbackFeatureClicks = feedbackFeatureClicks
         self.starClicks = starClicks
@@ -106,6 +112,8 @@ public enum AnalyticsPayload {
                 "provider_error_categories": errors,
                 "menu_opens": d.menuOpens,
                 "low_fuel_warnings": d.lowFuelWarnings,
+                "reset_notifications": d.resetNotifications,
+                "resets_used": d.resetsUsed,
                 "feedback_bug_clicks": d.feedbackBugClicks,
                 "feedback_feature_clicks": d.feedbackFeatureClicks,
                 "star_clicks": d.starClicks,

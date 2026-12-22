@@ -10,6 +10,7 @@ struct ProviderStripItem: View {
     var extended = false
     var minimized = false
     var lowFuelTime: Date? = nil
+    var resets = ResetState()
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
@@ -40,6 +41,7 @@ struct ProviderStripItem: View {
                 percent
                 bar
             }
+            resetBadge
             age
         }
         .frame(maxWidth: .infinity)
@@ -63,8 +65,14 @@ struct ProviderStripItem: View {
                 percent
                     .fixedSize()
             }
+            resetBadge
         }
         .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder
+    private var resetBadge: some View {
+        if let count = resets.countText { ResetBadge(count: count, glows: resets.glows) }
     }
 
     private var icon: some View {
@@ -275,6 +283,7 @@ struct ProviderStripItem: View {
             return line
         }
         if let status = statusText { lines.insert(status, at: 0) }
+        if let row = resets.rowText { lines.append(row) }
         lines.append("Data from \(snapshot.fetchedAt.formatted(date: .abbreviated, time: .shortened))")
         return lines.joined(separator: "\n")
     }

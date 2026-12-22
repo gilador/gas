@@ -49,6 +49,10 @@ final class AnalyticsService {
         mutate { $0.lowFuelWarnings += count }
     }
 
+    func recordResetNotification() { mutate { $0.resetNotifications += 1 } }
+
+    func recordResetUsed() { mutate { $0.resetsUsed += 1 } }
+
     func recordFeedback(_ kind: FeedbackKind) {
         mutate {
             switch kind {
@@ -153,6 +157,8 @@ final class AnalyticsService {
             errorCategories: counters.errors,
             menuOpens: counters.menuOpens,
             lowFuelWarnings: counters.lowFuelWarnings,
+            resetNotifications: counters.resetNotifications,
+            resetsUsed: counters.resetsUsed,
             feedbackBugClicks: counters.feedbackBugClicks,
             feedbackFeatureClicks: counters.feedbackFeatureClicks,
             starClicks: counters.starClicks,

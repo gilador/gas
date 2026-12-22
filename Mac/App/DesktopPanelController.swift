@@ -68,7 +68,7 @@ final class DesktopPanelController {
         popover.behavior = .transient
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = NSHostingController(
-            rootView: MenuContentView(viewModel: viewModel,
+            rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets,
                                       onSettings: { [weak self] in self?.openSettings() },
                                       onSetup: { [weak self] in self?.openSetup() },
                                       onSignIn: { [weak self] in self?.signIn($0) }))
@@ -200,7 +200,8 @@ final class DesktopPanelController {
         panel.isFloatingPanel = false
 
         let pointer = PointerTracker()
-        let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts, pointer: pointer,
+        let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,
+                                                                  resets: viewModel.resets, pointer: pointer,
                                                                   onTap: { [weak self] in self?.toggleMenu() },
                                                                   onDragStart: { [weak self] in self?.beginDrag(after: $0) },
                                                                   onDragMove: { [weak self] in self?.continueDrag() }))

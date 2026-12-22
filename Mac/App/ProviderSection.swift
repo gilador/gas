@@ -3,9 +3,11 @@ import UsageCore
 
 struct ProviderSection: View {
     let snapshot: UsageSnapshot
+    var resets: () -> ResetState = { ResetState() }
     var onRetry: (() -> Void)? = nil
     var onSetup: (() -> Void)? = nil
     var onSignIn: (() -> Void)? = nil
+    var onUseReset: () -> Void = {}
     var emptyAt: (UsageLimit) -> Date? = { _ in nil }
 
     var body: some View {
@@ -13,10 +15,18 @@ struct ProviderSection: View {
             HStack(spacing: 5) {
                 ProviderIcon(provider: snapshot.provider, size: 12)
                 Text(snapshot.provider.displayName)
+                if let count = resets().countText {
+                    Spacer()
+                    ResetBadge(count: count)
+                }
             }
             .font(.caption.bold())
             .foregroundStyle(.secondary)
             content
+            if hasResetRow {
+                // The button goes away by itself when the data gets too old for it.
+                TimelineView(.everyMinute) { _ in resetRow(resets()) }
+            }
             if snapshot.status.offersSignIn, let onSignIn {
                 Button("Sign in…", action: onSignIn)
                     .buttonStyle(.link)
@@ -25,6 +35,39 @@ struct ProviderSection: View {
                 Button("Set up…", action: onSetup)
                     .buttonStyle(.link)
                     .font(.caption)
+            }
+        }
+    }
+
+    private var hasResetRow: Bool {
+        let state = resets()
+        return state.rowText != nil || state.result != nil
+    }
+
+    private func resetRow(_ state: ResetState) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let row = state.rowText {
+                HStack(spacing: 5) {
+                    ResetIcon()
+                    Text(row).font(.caption).fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    if state.button != .hidden {
+                        Button(state.button == .checking ? ResetText.checking : ResetText.use, action: onUseReset)
+                            .disabled(state.button == .checking)
+                            .controlSize(.small)
+                            .fixedSize()
+                    }
+                }
+            }
+            if let result = state.result {
+                Text(result.text)
+                    .font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let page = result.pageURL {
+                    Button(ResetText.openPage(snapshot.provider)) { NSWorkspace.shared.open(page) }
+                        .buttonStyle(.link)
+                        .font(.caption)
+                }
             }
         }
     }

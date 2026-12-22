@@ -3,6 +3,7 @@ import UsageCore
 
 struct MenuContentView: View {
     @ObservedObject var viewModel: UsageViewModel
+    @ObservedObject var resets: ResetActions
     let onSettings: () -> Void
     let onSetup: () -> Void
     let onSignIn: (ProviderID) -> Void
@@ -44,6 +45,7 @@ struct MenuContentView: View {
         }
         .padding(12)
         .frame(width: 280)
+        .onAppear { resets.menuOpened() }
     }
 
     @ViewBuilder
@@ -59,9 +61,11 @@ struct MenuContentView: View {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
                 if index > 0 { Divider() }
                 ProviderSection(snapshot: snapshot,
+                                resets: { resets.state(for: snapshot) },
                                 onRetry: { Task { await viewModel.refresh(manual: true) } },
                                 onSetup: onSetup,
                                 onSignIn: { onSignIn(snapshot.provider) },
+                                onUseReset: { resets.use(snapshot.provider) },
                                 emptyAt: { viewModel.emptyAt(snapshot.provider, $0, now: Date()) })
             }
             if let updated = viewModel.board.latestFetchedAt {
