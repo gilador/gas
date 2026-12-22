@@ -27,6 +27,7 @@ struct DesktopPanelView: View {
     let onTap: () -> Void
     let onDragStart: (CGSize) -> Void
     let onDragMove: () -> Void
+    let onSize: (CGSize) -> Void
     @State private var dragging = false
 
     var body: some View {
@@ -53,6 +54,10 @@ struct DesktopPanelView: View {
             .onPreferenceChange(PillFrameKey.self) { pillFrame = $0 }
             .opacity(1 - 0.9 * panelTransparency)
             .environment(\.colorScheme, .dark)
+            .fixedSize()
+            .onGeometryChange(for: CGSize.self, of: { $0.size }, action: onSize)
+            // The corner the window keeps, and no minimum size, or AppKit grows the window itself from the other corner.
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topTrailing)
     }
 
     private var mode: PanelMode { PanelMode(minimized: minimized, doubleBars: extended) }
