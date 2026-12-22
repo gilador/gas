@@ -6,6 +6,7 @@ import UsageCore
 @MainActor
 final class ResetActions: ObservableObject {
     weak var viewModel: UsageViewModel?
+    var onNewReset: ((ResetNotice) -> Void)?
     private let center: ResetCenter
     #if DEBUG
     private static let demo = ResetDemo(environment: ProcessInfo.processInfo.environment)
@@ -55,6 +56,7 @@ final class ResetActions: ObservableObject {
                 guard let notice = await center.announce(arrival, in: snapshot) else { return }
                 AnalyticsService.shared.recordResetNotification()
                 viewModel?.notifications.post(notice)
+                onNewReset?(notice)
             }
         }
     }
@@ -119,6 +121,7 @@ final class ResetActions: ObservableObject {
             guard tells else { return await center.readDetails(for: snapshot) }
             guard let notice = await center.announce(ResetDemo.arrival(for: provider), in: snapshot) else { return }
             viewModel?.notifications.post(notice)
+            onNewReset?(notice)
         }
     }
     #endif

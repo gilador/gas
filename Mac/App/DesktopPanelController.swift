@@ -354,7 +354,7 @@ final class DesktopPanelController {
 
 /// Liquid Glass freezes its backdrop in windows that are not key; this display-only panel
 /// reports itself key and main so the glass keeps sampling what is behind it.
-final class GlassPanel: NSPanel {
+class GlassPanel: NSPanel {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
 }

@@ -101,7 +101,7 @@ With more than one: "1+ resets available · first expires Dec 26". Without a kno
 - A new setting, on by default, in the Notifications section: "Tell me when I get a reset".
 - **How it reaches the user differs by platform, as for low-fuel warnings today:**
   - Windows: a tray notification with the text above.
-  - Mac: public builds are signed ad-hoc, and macOS gives such builds no system notifications (`NotificationManager` only works in a team-signed build). So on the Mac the circular-arrows icon of that provider glows: a slow, soft green pulse on the icon alone, wherever the panel shows the count. Nothing else on the panel changes: no blink, no frame around the provider, no popup. The glow stops when the menu has been opened once, and until then the menu row reads "New: 1 reset available". A team-signed build also posts the system notification. *(Owner's decision, 2026-12-22: no popup, no green frame, the icon glows. That the glow stops when the menu opens is the agent's call.)*
+  - Mac: public builds are signed ad-hoc, and macOS gives such builds no system notifications (`NotificationManager` only works in a team-signed build). So on the Mac the circular-arrows icon of that provider glows: a slow, soft green pulse on the icon alone, wherever the panel shows the count. Nothing else on the panel changes: no blink, no frame around the provider. The glow stops when the menu has been opened once, and until then the menu row reads "New: 1 reset available". When macOS notifications are not allowed, a small gas dialog with the text above and one button, `Copy that`, also tells the user; the critical-limit notice uses the same dialog. When they are allowed, the system notification is posted instead of the dialog. *(Owner's decision, 2026-12-22: the icon glows, no green frame, and a dialog, which replaces the earlier "no popup". That the glow stops when the menu opens is the agent's call.)*
   - Both: the panel icon glows the same way on Windows, so the two panels match. *(Agent's call, for parity.)*
 
 ### Use reset
@@ -167,4 +167,4 @@ This is the first gas action that changes something on a user's account. It gets
 1. The icon: the circular arrows, in both places.
 2. Silent on first sight: yes. gas does not notify for a reset you already had when you update.
 3. No setting to hide the count on the panel.
-4. Telling the user on the Mac: the icon glows. No popup and no green frame around the provider.
+4. Telling the user on the Mac: the icon glows, and a gas dialog with `Copy that` shows when macOS notifications are not allowed. No green frame around the provider.

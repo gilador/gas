@@ -9,7 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
     private let panelController = DesktopPanelController()
     private var defaultsObserver: NSObjectProtocol?
-    private let criticalAlert = CriticalAlertPresenter()
+    private let noticeDialog = NoticeDialogPresenter()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // macOS waits 1.5 s before a tooltip; this is the system's own setting, in milliseconds.
@@ -79,8 +79,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // macOS notifications replace the dialog whenever the system allows them.
             guard viewModel?.notifications.permission != .allowed else { return }
             let text = crossings.map { "\($0.provider.displayName) · \($0.limit.label) is at \($0.limit.displayPercent)%." }.joined(separator: "\n")
-            Task { @MainActor in self?.criticalAlert.show(text: text) }
+            Task { @MainActor in self?.noticeDialog.show(.critical(text)) }
         }
+        viewModel.resets.onNewReset = { [weak viewModel, weak self] notice in
+            guard viewModel?.notifications.permission != .allowed else { return }
+            self?.noticeDialog.show(.reset(notice))
+        }
+        #if DEBUG
+        if ProcessInfo.processInfo.environment["GAS_DEBUG_CRITICAL"] != nil {
+            Task {
+                try? await Task.sleep(for: .seconds(2))
+                noticeDialog.show(.critical("Claude · Session is at 92%.\nCodex · Weekly is at 88%."))
+            }
+        }
+        #endif
         applyPanelVisibility()
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
