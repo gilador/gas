@@ -27,22 +27,26 @@ struct ProviderStripItem: View {
             if horizontal { horizontalBody } else { verticalBody }
         }
         .overlay { if snapshot.status != .ok && !snapshot.limits.isEmpty { glass } }
-        .help(helpText)
     }
 
     private var verticalBody: some View {
         VStack(spacing: 4) {
-            icon
-            if minimized {
-                minimizedNumber
-            } else if extended {
-                doubleBar
-            } else {
-                percent
-                bar
+            // A tooltip on the whole item would hide the reset count's own, so each part carries it.
+            Group {
+                icon
+                if minimized {
+                    minimizedNumber
+                } else if extended {
+                    doubleBar
+                } else {
+                    percent
+                    bar
+                }
             }
+            .help(helpText)
             resetBadge
             age
+                .help(helpText)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
@@ -50,21 +54,24 @@ struct ProviderStripItem: View {
 
     private var horizontalBody: some View {
         HStack(spacing: 7) {
-            VStack(spacing: 2) {
-                icon
-                age
+            Group {
+                VStack(spacing: 2) {
+                    icon
+                    age
+                }
+                .frame(width: 34)
+                if minimized {
+                    minimizedNumber
+                        .fixedSize()
+                } else if extended {
+                    horizontalDoubleBar
+                } else {
+                    horizontalBar
+                    percent
+                        .fixedSize()
+                }
             }
-            .frame(width: 34)
-            if minimized {
-                minimizedNumber
-                    .fixedSize()
-            } else if extended {
-                horizontalDoubleBar
-            } else {
-                horizontalBar
-                percent
-                    .fixedSize()
-            }
+            .help(helpText)
             resetBadge
         }
         .padding(.horizontal, 4)
