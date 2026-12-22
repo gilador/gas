@@ -117,15 +117,32 @@ final class CodexResetClientTests: XCTestCase {
         }
     }
 
-    func testConsumeThatWasNeverExecutedFails() async {
+    func testAnErrorAfterConsumeKeepsTheKeyForTheNextClick() async throws {
         for code in [-32600, -32601, -32602] {
             let error = #"{"id":3,"error":{"code":\#(code),"message":"\#(Self.marker)"}}"#
-            await assertConsumedOnce(ScriptedChannel(script(consume: [error])), gives: .failed)
+            let channel = ScriptedChannel(script(consume: [error]))
+            let store = ResetAttemptStore(fileURL: nil)
+            let center = ResetCenter(store: store, clock: { [clock] in clock.now }, makeClient: { [self] _ in client(channel) })
+            for _ in 0..<2 {
+                clock.advance(1)
+                let reading = UsageSnapshot(provider: .openai, fetchedAt: clock.now, limits: [], status: .ok,
+                                            resets: ResetSummary(available: 1, items: [], accountTag: Self.tag))
+                center.received(reading)
+                let use = await center.use(reading)
+                XCTAssertEqual(use, ResetUse(outcome: .unconfirmed, needsRefresh: true), "\(code)")
+                XCTAssertEqual(store.pendingAvailable(.openai, account: Self.tag), 1, "\(code)")
+            }
+            let written = await channel.consumeLines
+            XCTAssertEqual(written.count, 2)
+            XCTAssertEqual(Set(written).count, 1, "\(code)")
         }
     }
 
     func testUnclearAnswerToConsumeIsUnconfirmed() async {
         let answers = [
+            #"{"id":3,"error":{"code":-32600,"message":"\#(Self.marker)"}}"#,
+            #"{"id":3,"error":{"code":-32601,"message":"\#(Self.marker)"}}"#,
+            #"{"id":3,"error":{"code":-32602,"message":"\#(Self.marker)"}}"#,
             #"{"id":3,"error":{"code":-32000,"message":"\#(Self.marker)"}}"#,
             #"{"id":3,"error":{"code":-32603,"message":"\#(Self.marker)"}}"#,
             #"{"id":3,"error":{"code":"-32600"}}"#,
@@ -294,6 +311,29 @@ final class CodexResetClientTests: XCTestCase {
     }
 }
 
+final class FileAccess: @unchecked Sendable {
+    private let lock = NSLock()
+    private var failures: Int
+    private var count = 0
+
+    init(failures: Int) { self.failures = failures }
+
+    var reads: Int { lock.withLock { count } }
+    func allow() { lock.withLock { failures = 0 } }
+
+    @Sendable
+    func read(_ url: URL) throws -> Data {
+        try lock.withLock {
+            count += 1
+            guard failures == 0 else {
+                failures -= 1
+                throw CocoaError(.fileReadNoPermission)
+            }
+        }
+        return try Data(contentsOf: url)
+    }
+}
+
 final class ResetAttemptStoreTests: XCTestCase {
     private var url: URL!
 
@@ -374,6 +414,48 @@ final class ResetAttemptStoreTests: XCTestCase {
             XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1), key)
         }
     }
+
+    func testAFileThatCannotBeReadGivesNoKeyAndStaysAsItIs() throws {
+        let first = ResetAttemptStore(fileURL: url)
+        let key = try XCTUnwrap(first.begin(.openai, account: "a", available: 2))
+        first.markNew(.openai, account: "a")
+        let bytes = try Data(contentsOf: url)
+        let access = FileAccess(failures: .max)
+        let store = ResetAttemptStore(fileURL: url, read: access.read)
+        XCTAssertNil(store.begin(.openai, account: "a", available: 2))
+        XCTAssertNil(store.begin(.openai, account: "b", available: 1))
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+        XCTAssertNil(store.newMark(.openai))
+        store.finish(.openai, account: "a")
+        store.markNew(.openai, account: "b")
+        store.clearNewMark(.openai)
+        XCTAssertEqual(try Data(contentsOf: url), bytes)
+
+        access.allow()
+        XCTAssertEqual(store.begin(.openai, account: "a", available: 1), key)
+        XCTAssertEqual(store.pendingAvailable(.openai, account: "a"), 2)
+        XCTAssertEqual(store.newMark(.openai), ResetMark(account: "a"))
+    }
+
+    func testAFailedReadIsTriedOnceMore() throws {
+        let key = try XCTUnwrap(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1))
+        let once = FileAccess(failures: 1)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url, read: once.read).begin(.openai, account: "a", available: 1), key)
+        XCTAssertEqual(once.reads, 2)
+        let always = FileAccess(failures: .max)
+        XCTAssertNil(ResetAttemptStore(fileURL: url, read: always.read).begin(.openai, account: "a", available: 1))
+        XCTAssertEqual(always.reads, 2)
+    }
+
+    #if !os(Windows)
+    func testAFileWithoutReadPermissionIsNotEmpty() throws {
+        let key = try XCTUnwrap(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1))
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: url.path)
+        XCTAssertNil(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1))
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai, account: "a", available: 1), key)
+    }
+    #endif
 
     func testMissingFolderIsCreated() throws {
         let nested = url.appendingPathComponent("a/reset-attempts.json")

@@ -211,6 +211,21 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertEqual(center.state(for: reading).result, ResetText.result(.failed, for: .openai))
     }
 
+    func testAKeyFileThatIsLockedForAWhileNeverLosesItsKey() async throws {
+        for failures in 0...12 {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: file) }
+            let key = try XCTUnwrap(ResetAttemptStore(fileURL: file).begin(.openai, account: "a", available: 1))
+            center = makeCenter(ResetAttemptStore(fileURL: file, read: FileAccess(failures: failures).read))
+            let before = cli.keys.count
+            cli.answer(.failed)
+            let use = await center.use(snapshot(1))
+            XCTAssertEqual(use?.outcome, .failed)
+            XCTAssertTrue(cli.keys[before...].allSatisfy { $0 == key }, "\(failures)")
+            XCTAssertEqual(ResetAttemptStore(fileURL: file).begin(.openai, account: "a", available: 1), key, "\(failures)")
+        }
+    }
+
     func testOnlyAnAnswerThatChangedNothingFreesTheButtonAtOnce() async {
         let expected: [(ResetOutcome, refresh: Bool)] = [(.reset, true), (.alreadyRedeemed, true), (.nothingToReset, false),
                                                          (.noCredit, true), (.failed, false), (.unconfirmed, true)]

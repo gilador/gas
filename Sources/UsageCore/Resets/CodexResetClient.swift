@@ -9,8 +9,6 @@ public struct CodexResetClient: Sendable {
     public static let detailsTimeLimit: TimeInterval = 15
     public static let consumeTimeLimit: TimeInterval = 60
 
-    // JSON-RPC codes for a request that was refused before it ran.
-    private static let refusedCodes: Set<Int> = [-32600, -32601, -32602]
     private static let kinds: [String: String?] = ["codexRateLimits": nil]
 
     private let channel: any LineChannel
@@ -54,13 +52,12 @@ public struct CodexResetClient: Sendable {
             // The CLI may have the line even when the write reports an error.
             return .unconfirmed
         }
-        guard let answer = await answer(to: 3, as: ConsumeResult.self, before: deadline) else { return .unconfirmed }
-        if let code = answer.errorCode, Self.refusedCodes.contains(code) { return .failed }
-        switch answer.result?.outcome {
+        switch await answer(to: 3, as: ConsumeResult.self, before: deadline)?.result?.outcome {
         case "reset": return .reset
         case "alreadyRedeemed": return .alreadyRedeemed
         case "nothingToReset": return .nothingToReset
         case "noCredit": return .noCredit
+        // An error answer does not prove that the reset was not spent.
         default: return .unconfirmed
         }
     }
@@ -91,9 +88,6 @@ public struct CodexResetClient: Sendable {
 private struct Answer<Result: Decodable>: Decodable {
     let id: Int
     let result: Result?
-    let errorCode: Int?
-
-    private struct Failure: Decodable { let code: Int }
 
     enum CodingKeys: String, CodingKey { case id, method, result, error }
 
@@ -105,7 +99,6 @@ private struct Answer<Result: Decodable>: Decodable {
             throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "not an answer"))
         }
         let failed = container.contains(.error) && (try? container.decodeNil(forKey: .error)) != true
-        errorCode = (try? container.decode(Failure.self, forKey: .error))?.code
         result = failed ? nil : try? container.decode(Result.self, forKey: .result)
     }
 }

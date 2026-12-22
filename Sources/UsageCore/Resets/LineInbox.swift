@@ -3,27 +3,31 @@ import Foundation
 /// Splits a child's output into lines and hands them out, for the line channels of both systems.
 public final class LineInbox: @unchecked Sendable {
     static let lineLimit = 1_000_000
+    static let queueLimit = 4_000_000
 
     private let lock = NSLock()
     private var partial = Data()
     private var lines: [String] = []
+    private var queuedBytes = 0
     private var ended = false
     private var reader: (id: UUID, continuation: CheckedContinuation<String?, Never>)?
 
     public init() {}
 
-    /// False once the reading is over, also after a line longer than the limit.
+    /// False once the reading is over, also after a line or a queue longer than its limit.
     @discardableResult
     public func receive(_ data: Data) -> Bool {
         locked {
             guard !ended else { return false }
             partial.append(data)
-            while let newline = partial.firstIndex(of: UInt8(ascii: "\n")) {
-                lines.append(String(decoding: partial[..<newline], as: UTF8.self))
-                partial = Data(partial[partial.index(after: newline)...])
+            var rest = partial[...]
+            while !ended, let newline = rest.firstIndex(of: UInt8(ascii: "\n")) {
+                queue(String(decoding: rest[..<newline], as: UTF8.self))
+                rest = rest[rest.index(after: newline)...]
             }
+            if !ended { partial = Data(rest) }
             if partial.count > Self.lineLimit { finish() }
-            if reader != nil, !lines.isEmpty { answer(lines.removeFirst()) }
+            if reader != nil, !lines.isEmpty { answer(takeLine()) }
             return !ended
         }
     }
@@ -36,6 +40,7 @@ public final class LineInbox: @unchecked Sendable {
     public func close() {
         locked {
             lines = []
+            queuedBytes = 0
             finish()
         }
     }
@@ -46,7 +51,7 @@ public final class LineInbox: @unchecked Sendable {
             locked {
                 let remaining = deadline.timeIntervalSinceNow
                 if remaining > 0, !lines.isEmpty {
-                    continuation.resume(returning: lines.removeFirst())
+                    continuation.resume(returning: takeLine())
                     return
                 }
                 guard remaining > 0, !ended else {
@@ -66,6 +71,20 @@ public final class LineInbox: @unchecked Sendable {
     private func expire(_ id: UUID) {
         locked { if reader?.id == id { answer(nil) } }
     }
+
+    private func queue(_ line: String) {
+        lines.append(line)
+        queuedBytes += Self.size(line)
+        if queuedBytes > Self.queueLimit { finish() }
+    }
+
+    private func takeLine() -> String {
+        let line = lines.removeFirst()
+        queuedBytes -= Self.size(line)
+        return line
+    }
+
+    private static func size(_ line: String) -> Int { line.utf8.count + 1 }
 
     private func finish() {
         ended = true

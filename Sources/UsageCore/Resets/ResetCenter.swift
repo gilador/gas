@@ -139,7 +139,7 @@ public final class ResetCenter: @unchecked Sendable {
             outcome = await client.consume(idempotencyKey: key, expectedAccountTag: attempt.accountTag,
                                            timeout: CodexResetClient.consumeTimeLimit)
         }
-        let needsRefresh = end(outcome, provider, account: attempt.accountTag, reusedKey: attempt.reusedKey)
+        let needsRefresh = end(outcome, provider, account: attempt.accountTag, hasKey: attempt.key != nil, reusedKey: attempt.reusedKey)
         onChange?()
         return ResetUse(outcome: outcome, needsRefresh: needsRefresh)
     }
@@ -208,16 +208,17 @@ public final class ResetCenter: @unchecked Sendable {
             guard button(entry, snapshot) == .ready, let resets = snapshot.resets, let tag = resets.accountTag else { return nil }
             entry.attempt = .running
             entry.result = nil
-            let reused = store.pendingAvailable(snapshot.provider, account: tag) != nil
-            return (store.begin(snapshot.provider, account: tag, available: resets.available), tag, reused)
+            let claim = store.claim(snapshot.provider, account: tag, available: resets.available)
+            return (claim?.key, tag, claim?.reused ?? false)
         }
     }
 
-    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, account: String, reusedKey: Bool) -> Bool {
+    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, account: String, hasKey: Bool, reusedKey: Bool) -> Bool {
         update(provider) { entry in
             // The key of an earlier unclear attempt outlives a failure, because that attempt may have gone through.
             let undecided = outcome == .unconfirmed || (outcome == .failed && reusedKey)
-            if !undecided { store.finish(provider, account: account) }
+            // Without a key nothing was sent, and the store can still hold one it could not read.
+            if !undecided, hasKey { store.finish(provider, account: account) }
             let needsRefresh = undecided || (outcome != .failed && outcome != .nothingToReset)
             // Data fetched while the CLI worked can still hold the count from before the reset.
             entry.attempt = needsRefresh ? .ended(at: clock(), account: account, undecided: undecided) : nil

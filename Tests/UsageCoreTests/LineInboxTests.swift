@@ -67,4 +67,36 @@ final class LineInboxTests: XCTestCase {
         XCTAssertEqual(first, "a")
         XCTAssertNil(second)
     }
+
+    func testTooMuchUnreadOutputStopsTheReading() async {
+        let line = Data((String(repeating: "x", count: 999_999) + "\n").utf8)
+        for _ in 0..<4 { XCTAssertTrue(inbox.receive(line)) }
+        XCTAssertFalse(inbox.receive(Data("a\nb\n".utf8)))
+        XCTAssertFalse(inbox.receive(Data("c\n".utf8)))
+        var lengths: [Int] = []
+        while let next = await inbox.nextLine(before: soon()) { lengths.append(next.count) }
+        XCTAssertEqual(lengths, [999_999, 999_999, 999_999, 999_999, 1])
+    }
+
+    func testEmptyLinesCountToo() {
+        let newlines = Data(repeating: UInt8(ascii: "\n"), count: 1000)
+        var received = 0
+        while received <= 5000, inbox.receive(newlines) { received += 1 }
+        XCTAssertEqual(received, 4000)
+    }
+
+    func testOutputThatIsReadDoesNotAddUp() async {
+        let line = Data((String(repeating: "x", count: 999_999) + "\n").utf8)
+        for _ in 0..<10 {
+            XCTAssertTrue(inbox.receive(line))
+            let next = await inbox.nextLine(before: soon())
+            XCTAssertEqual(next?.count, 999_999)
+        }
+        let deadline = soon()
+        let waiting = Task { [inbox] in await inbox.nextLine(before: deadline) }
+        try? await Task.sleep(nanoseconds: 30_000_000)
+        for _ in 0..<4 { XCTAssertTrue(inbox.receive(line)) }
+        _ = await waiting.value
+        XCTAssertTrue(inbox.receive(line))
+    }
 }
