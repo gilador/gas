@@ -67,7 +67,7 @@ The owner's words: "showing it is first priority, and also notify when a new cou
 
 ### What the user sees
 
-Count text: `1` for one, `1+` for more. One icon everywhere, a small bolt (a boost), in the green gas uses for a healthy bar. *(Agent's call: the two mockups the owner picked used two different icons; one icon in both places is clearer.)*
+Count text: `1` for one, `1+` for more. One icon everywhere, two circular arrows, in the green gas uses for a healthy bar. *(Owner's pick, 2026-12-22: start with the circular arrows.)*
 
 Floating panel, vertical layout, above the "4m ago" line of that provider:
 
@@ -154,13 +154,16 @@ This is the first gas action that changes something on a user's account. It gets
 ## Left to the builder
 
 - Type and field names, and where the "last seen count" is stored on each platform.
-- The exact SF Symbol and the Windows glyph for the bolt.
+- The exact SF Symbol and the Windows glyph for the circular arrows.
 - How gas holds a two-way conversation with the CLI. No gas code does this today: `ProcessRunner` and `HiddenChild` give the child no stdin. `app-server` exits when its stdin closes, before a slow answer arrives (checked), so stdin must stay open until the answer is read.
 - The time limits for the CLI read and for `consume`.
 
-## Open questions for the owner
+## Owner's answers (2026-12-22)
 
-1. The icon: one bolt in both places, or the circular arrow from the panel mockup?
-2. Silent on first sight (no notification for a reset you already had when you update): OK?
-3. Should there also be a setting to hide the count on the panel, like the holiday hat has one?
-4. On the Mac, public builds cannot post system notifications. Is a green blink plus a "New" line in the menu enough, or should gas draw its own small text popup next to the panel ("You just got a reset on Codex")?
+1. The icon: the circular arrows, in both places.
+2. Silent on first sight: yes. gas does not notify for a reset you already had when you update.
+3. No setting to hide the count on the panel.
+
+## Open question for the owner
+
+On the Mac, public builds cannot post system notifications. Is a green blink plus a "New" line in the menu enough, or should gas draw its own small text popup next to the panel ("You just got a reset on Codex")?
