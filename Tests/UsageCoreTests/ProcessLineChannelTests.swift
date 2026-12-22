@@ -130,6 +130,17 @@ final class ProcessLineChannelTests: XCTestCase {
         XCTAssertTrue(isGone(pid))
     }
 
+    func testAnEndlessLineEndsTheReading() async {
+        let child = channel("echo first; trap '' PIPE; yes 2>/dev/null | tr -d '\\n'; exec sleep 30")
+        let started = Date()
+        let first = await child.nextLine(before: soon(20))
+        let second = await child.nextLine(before: soon(20))
+        XCTAssertEqual(first, "first")
+        XCTAssertNil(second)
+        XCTAssertLessThan(Date().timeIntervalSince(started), 10)
+        await child.close()
+    }
+
     func testMissingExecutableFails() async {
         let child = ProcessLineChannel(executable: URL(fileURLWithPath: "/nonexistent/tool"), arguments: [], environment: [:])
         let line = await child.nextLine(before: soon())

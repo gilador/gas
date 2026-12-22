@@ -6,7 +6,7 @@ import UsageCore
 final class WindowsLineChannel: LineChannel, @unchecked Sendable {
     enum Failure: Error { case closed }
 
-    private static let endGrace: TimeInterval = 1
+    private static let killGrace: TimeInterval = 0.5
 
     private let queue = DispatchQueue(label: "gas.windows-line-channel")
     private let inbox = LineInbox()
@@ -52,8 +52,9 @@ final class WindowsLineChannel: LineChannel, @unchecked Sendable {
             queue.async {
                 self.inbox.close()
                 self.child?.closeInput()
+                // The CLI may still be writing its own files, such as a renewed sign-in.
+                _ = self.child?.wait(timeout: Self.killGrace)
                 self.child?.endTree()
-                _ = self.child?.wait(timeout: Self.endGrace)
                 continuation.resume()
             }
         }

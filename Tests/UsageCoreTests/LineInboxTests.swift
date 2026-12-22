@@ -1,5 +1,5 @@
 import XCTest
-@testable import UsageEngine
+@testable import UsageCore
 
 final class LineInboxTests: XCTestCase {
     private let inbox = LineInbox()
@@ -59,9 +59,9 @@ final class LineInboxTests: XCTestCase {
     }
 
     func testALineWithoutEndStopsTheReading() async {
-        inbox.receive(Data("a\n".utf8))
-        inbox.receive(Data(repeating: 65, count: LineInbox.lineLimit + 1))
-        inbox.receive(Data("\nb\n".utf8))
+        XCTAssertTrue(inbox.receive(Data("a\n".utf8)))
+        XCTAssertFalse(inbox.receive(Data(repeating: 65, count: LineInbox.lineLimit + 1)))
+        XCTAssertFalse(inbox.receive(Data("\nb\n".utf8)))
         let first = await inbox.nextLine(before: soon())
         let second = await inbox.nextLine(before: soon())
         XCTAssertEqual(first, "a")

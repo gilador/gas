@@ -1,7 +1,7 @@
 import Foundation
 
-/// The lines of a child's output, handed out as `ProcessLineChannel` does. It touches no system API, so it is tested on every system.
-final class LineInbox: @unchecked Sendable {
+/// Splits a child's output into lines and hands them out, for the line channels of both systems.
+public final class LineInbox: @unchecked Sendable {
     static let lineLimit = 1_000_000
 
     private let lock = NSLock()
@@ -10,9 +10,13 @@ final class LineInbox: @unchecked Sendable {
     private var ended = false
     private var reader: (id: UUID, continuation: CheckedContinuation<String?, Never>)?
 
-    func receive(_ data: Data) {
+    public init() {}
+
+    /// False once the reading is over, also after a line longer than the limit.
+    @discardableResult
+    public func receive(_ data: Data) -> Bool {
         locked {
-            guard !ended else { return }
+            guard !ended else { return false }
             partial.append(data)
             while let newline = partial.firstIndex(of: UInt8(ascii: "\n")) {
                 lines.append(String(decoding: partial[..<newline], as: UTF8.self))
@@ -20,22 +24,24 @@ final class LineInbox: @unchecked Sendable {
             }
             if partial.count > Self.lineLimit { finish() }
             if reader != nil, !lines.isEmpty { answer(lines.removeFirst()) }
+            return !ended
         }
     }
 
     /// No more output comes; lines that already arrived can still be read.
-    func end() {
+    public func end() {
         locked { finish() }
     }
 
-    func close() {
+    public func close() {
         locked {
             lines = []
             finish()
         }
     }
 
-    func nextLine(before deadline: Date) async -> String? {
+    /// The next line, or nil at the deadline or after the end.
+    public func nextLine(before deadline: Date) async -> String? {
         await withCheckedContinuation { continuation in
             locked {
                 let remaining = deadline.timeIntervalSinceNow
@@ -72,8 +78,8 @@ final class LineInbox: @unchecked Sendable {
         reader = nil
     }
 
-    private func locked(_ body: () -> Void) {
+    private func locked<Result>(_ body: () -> Result) -> Result {
         lock.lock(); defer { lock.unlock() }
-        body()
+        return body()
     }
 }

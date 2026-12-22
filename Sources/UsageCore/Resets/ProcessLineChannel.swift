@@ -4,18 +4,14 @@ import Foundation
 public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     enum Failure: Error { case closed }
 
-    private static let lineLimit = 1_000_000
     private static let killGrace: TimeInterval = 0.5
 
     private let queue = DispatchQueue(label: "gas.process-line-channel")
     private let process = Process()
+    private let inbox = LineInbox()
     private var input: FileHandle?
     private var source: DispatchSourceRead?
-    private var partial = Data()
-    private var lines: [String] = []
-    private var outputEnded = false
     private var running = false
-    private var reader: (id: UUID, continuation: CheckedContinuation<String?, Never>)?
     private var closers: [CheckedContinuation<Void, Never>] = []
 
     public init(executable: URL, arguments: [String], environment: [String: String]) {
@@ -40,7 +36,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
             do {
                 try process.run()
             } catch {
-                outputEnded = true
+                inbox.close()
                 return
             }
             running = true
@@ -50,7 +46,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     }
 
     deinit {
-        answerReader(nil)
+        inbox.close()
         source?.cancel()
         try? input?.close()
         if running { Self.end(process) }
@@ -63,25 +59,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     }
 
     public func nextLine(before deadline: Date) async -> String? {
-        await withCheckedContinuation { continuation in
-            queue.async { [self] in
-                let remaining = deadline.timeIntervalSinceNow
-                if remaining > 0, !lines.isEmpty {
-                    continuation.resume(returning: lines.removeFirst())
-                    return
-                }
-                guard remaining > 0, !outputEnded else {
-                    continuation.resume(returning: nil)
-                    return
-                }
-                answerReader(nil)
-                let id = UUID()
-                reader = (id, continuation)
-                queue.asyncAfter(wallDeadline: .now() + remaining) { [weak self] in
-                    if let self, reader?.id == id { answerReader(nil) }
-                }
-            }
-        }
+        await inbox.nextLine(before: deadline)
     }
 
     public func close() async {
@@ -89,7 +67,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
             queue.async {
                 try? self.input?.close()
                 self.input = nil
-                self.lines = []
+                self.inbox.close()
                 self.endOutput()
                 guard self.running else {
                     continuation.resume()
@@ -136,31 +114,18 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     }
 
     private func readAvailable(_ descriptor: Int32) {
-        guard !outputEnded else { return }
+        guard source != nil else { return }
         var buffer = [UInt8](repeating: 0, count: 65536)
         let count = read(descriptor, &buffer, buffer.count)
         if count < 0, errno == EINTR { return }
         guard count > 0 else { return endOutput() }
-        partial.append(contentsOf: buffer.prefix(count))
-        while let newline = partial.firstIndex(of: UInt8(ascii: "\n")) {
-            lines.append(String(decoding: partial[..<newline], as: UTF8.self))
-            partial = Data(partial[partial.index(after: newline)...])
-        }
-        if partial.count > Self.lineLimit { endOutput() }
-        if reader != nil, !lines.isEmpty { answerReader(lines.removeFirst()) }
+        if !inbox.receive(Data(buffer.prefix(count))) { endOutput() }
     }
 
     private func endOutput() {
-        outputEnded = true
+        inbox.end()
         source?.cancel()
         source = nil
-        partial = Data()
-        if lines.isEmpty { answerReader(nil) }
-    }
-
-    private func answerReader(_ line: String?) {
-        reader?.continuation.resume(returning: line)
-        reader = nil
     }
 }
 #endif

@@ -71,10 +71,25 @@ final class WindowsLineChannelTests: XCTestCase {
         let nothing = await waiting.value
         XCTAssertNil(nothing)
         XCTAssertLessThan(Date().timeIntervalSince(started), 5)
-        let tasks = await HiddenChild.run(executable: URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\tasklist.exe"),
-                                          arguments: ["/NH", "/FI", "PID eq \(pid)"], timeout: 10, captureOutput: true)
-        XCTAssertFalse(tasks.output.contains("powershell"))
+        var tasks = ""
+        for _ in 0..<10 {
+            tasks = await HiddenChild.run(executable: URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\tasklist.exe"),
+                                          arguments: ["/NH", "/FI", "PID eq \(pid)"], timeout: 10, captureOutput: true).output
+            if !tasks.contains("powershell") { break }
+        }
+        XCTAssertFalse(tasks.contains("powershell"))
         await child.close()
+    }
+
+    func testCloseLetsTheChildFinishByItself() async throws {
+        let marker = temporaryDirectory().appendingPathComponent("finished.txt")
+        let child = try channel("[Console]::Out.WriteLine('ready'); $null = [Console]::In.ReadToEnd(); "
+                                    + "[IO.File]::WriteAllText($env:GAS_TEST_MARKER, 'x')",
+                                environment: ["GAS_TEST_MARKER": SignInConsole.windowsPath(marker)])
+        let line = await child.nextLine(before: soon())
+        XCTAssertEqual(line?.trimmingCharacters(in: .newlines), "ready")
+        await child.close()
+        XCTAssertTrue(FileManager.default.fileExists(atPath: marker.path))
     }
 
     func testAMissingExecutableFails() async {
