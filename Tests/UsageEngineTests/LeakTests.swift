@@ -164,9 +164,18 @@ final class EngineLeakTests: XCTestCase {
     }
 
     func testSanitizerKeepsResets() {
-        let resets = ResetSummary(available: 2, items: [], accountTag: "tag")
+        let resets = ResetSummary(available: 2, items: [ResetItem(kind: nil, expiresAt: Date())], accountTag: nil)
         let snapshot = UsageSnapshot(provider: .openai, fetchedAt: Date(), limits: [], status: .ok, resets: resets)
         XCTAssertEqual(Sanitizer.snapshot(snapshot).resets, resets)
+    }
+
+    func testSanitizerDropsTheAccountTagAndUnknownKinds() {
+        let expiry = Date(timeIntervalSince1970: 1000)
+        let resets = ResetSummary(available: 2, items: [ResetItem(kind: serverMarker, expiresAt: expiry)],
+                                  accountTag: "0123456789abcdef")
+        let snapshot = UsageSnapshot(provider: .openai, fetchedAt: Date(), limits: [], status: .ok, resets: resets)
+        XCTAssertEqual(Sanitizer.snapshot(snapshot).resets,
+                       ResetSummary(available: 2, items: [ResetItem(kind: nil, expiresAt: expiry)], accountTag: nil))
     }
 
     func testTheSanitizerKeepsGasTextAndDropsTheRest() {

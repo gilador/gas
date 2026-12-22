@@ -13,12 +13,22 @@ public struct ResetItem: Codable, Equatable, Sendable {
 public struct ResetSummary: Codable, Equatable, Sendable {
     public let available: Int
     public let items: [ResetItem]
+    // In memory only: a stable account hash in a public report would link a user's reports.
     public let accountTag: String?
+
+    enum CodingKeys: String, CodingKey { case available, items }
 
     public init(available: Int, items: [ResetItem], accountTag: String?) {
         self.available = available
         self.items = items
         self.accountTag = accountTag
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        available = try container.decode(Int.self, forKey: .available)
+        items = try container.decode([ResetItem].self, forKey: .items)
+        accountTag = nil
     }
 
     public var firstExpiry: Date? {

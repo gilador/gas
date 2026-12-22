@@ -88,6 +88,17 @@ final class ResetSummaryTests: XCTestCase {
         XCTAssertNil(loaded.snapshot(for: .openai)?.resets)
     }
 
+    func testEncodedSummaryNeverContainsTheAccountTag() throws {
+        let resets = ResetSummary(available: 2, items: [], accountTag: "0123456789abcdef")
+        let snapshot = UsageSnapshot(provider: .openai, fetchedAt: Date(timeIntervalSince1970: 1000),
+                                     limits: [limit], status: .ok, resets: resets)
+        let data = try JSONEncoder().encode(UsageBoard(snapshots: [snapshot]))
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("0123456789abcdef"))
+        let loaded = try JSONDecoder().decode(UsageBoard.self, from: data).snapshot(for: .openai)?.resets
+        XCTAssertNil(loaded?.accountTag)
+        XCTAssertEqual(loaded?.available, 2)
+    }
+
     func testMergingLastGoodKeepsResets() {
         let resets = ResetSummary(available: 2, items: [], accountTag: "tag")
         let good = UsageSnapshot(provider: .openai, fetchedAt: Date(), limits: [limit],
