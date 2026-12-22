@@ -1,0 +1,311 @@
+import XCTest
+@testable import UsageCore
+
+private actor ScriptedChannel: LineChannel {
+    struct Broken: Error {}
+
+    private let answers: [String: [String]]
+    private let failingMethod: String?
+    private let onRead: @Sendable () -> Void
+    private var queue: [String] = []
+    private(set) var sent: [String] = []
+    private(set) var log: [String] = []
+    private(set) var closeCount = 0
+
+    init(_ answers: [String: [String]], failingMethod: String? = nil, onRead: @escaping @Sendable () -> Void = {}) {
+        self.answers = answers
+        self.failingMethod = failingMethod
+        self.onRead = onRead
+    }
+
+    func send(_ line: String) async throws {
+        sent.append(line)
+        let object = try JSONSerialization.jsonObject(with: Data(line.utf8)) as? [String: Any]
+        let method = object?["method"] as? String ?? ""
+        log.append("send \(method)")
+        if method == failingMethod { throw Broken() }
+        queue += answers[method] ?? []
+    }
+
+    func nextLine(before deadline: Date) async -> String? {
+        onRead()
+        guard !queue.isEmpty else { return nil }
+        log.append("read")
+        return queue.removeFirst()
+    }
+
+    func close() async { closeCount += 1 }
+
+    var consumeLines: [String] { sent.filter { $0.contains("consume") } }
+}
+
+private final class TestClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date = Date(timeIntervalSince1970: 1_800_000_000)
+
+    var now: Date { lock.withLock { date } }
+    func advance(_ seconds: TimeInterval) { lock.withLock { date += seconds } }
+}
+
+final class CodexResetClientTests: XCTestCase {
+    private static let marker = "MARKER-cli-text"
+    private static let account = "account-1"
+    private static let initializeMethod = "initialize"
+    private static let readMethod = "account/rateLimits/read"
+    private static let consumeMethod = "account/rateLimitResetCredit/consume"
+
+    private let key = UUID(uuidString: "11111111-2222-3333-4444-555555555555")!
+    private let clock = TestClock()
+
+    private static func readAnswer(account: String? = account, available: Int = 1, credits: String = "[]") -> String {
+        let accountField = account.map { #","accountId":"\#($0)""# } ?? ""
+        return #"{"id":2,"result":{"rateLimitResetCredits":{"availableCount":\#(available),"credits":\#(credits)}\#(accountField),"rateLimits":{}}}"#
+    }
+
+    private static func outcomeAnswer(_ outcome: String) -> String {
+        #"{"id":3,"result":{"outcome":"\#(outcome)"}}"#
+    }
+
+    private func script(initialize: [String] = [#"{"id":1,"result":{"userAgent":"x"}}"#],
+                        read: [String] = [readAnswer()], consume: [String] = []) -> [String: [String]] {
+        [Self.initializeMethod: initialize, Self.readMethod: read, Self.consumeMethod: consume]
+    }
+
+    private func client(_ channel: ScriptedChannel, appVersion: String = "1.2.3") -> CodexResetClient {
+        CodexResetClient(channel: channel, now: { [clock] in clock.now }, appVersion: appVersion)
+    }
+
+    private func consume(_ channel: ScriptedChannel) async -> ResetOutcome {
+        await client(channel).consume(idempotencyKey: key, expectedAccountTag: ResetSummary.accountTag(for: Self.account),
+                                      timeout: CodexResetClient.consumeTimeLimit)
+    }
+
+    private func assertNotConsumed(_ channel: ScriptedChannel, file: StaticString = #filePath, line: UInt = #line) async {
+        let outcome = await consume(channel)
+        let written = await channel.consumeLines
+        let closes = await channel.closeCount
+        XCTAssertEqual(outcome, .failed, file: file, line: line)
+        XCTAssertEqual(written, [], file: file, line: line)
+        XCTAssertEqual(closes, 1, file: file, line: line)
+    }
+
+    private func assertConsumedOnce(_ channel: ScriptedChannel, gives expected: ResetOutcome,
+                                    file: StaticString = #filePath, line: UInt = #line) async {
+        let outcome = await consume(channel)
+        let written = await channel.consumeLines
+        let closes = await channel.closeCount
+        XCTAssertEqual(outcome, expected, file: file, line: line)
+        XCTAssertEqual(written, [
+            #"{"jsonrpc":"2.0","id":3,"method":"account/rateLimitResetCredit/consume","params":{"idempotencyKey":"\#(key.uuidString)"}}"#
+        ], file: file, line: line)
+        XCTAssertEqual(closes, 1, file: file, line: line)
+    }
+
+    func testTimeLimits() {
+        XCTAssertEqual(CodexResetClient.detailsTimeLimit, 15)
+        XCTAssertEqual(CodexResetClient.consumeTimeLimit, 60)
+    }
+
+    func testEachOutcomeMaps() async {
+        let outcomes: [(String, ResetOutcome)] = [
+            ("reset", .reset), ("alreadyRedeemed", .alreadyRedeemed),
+            ("nothingToReset", .nothingToReset), ("noCredit", .noCredit), ("somethingNew", .failed),
+        ]
+        for (text, expected) in outcomes {
+            await assertConsumedOnce(ScriptedChannel(script(consume: [Self.outcomeAnswer(text)])), gives: expected)
+        }
+    }
+
+    func testErrorAnswerToConsumeFails() async {
+        let error = #"{"id":3,"error":{"code":-32603,"message":"\#(Self.marker)"}}"#
+        await assertConsumedOnce(ScriptedChannel(script(consume: [error])), gives: .failed)
+    }
+
+    func testExactRequestsInOrder() async {
+        let channel = ScriptedChannel(script(consume: [Self.outcomeAnswer("reset")]))
+        _ = await consume(channel)
+        let sent = await channel.sent
+        XCTAssertEqual(sent, [
+            #"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"clientInfo":{"name":"gas","version":"1.2.3"}}}"#,
+            #"{"jsonrpc":"2.0","method":"initialized"}"#,
+            #"{"jsonrpc":"2.0","id":2,"method":"account/rateLimits/read","params":{"excludeResetCreditDetails":false}}"#,
+            #"{"jsonrpc":"2.0","id":3,"method":"account/rateLimitResetCredit/consume","params":{"idempotencyKey":"\#(key.uuidString)"}}"#,
+        ])
+        let log = await channel.log
+        XCTAssertEqual(log, [
+            "send initialize", "read", "send initialized", "send account/rateLimits/read", "read",
+            "send account/rateLimitResetCredit/consume", "read",
+        ])
+    }
+
+    func testVersionIsEscaped() async throws {
+        let channel = ScriptedChannel([:])
+        _ = await client(channel, appVersion: #"1"2\3"#).details(timeout: 15)
+        let first = await channel.sent.first
+        let object = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(first).utf8)) as? [String: Any]
+        let info = (object?["params"] as? [String: Any])?["clientInfo"] as? [String: String]
+        XCTAssertEqual(info?["version"], #"1"2\3"#)
+    }
+
+    func testOtherLinesAreSkipped() async {
+        let noise = [
+            "starting up", "", "[]", "{\"id\":3,\"result\":{\"outcome\":\"res",
+            #"{"method":"account/updated","params":{"outcome":"noCredit"}}"#,
+            #"{"id":"3","result":{"outcome":"noCredit"}}"#,
+            #"{"id":3,"method":"item/tool/call","params":{}}"#,
+            #"{"id":3}"#,
+            #"{"id":9,"result":{"outcome":"noCredit"}}"#,
+        ]
+        let early = [Self.outcomeAnswer("noCredit")]
+        let channel = ScriptedChannel(script(initialize: noise + early + [#"{"id":1,"result":{}}"#],
+                                             read: noise + early + [Self.readAnswer()],
+                                             consume: noise + [Self.outcomeAnswer("reset")]))
+        await assertConsumedOnce(channel, gives: .reset)
+    }
+
+    func testAnotherAccountIsNeverConsumed() async {
+        await assertNotConsumed(ScriptedChannel(script(read: [Self.readAnswer(account: "account-2")])))
+        await assertNotConsumed(ScriptedChannel(script(read: [Self.readAnswer(account: nil)])))
+    }
+
+    func testNoAvailableResetIsNeverConsumed() async {
+        await assertNotConsumed(ScriptedChannel(script(read: [Self.readAnswer(available: 0)])))
+        await assertNotConsumed(ScriptedChannel(script(read: [#"{"id":2,"result":{"accountId":"account-1","rateLimits":{}}}"#])))
+    }
+
+    func testFailedReadIsNeverConsumed() async {
+        await assertNotConsumed(ScriptedChannel(script(read: [])))
+        await assertNotConsumed(ScriptedChannel(script(read: [#"{"id":2,"error":{"code":1,"message":"no"}}"#])))
+        await assertNotConsumed(ScriptedChannel(script(read: [#"{"id":2,"result":"text"}"#])))
+        await assertNotConsumed(ScriptedChannel(script(), failingMethod: Self.readMethod))
+    }
+
+    func testNoInitializeAnswerFails() async {
+        await assertNotConsumed(ScriptedChannel(script(initialize: [])))
+        await assertNotConsumed(ScriptedChannel(script(initialize: [#"{"id":1,"error":{"code":1,"message":"no"}}"#])))
+        await assertNotConsumed(ScriptedChannel(script(), failingMethod: Self.initializeMethod))
+        let channel = ScriptedChannel(script(initialize: []))
+        _ = await consume(channel)
+        let log = await channel.log
+        XCTAssertEqual(log, ["send initialize"])
+    }
+
+    func testNoAnswerToConsumeIsUnconfirmed() async {
+        await assertConsumedOnce(ScriptedChannel(script()), gives: .unconfirmed)
+    }
+
+    func testChildThatDiesMidAnswerIsUnconfirmed() async {
+        await assertConsumedOnce(ScriptedChannel(script(consume: [#"{"id":3,"result":{"outc"#])), gives: .unconfirmed)
+    }
+
+    func testConsumeThatFailsWhileSendingIsUnconfirmed() async {
+        await assertConsumedOnce(ScriptedChannel(script(), failingMethod: Self.consumeMethod), gives: .unconfirmed)
+    }
+
+    func testChattyChildCannotHoldTheCallPastTheDeadline() async {
+        let chatter = Array(repeating: #"{"method":"account/updated"}"#, count: 100)
+        let channel = ScriptedChannel(script(consume: chatter + [Self.outcomeAnswer("reset")]),
+                                      onRead: { [clock] in clock.advance(1) })
+        await assertConsumedOnce(channel, gives: .unconfirmed)
+    }
+
+    func testReadThatAnswersAfterTheDeadlineIsNeverConsumed() async {
+        let channel = ScriptedChannel(script(consume: [Self.outcomeAnswer("reset")]),
+                                      onRead: { [clock] in clock.advance(31) })
+        await assertNotConsumed(channel)
+    }
+
+    func testDetailsKeepsAvailableResets() async {
+        let credits = """
+        [{"id":"a","resetType":"codexRateLimits","status":"available","grantedAt":1795000000,"expiresAt":1798264740},\
+        {"id":"b","resetType":"codexRateLimits","status":"redeemed","grantedAt":1795000000,"expiresAt":1798264741},\
+        {"id":"c","resetType":"brandNew","status":"available","grantedAt":1795000000,"expiresAt":null}]
+        """
+        let channel = ScriptedChannel(script(read: [Self.readAnswer(credits: credits)]))
+        let items = await client(channel).details(timeout: CodexResetClient.detailsTimeLimit)
+        XCTAssertEqual(items, [
+            ResetItem(kind: nil, expiresAt: Date(timeIntervalSince1970: 1_798_264_740)),
+            ResetItem(kind: nil, expiresAt: nil),
+        ])
+        let written = await channel.consumeLines
+        let closes = await channel.closeCount
+        XCTAssertEqual(written, [])
+        XCTAssertEqual(closes, 1)
+    }
+
+    func testDetailsWithoutAnAnswerIsNil() async {
+        for read in [[], [#"{"id":2,"error":{"code":1,"message":"no"}}"#], [Self.readAnswer(credits: "null")]] {
+            let channel = ScriptedChannel(script(read: read))
+            let items = await client(channel).details(timeout: 15)
+            let closes = await channel.closeCount
+            XCTAssertNil(items)
+            XCTAssertEqual(closes, 1)
+        }
+    }
+
+    func testNoCLITextIsReturned() async {
+        let credits = """
+        [{"id":"\(Self.marker)","resetType":"\(Self.marker)","status":"available","grantedAt":1,"expiresAt":2,\
+        "title":"\(Self.marker)","description":"\(Self.marker)"}]
+        """
+        let read = Self.readAnswer(credits: credits)
+        let items = await client(ScriptedChannel(script(read: [Self.marker, read]))).details(timeout: 15)
+        XCTAssertEqual(items?.count, 1)
+        XCTAssertFalse(String(describing: items).contains(Self.marker))
+        let answers = [
+            #"{"id":3,"error":{"code":1,"message":"\#(Self.marker)"}}"#,
+            Self.outcomeAnswer(Self.marker),
+            #"{"id":3,"result":{"outcome":"reset","title":"\#(Self.marker)"}}"#,
+        ]
+        for answer in answers {
+            let outcome = await consume(ScriptedChannel(script(read: [read], consume: [answer])))
+            XCTAssertFalse(String(describing: outcome).contains(Self.marker))
+        }
+    }
+}
+
+final class ResetAttemptStoreTests: XCTestCase {
+    private var url: URL!
+
+    override func setUp() {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("reset-attempts-\(UUID().uuidString).json")
+    }
+
+    override func tearDown() {
+        try? FileManager.default.removeItem(at: url)
+    }
+
+    func testKeyStaysUntilFinish() {
+        let store = ResetAttemptStore(fileURL: url)
+        let first = store.begin(.openai)
+        XCTAssertEqual(store.begin(.openai), first)
+        XCTAssertNotEqual(store.begin(.claude), first)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai), first)
+        store.finish(.openai)
+        XCTAssertNotEqual(ResetAttemptStore(fileURL: url).begin(.openai), first)
+        XCTAssertNotEqual(store.begin(.openai), first)
+    }
+
+    func testFileHoldsOnlyTheKey() throws {
+        let key = ResetAttemptStore(fileURL: url).begin(.openai)
+        let saved = try JSONDecoder().decode([String: String].self, from: Data(contentsOf: url))
+        XCTAssertEqual(saved, ["openai": key.uuidString])
+    }
+
+    func testCorruptFileLoadsEmpty() throws {
+        try "not json".write(to: url, atomically: true, encoding: .utf8)
+        let key = ResetAttemptStore(fileURL: url).begin(.openai)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai), key)
+        try #"{"openai":"not a uuid"}"#.write(to: url, atomically: true, encoding: .utf8)
+        let other = ResetAttemptStore(fileURL: url).begin(.openai)
+        XCTAssertEqual(ResetAttemptStore(fileURL: url).begin(.openai), other)
+    }
+
+    func testWithoutAFileTheKeyStaysInMemory() {
+        let store = ResetAttemptStore(fileURL: nil)
+        let key = store.begin(.openai)
+        XCTAssertEqual(store.begin(.openai), key)
+        store.finish(.openai)
+        XCTAssertNotEqual(store.begin(.openai), key)
+    }
+}
