@@ -31,6 +31,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController.onQuit = { [weak self] in self?.confirmQuit() }
         statusItemController = StatusItemController(viewModel: viewModel) { [weak self] in
             self?.panelController.openSettings()
+        } onAbout: { [weak self] in
+            self?.panelController.openAbout()
         } onSetup: { [weak self] in
             self?.panelController.openSetup()
         } onSignIn: { [weak self] provider in

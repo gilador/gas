@@ -23,6 +23,7 @@ final class DesktopPanelController {
     private var placed: NSPoint?
     private var shownTheme: SeasonalTheme?
     private var settingsWindow: NSWindow?
+    private let aboutRequest = AboutRequest()
     private var setupWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
     private var privacyWindow: NSWindow?
@@ -75,6 +76,7 @@ final class DesktopPanelController {
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets,
                                       onSettings: { [weak self] in self?.openSettings() },
+                                      onAbout: { [weak self] in self?.openAbout() },
                                       onSetup: { [weak self] in self?.openSetup() },
                                       onSignIn: { [weak self] in self?.signIn($0) },
                                       onQuit: onQuit))
@@ -88,13 +90,19 @@ final class DesktopPanelController {
         menuPopover = popover
     }
 
+    func openAbout() {
+        aboutRequest.ask()
+        openSettings()
+    }
+
     func openSettings() {
         guard let viewModel else { return }
         NSApp.activate(ignoringOtherApps: true)
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: PreferencesView(viewModel: viewModel,
                                                                        onSetup: { [weak self] in self?.openSetup() },
-                                                                       onWhatsNew: { [weak self] in self?.openWhatsNew() }))
+                                                                       onWhatsNew: { [weak self] in self?.openWhatsNew() },
+                                                                       aboutRequest: aboutRequest))
             hosting.sizingOptions = [.minSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "Settings"

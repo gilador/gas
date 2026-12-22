@@ -11,16 +11,19 @@ final class StatusItemController: NSObject {
 
     private let viewModel: UsageViewModel
     private let onSettings: () -> Void
+    private let onAbout: () -> Void
     private let onSetup: () -> Void
     private let onSignIn: (ProviderID) -> Void
     private let onQuit: () -> Void
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
 
-    init(viewModel: UsageViewModel, onSettings: @escaping () -> Void, onSetup: @escaping () -> Void,
+    init(viewModel: UsageViewModel, onSettings: @escaping () -> Void, onAbout: @escaping () -> Void,
+         onSetup: @escaping () -> Void,
          onSignIn: @escaping (ProviderID) -> Void, onQuit: @escaping () -> Void) {
         self.viewModel = viewModel
         self.onSettings = onSettings
+        self.onAbout = onAbout
         self.onSetup = onSetup
         self.onSignIn = onSignIn
         self.onQuit = onQuit
@@ -54,7 +57,7 @@ final class StatusItemController: NSObject {
         popover.behavior = .transient
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets, onSettings: onSettings,
-                                      onSetup: onSetup, onSignIn: onSignIn, onQuit: onQuit))
+                                      onAbout: onAbout, onSetup: onSetup, onSignIn: onSignIn, onQuit: onQuit))
         AnalyticsService.shared.recordMenuOpen()
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

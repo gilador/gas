@@ -5,6 +5,7 @@ struct MenuContentView: View {
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var resets: ResetActions
     let onSettings: () -> Void
+    let onAbout: () -> Void
     let onSetup: () -> Void
     let onSignIn: (ProviderID) -> Void
     let onQuit: () -> Void
@@ -115,6 +116,13 @@ struct MenuContentView: View {
             }
             .buttonStyle(.plain)
             .help("Preferences")
+
+            Button(action: onAbout) {
+                Image(systemName: "heart")
+            }
+            .buttonStyle(.plain)
+            .help("About gas")
+            .accessibilityLabel("About gas")
 
             Button(action: onQuit) {
                 Image(systemName: "power")

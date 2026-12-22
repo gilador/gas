@@ -18,6 +18,8 @@ enum WhatsNew {
         latest: [
             WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Never miss a reset",
                          detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
+            WhatsNewItem(symbol: "heart", title: "Show gas some love",
+                         detail: "The heart at the bottom of the menu opens About."),
         ],
         history: [
             .init(version: "1.0.42", items: [
