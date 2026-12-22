@@ -24,6 +24,7 @@ public partial class PopupView : UserControl
 
     public event Action? RefreshRequested;
     public event Action? SettingsRequested;
+    public event Action? AboutRequested;
     public event Action? QuitRequested;
     public event Action<string>? SignInRequested;
     public event Action<string>? SetUpRequested;
@@ -77,6 +78,7 @@ public partial class PopupView : UserControl
         RefreshButton.IsEnabled = model.RefreshEnabled;
         RefreshButton.ToolTip = model.RefreshTip;
         SettingsHolder.Visibility = model.SettingsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        HeartButton.Visibility = SettingsHolder.Visibility;
         SettingsDot.Visibility = model.SettingsDot ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.Visibility = model.PanelToggleAvailable ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.IsChecked = model.PanelToggleOn;
@@ -127,6 +129,8 @@ public partial class PopupView : UserControl
     private void OnRefresh(object sender, RoutedEventArgs e) => RefreshRequested?.Invoke();
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
+
+    private void OnHeart(object sender, RoutedEventArgs e) => AboutRequested?.Invoke();
 
     private void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();
 

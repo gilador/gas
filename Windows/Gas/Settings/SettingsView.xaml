@@ -221,7 +221,7 @@
                     </Button>
                     <Button Content="Report a problem" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnReportProblem" />
                     <Button Content="Suggest a feature" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnSuggestFeature" />
-                    <Button Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
+                    <Button x:Name="StarButton" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
                     <Button Content="What's new" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnWhatsNew" />
                     <Button x:Name="DiagnosticsButton" Content="Copy diagnostics" Style="{StaticResource Gas.Button}" Margin="0,12,0,0"
                             Click="OnCopyDiagnostics" />

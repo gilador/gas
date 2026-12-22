@@ -27,6 +27,7 @@ public static class WhatsNewGlyphs
     private static readonly Dictionary<string, string> ByIcon = new()
     {
         ["resets"] = Panel.PanelView.ResetGlyph,
+        ["heart"] = Settings.HeartBurst.Glyph,
         ["sidebar"] = "",
         ["panel"] = "",
         ["login"] = "",

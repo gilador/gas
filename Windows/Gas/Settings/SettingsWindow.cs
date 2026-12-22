@@ -90,6 +90,22 @@ public sealed class SettingsWindow : Window
         if (handle != IntPtr.Zero) WindowNative.UseDarkMode(handle, theme.Kind == ThemeKind.Dark);
     }
 
+    public void ShowAbout(bool hearts)
+    {
+        if (IsLoaded)
+        {
+            _page.ShowAbout(hearts);
+            return;
+        }
+        RoutedEventHandler? loaded = null;
+        loaded = (_, _) =>
+        {
+            Loaded -= loaded;
+            _page.ShowAbout(hearts);
+        };
+        Loaded += loaded;
+    }
+
     public void ShowDiagnosticsCopied()
     {
         View.ShowDiagnosticsCopied(true);

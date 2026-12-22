@@ -193,7 +193,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["resets"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["resets", "heart"])
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.history.map(\.version), ["1.0.42", "1.0.40"])
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 6)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
@@ -205,7 +205,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testOnlyTheChristmasFixtureHasASeason() {
         let christmas = ProtocolFixtures.christmasState
         XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
-        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "resets"])
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "resets", "heart"])
         XCTAssertEqual(christmas.whatsNew.unseen, true)
         for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
             XCTAssertNil(state.panel.seasonalTheme)

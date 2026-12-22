@@ -318,7 +318,7 @@
                            Foreground="{DynamicResource Gas.SecondaryText}" />
             </StackPanel>
             <Border Style="{StaticResource Divider}" />
-            <DockPanel LastChildFill="False">
+            <DockPanel x:Name="Footer" LastChildFill="False">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                         Content="&#xE72C;" Click="OnRefresh" AutomationProperties.Name="Refresh" />
                 <Grid x:Name="SettingsHolder" DockPanel.Dock="Left" Margin="6,0,0,0">
@@ -327,6 +327,8 @@
                     <Ellipse x:Name="SettingsDot" Width="7" Height="7" Fill="{DynamicResource Gas.Accent}" IsHitTestVisible="False"
                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,5,0" />
                 </Grid>
+                <Button x:Name="HeartButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                        Content="&#xEB51;" Click="OnHeart" ToolTip="About gas" AutomationProperties.Name="About gas" />
                 <Button x:Name="QuitButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                         Content="&#xE7E8;" Click="OnQuit" ToolTip="Quit gas" AutomationProperties.Name="Quit gas" />
                 <CheckBox x:Name="PanelToggle" DockPanel.Dock="Right" Style="{StaticResource PanelToggle}"

@@ -153,6 +153,12 @@ public sealed class TrayApp : IDisposable
         window.BringToFront();
     }
 
+    public void OpenAbout()
+    {
+        OpenSettings();
+        _settingsWindow?.ShowAbout(hearts: true);
+    }
+
     public void OpenWhatsNew()
     {
         if (!_whatsNew.OpenWindow())
@@ -250,6 +256,11 @@ public sealed class TrayApp : IDisposable
         {
             _popup.HidePopup();
             Session.Hooks.OpenSettings?.Invoke();
+        };
+        view.AboutRequested += () =>
+        {
+            _popup.HidePopup();
+            OpenAbout();
         };
         view.SignInRequested += id =>
         {

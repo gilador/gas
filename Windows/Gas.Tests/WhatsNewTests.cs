@@ -28,7 +28,7 @@ public class WhatsNewTests
         Assert.True(whatsNew.Unseen);
         Assert.Equal("What's new in gas", whatsNew.Title);
         Assert.Equal(6, whatsNew.Revision);
-        Assert.Equal(["resets"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(["resets", "heart"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Never miss a reset", whatsNew.Items[0].Title);
         Assert.Equal("See your limit resets on the panel, hear when a new one lands, and click the count to use one.", whatsNew.Items[0].Detail);
         Assert.Equal(["1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
@@ -72,7 +72,7 @@ public class WhatsNewTests
         Assert.Equal("What's new in gas", content.Title);
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Title), content.Items.Select(item => item.Title));
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Detail), content.Items.Select(item => item.Detail));
-        Assert.Equal([WhatsNewGlyphs.For("resets")], content.Items.Select(item => item.Glyph));
+        Assert.Equal([WhatsNewGlyphs.For("resets"), WhatsNewGlyphs.For("heart")], content.Items.Select(item => item.Glyph));
         Assert.Equal(["1.0.42", "1.0.40"], content.History.Select(release => release.Version));
         Assert.Equal(["Bug fixes"], content.History[0].Items.Select(item => item.Title));
         Assert.Equal(["Settings sidebar", "Minimized panel", "Launch at login", "Updates"], content.History[1].Items.Select(item => item.Title));
@@ -82,8 +82,8 @@ public class WhatsNewTests
     [Fact]
     public void IconKeysMapToDistinctGlyphsAndUnknownKeysToTheDefault()
     {
-        var known = new[] { "resets", "fixes", "sidebar", "panel", "login", "update", "holiday-christmas", "holiday-newyear" }.Select(WhatsNewGlyphs.For).ToList();
-        Assert.Equal(8, known.Distinct().Count());
+        var known = new[] { "resets", "heart", "fixes", "sidebar", "panel", "login", "update", "holiday-christmas", "holiday-newyear" }.Select(WhatsNewGlyphs.For).ToList();
+        Assert.Equal(9, known.Distinct().Count());
         Assert.Equal(WhatsNewGlyphs.For("holiday-christmas"), WhatsNewGlyphs.For("holiday"));
         Assert.DoesNotContain(WhatsNewGlyphs.Default, known);
         Assert.All(known, glyph => Assert.Single(glyph));
@@ -101,7 +101,7 @@ public class WhatsNewTests
             var path = Path.Combine(fonts, file);
             if (!File.Exists(path)) continue;
             var face = new System.Windows.Media.GlyphTypeface(new Uri(path));
-            foreach (var key in new[] { "holiday", "holiday-christmas", "holiday-newyear", "update", "fixes", "resets" })
+            foreach (var key in new[] { "holiday", "holiday-christmas", "holiday-newyear", "update", "fixes", "resets", "heart" })
             {
                 var glyph = WhatsNewGlyphs.For(key)[0];
                 Assert.True(face.CharacterToGlyphMap.ContainsKey(glyph), $"{file} has no U+{(int)glyph:X4}");
@@ -123,7 +123,7 @@ public class WhatsNewTests
         var whatsNew = State("state-christmas.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
         Assert.Equal(6, whatsNew.Revision);
-        Assert.Equal(["holiday-christmas", "resets"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(["holiday-christmas", "resets", "heart"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Merry Christmas 🎄", whatsNew.Items[0].Title);
         Assert.Equal("A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.", whatsNew.Items[0].Detail);
     }
@@ -229,7 +229,7 @@ public class WhatsNewTests
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
-        Assert.Equal(1, items);
+        Assert.Equal(2, items);
     }
 
     [Fact]

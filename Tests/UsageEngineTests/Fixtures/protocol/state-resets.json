@@ -257,6 +257,11 @@
         "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
         "icon" : "resets",
         "title" : "Never miss a reset"
+      },
+      {
+        "detail" : "The heart at the bottom of the menu opens About.",
+        "icon" : "heart",
+        "title" : "Show gas some love"
       }
     ],
     "revision" : 6,
