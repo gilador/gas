@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Gas.Native;
 using Gas.Protocol;
 using Gas.Theme;
@@ -18,10 +19,15 @@ public enum ResetKeyAction
 
 public sealed class ResetConfirmation : Window, IResetPrompt
 {
+    private readonly Action<TimeSpan, Action> _schedule;
     private bool _dismissed;
+    private bool _armed;
+    private bool _rendered;
+    private bool _shown;
 
-    public ResetConfirmation(ResetsState resets, ThemePalette theme)
+    public ResetConfirmation(ResetsState resets, ThemePalette theme, Action<TimeSpan, Action>? schedule = null)
     {
+        _schedule = schedule ?? After;
         Title = "gas";
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
@@ -34,10 +40,10 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         ThemeResources.Apply(Resources, theme);
 
         // No IsDefault anywhere: a reset can't be taken back, so Enter must not use it.
-        UseButton = new Button { Content = resets.UseText, Style = (Style)FindResource("Gas.AccentButton") };
+        UseButton = new Button { Content = resets.UseText, IsEnabled = false, Style = (Style)FindResource("Gas.AccentButton") };
         UseButton.Click += (_, _) =>
         {
-            if (!_dismissed) Confirmed?.Invoke();
+            if (_armed && !_dismissed) Confirmed?.Invoke();
         };
         CancelButton = new Button { Content = resets.CancelText, IsCancel = true, Margin = new Thickness(8, 0, 0, 0), Style = (Style)FindResource("Gas.Button") };
         CancelButton.Click += (_, _) => Close();
@@ -63,6 +69,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
                     break;
             }
         };
+        ContentRendered += (_, _) => Rendered();
         Closed += (_, _) => Finish();
         SourceInitialized += (_, _) => WindowNative.UseDarkMode(new WindowInteropHelper(this).Handle, theme.Kind == ThemeKind.Dark);
         Loaded += (_, _) =>
@@ -80,6 +87,9 @@ public sealed class ResetConfirmation : Window, IResetPrompt
 
     public event Action? Dismissed;
 
+    // The second click of a double-click on the popup's button must not land on this one.
+    public static TimeSpan ArmDelay => TimeSpan.FromMilliseconds(Math.Max(System.Windows.Forms.SystemInformation.DoubleClickTime, 500));
+
     public static ResetKeyAction KeyAction(Key key) => key switch
     {
         Key.Escape => ResetKeyAction.Cancel,
@@ -87,8 +97,21 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         _ => ResetKeyAction.None,
     };
 
+    internal void Rendered()
+    {
+        if (_rendered) return;
+        _rendered = true;
+        _schedule(ArmDelay, () =>
+        {
+            if (_dismissed) return;
+            _armed = true;
+            UseButton.IsEnabled = true;
+        });
+    }
+
     public void Open()
     {
+        _shown = true;
         Show();
         BringToFront();
     }
@@ -103,8 +126,19 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     public void Dismiss()
     {
         if (_dismissed) return;
-        if (IsLoaded) Close();
+        if (_shown || IsVisible || IsLoaded) Close();
         else Finish();
+    }
+
+    private void After(TimeSpan delay, Action action)
+    {
+        var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = delay };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            action();
+        };
+        timer.Start();
     }
 
     private void Finish()

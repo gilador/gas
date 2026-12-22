@@ -150,7 +150,7 @@ public partial class PopupView : UserControl
 
     private void OnResetFallback(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string url } && ResetsView.IsHttps(url)) LinkRequested?.Invoke(url);
+        if (sender is FrameworkElement { Tag: string url } && ResetsView.Https(url) is { } safe) LinkRequested?.Invoke(safe);
     }
 }
 

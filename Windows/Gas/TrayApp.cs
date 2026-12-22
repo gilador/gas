@@ -283,7 +283,7 @@ public sealed class TrayApp : IDisposable
         view.LinkRequested += url =>
         {
             _popup.HidePopup();
-            if (ResetsView.IsHttps(url)) OpenLink(url);
+            if (ResetsView.Https(url) is { } safe) OpenLink(safe);
         };
     }
 

@@ -175,7 +175,7 @@ public sealed record ResetsView
 
     public static ResetsView Build(string providerId, ResetsState resets, ThemePalette theme)
     {
-        var fallbackUrl = IsHttps(resets.FallbackUrl) ? resets.FallbackUrl : null;
+        var fallbackUrl = Https(resets.FallbackUrl);
         return new ResetsView
         {
             ProviderId = providerId,
@@ -191,8 +191,8 @@ public sealed record ResetsView
         };
     }
 
-    public static bool IsHttps(string? url) =>
-        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
+    public static string? Https(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.AbsoluteUri : null;
 }
 
 public sealed record LimitView

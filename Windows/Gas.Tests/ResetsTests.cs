@@ -352,8 +352,11 @@ public class ResetsTests
             dialog.Dismissed += () => log.Add("dismissed");
             var texts = Descendants<TextBlock>(dialog).Select(text => text.Text).Where(text => text.Length > 0).ToList();
             dialog.CancelButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, dialog.CancelButton));
-            var second = new ResetConfirmation(resets, ThemePalette.Dark);
+            Action? arm = null;
+            var second = new ResetConfirmation(resets, ThemePalette.Dark, (_, action) => arm = action);
             second.Confirmed += () => log.Add("second confirmed");
+            second.Rendered();
+            arm!();
             second.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, second.UseButton));
             second.Dismiss();
             second.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, second.UseButton));
@@ -368,13 +371,101 @@ public class ResetsTests
     }
 
     [Fact]
+    public void TheDialogIgnoresUseClicksUntilTheDoubleClickTimeAfterRendering()
+    {
+        var (delays, beforeRender, beforeArm, afterArm, log) = TrayTests.RunOnSta(() =>
+        {
+            var resets = State("state-resets.json").Providers[1].Resets!;
+            var log = new List<string>();
+            var delays = new List<TimeSpan>();
+            Action? arm = null;
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (delay, action) =>
+            {
+                delays.Add(delay);
+                arm = action;
+            });
+            dialog.Confirmed += () => log.Add("confirmed");
+            void Click() => dialog.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, dialog.UseButton));
+            var beforeRender = dialog.UseButton.IsEnabled;
+            Click();
+            dialog.Rendered();
+            var beforeArm = dialog.UseButton.IsEnabled;
+            Click();
+            arm!();
+            var afterArm = dialog.UseButton.IsEnabled;
+            Click();
+            return (delays, beforeRender, beforeArm, afterArm, log);
+        });
+        var expected = TimeSpan.FromMilliseconds(Math.Max(System.Windows.Forms.SystemInformation.DoubleClickTime, 500));
+        Assert.Equal([expected], delays);
+        Assert.Equal(expected, ResetConfirmation.ArmDelay);
+        Assert.True(ResetConfirmation.ArmDelay >= TimeSpan.FromMilliseconds(500));
+        Assert.False(beforeRender);
+        Assert.False(beforeArm);
+        Assert.True(afterArm);
+        Assert.Equal(["confirmed"], log);
+    }
+
+    [Fact]
+    public void ADialogDismissedWhileItIsShowingCloses()
+    {
+        var (visible, log) = TrayTests.RunOnSta(() =>
+        {
+            var resets = State("state-resets.json").Providers[1].Resets!;
+            var log = new List<string>();
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (_, _) => { })
+            {
+                ShowActivated = false, Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual,
+            };
+            dialog.Dismissed += () => log.Add("dismissed");
+            dialog.Confirmed += () => log.Add("confirmed");
+            dialog.SourceInitialized += (_, _) => dialog.Dispatcher.BeginInvoke(dialog.Dismiss);
+            dialog.Show();
+            var frame = new System.Windows.Threading.DispatcherFrame();
+            dialog.Dispatcher.BeginInvoke(() => frame.Continue = false, System.Windows.Threading.DispatcherPriority.Background);
+            System.Windows.Threading.Dispatcher.PushFrame(frame);
+            dialog.Rendered();
+            dialog.UseButton.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, dialog.UseButton));
+            return (dialog.IsVisible, log);
+        });
+        Assert.False(visible);
+        Assert.Equal(["dismissed"], log);
+    }
+
+    [Fact]
+    public void TheFallbackOpensTheParsedAddress()
+    {
+        var view = Codex(WithResets(State("state-resets-failed.json"), resets => resets with { FallbackUrl = "HTTPS://ChatGPT.com/codex/../settings/a b" })).Resets!;
+        Assert.Equal("https://chatgpt.com/settings/a%20b", view.FallbackUrl);
+        Assert.Equal("https://chatgpt.com/settings/a%20b", ResetsView.Https("HTTPS://ChatGPT.com/codex/../settings/a b"));
+        Assert.Null(ResetsView.Https("http://chatgpt.com"));
+        Assert.Null(ResetsView.Https(null));
+        var links = TrayTests.RunOnSta(() =>
+        {
+            var popup = new PopupView();
+            var links = new List<string>();
+            popup.LinkRequested += links.Add;
+            popup.Show(PopupModel.Build(WithResets(State("state-resets-failed.json"), resets => resets with { FallbackUrl = "https://chatgpt.com/a b" }),
+                new EngineStatus(EngineStatusKind.Running), false, true, new UiHooks(), ThemePalette.Dark, Now));
+            popup.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            popup.Arrange(new Rect(popup.DesiredSize));
+            popup.UpdateLayout();
+            var link = Descendants<Button>(popup).Single(candidate => candidate.Content as string == "Open Codex");
+            link.Tag = "https://chatgpt.com/x y";
+            link.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, link));
+            return links;
+        });
+        Assert.Equal(["https://chatgpt.com/x%20y"], links);
+    }
+
+    [Fact]
     public void TheDialogSwallowsEnterAndClosesOnEscape()
     {
         var (enterHandled, afterEnter, escapeHandled, log) = TrayTests.RunOnSta(() =>
         {
             var resets = State("state-resets.json").Providers[1].Resets!;
             var log = new List<string>();
-            var dialog = new ResetConfirmation(resets, ThemePalette.Dark) { ShowActivated = false, Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual };
+            var dialog = new ResetConfirmation(resets, ThemePalette.Dark, (_, _) => { }) { ShowActivated = false, Left = -10000, Top = -10000, WindowStartupLocation = WindowStartupLocation.Manual };
             dialog.Confirmed += () => log.Add("confirmed");
             dialog.Dismissed += () => log.Add("dismissed");
             dialog.Show();
