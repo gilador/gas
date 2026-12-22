@@ -41,7 +41,8 @@ public enum UsageRefresher {
                 let wait = RateLimitBackoff.wait(retryAfter: headerWait, previous: previous?.status)
                 normalized = UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt,
                                            limits: snapshot.limits,
-                                           status: .rateLimited(until: snapshot.fetchedAt.addingTimeInterval(wait), wait: wait))
+                                           status: .rateLimited(until: snapshot.fetchedAt.addingTimeInterval(wait), wait: wait),
+                                           resets: snapshot.resets)
                 updated.setRateLimitedCredential(outcome.credentialFingerprint, for: snapshot.provider)
             } else {
                 normalized = snapshot

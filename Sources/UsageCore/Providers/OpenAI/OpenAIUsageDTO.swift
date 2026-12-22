@@ -2,9 +2,21 @@ import Foundation
 
 struct OpenAIUsageResponse: Decodable, Sendable {
     let rateLimit: RateLimit?
+    let accountID: String?
+    let resetCredits: ResetCredits?
 
     enum CodingKeys: String, CodingKey {
         case rateLimit = "rate_limit"
+        case accountID = "account_id"
+        case resetCredits = "rate_limit_reset_credits"
+    }
+
+    struct ResetCredits: Decodable, Sendable {
+        let availableCount: Int?
+
+        enum CodingKeys: String, CodingKey {
+            case availableCount = "available_count"
+        }
     }
 
     struct RateLimit: Decodable, Sendable {

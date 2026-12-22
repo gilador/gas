@@ -163,6 +163,12 @@ final class EngineLeakTests: XCTestCase {
         }
     }
 
+    func testSanitizerKeepsResets() {
+        let resets = ResetSummary(available: 2, items: [], accountTag: "tag")
+        let snapshot = UsageSnapshot(provider: .openai, fetchedAt: Date(), limits: [], status: .ok, resets: resets)
+        XCTAssertEqual(Sanitizer.snapshot(snapshot).resets, resets)
+    }
+
     func testTheSanitizerKeepsGasTextAndDropsTheRest() {
         XCTAssertEqual(Sanitizer.message("Unauthorized — open Codex to refresh"), "Unauthorized — open Codex to refresh")
         XCTAssertEqual(Sanitizer.message("HTTP 503"), "HTTP 503")

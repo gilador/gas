@@ -57,6 +57,12 @@ public struct OpenAIUsageProvider: UsageProvider {
         return accountID
     }
 
+    private static func resets(in response: OpenAIUsageResponse) -> ResetSummary? {
+        guard let count = response.resetCredits?.availableCount, count >= 0 else { return nil }
+        let tag = response.accountID.flatMap { $0.isEmpty ? nil : ResetSummary.accountTag(for: $0) }
+        return ResetSummary(available: count, items: [], accountTag: tag)
+    }
+
     private func request(_ url: URL, headers: [String: String], now: Date) async -> FetchOutcome {
         do {
             let (data, response) = try await httpClient.get(url, headers: headers)
@@ -76,7 +82,8 @@ public struct OpenAIUsageProvider: UsageProvider {
                                                warning: warningThreshold,
                                                critical: criticalThreshold)
             return FetchOutcome(snapshot: UsageSnapshot(provider: .openai, fetchedAt: now,
-                                                        limits: limits, status: .ok), requestSent: true)
+                                                        limits: limits, status: .ok,
+                                                        resets: Self.resets(in: decoded)), requestSent: true)
         } catch let error as URLError {
             UsageLog.networkError(.openai, error)
             return outcome(now, .stale(reason: "Network unavailable — retrying"),

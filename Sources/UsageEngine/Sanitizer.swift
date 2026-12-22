@@ -50,7 +50,7 @@ public enum Sanitizer {
 
     public static func snapshot(_ snapshot: UsageSnapshot) -> UsageSnapshot {
         UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt,
-                      limits: snapshot.limits.map(limit), status: status(snapshot.status))
+                      limits: snapshot.limits.map(limit), status: status(snapshot.status), resets: snapshot.resets)
     }
 
     public static func board(_ board: UsageBoard) -> UsageBoard {
