@@ -134,6 +134,13 @@
                         <Slider x:Name="CriticalSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
                                 TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Critical %" />
                     </StackPanel>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Tell me when I get a reset" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="NotifyNewReset" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="notifyNewReset"
+                                  Click="OnToggle" AutomationProperties.Name="Tell me when I get a reset" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>

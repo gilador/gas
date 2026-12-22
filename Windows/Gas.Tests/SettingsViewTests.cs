@@ -73,7 +73,7 @@ public class SettingsViewTests
         {
             SettingKeys.LaunchAtLogin, SettingKeys.CheckForUpdates, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
             SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.RenewClaudeToken,
-            SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold,
+            SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold, SettingKeys.NotifyNewReset,
             SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency, SettingKeys.HolidayDecoration,
         }, keys);
     }
@@ -87,7 +87,8 @@ public class SettingsViewTests
                 (SettingKeys.LaunchAtLogin, false), (SettingKeys.CheckForUpdates, false), (SettingKeys.UsageDisplay, "used"), (SettingKeys.ShowResetCountdown, false),
                 (SettingKeys.ShowTimeToEmpty, false), (SettingKeys.RenewClaudeToken, false), (SettingKeys.PanelMinimized, true),
                 (SettingKeys.PanelExtended, true), (SettingKeys.PanelHorizontal, true), (SettingKeys.WarningThreshold, 40),
-                (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25), (SettingKeys.HolidayDecoration, false)));
+                (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25), (SettingKeys.HolidayDecoration, false),
+                (SettingKeys.NotifyNewReset, false)));
             bool? Checked(string name) => Named<CheckBox>(view, name).IsChecked;
             return (
                 Toggles: new[]
@@ -95,11 +96,12 @@ public class SettingsViewTests
                     Checked("Launch at login"), Checked("Check for updates automatically"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
                     Checked("Renew Claude token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
                     Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"),
+                    Checked("Tell me when I get a reset"),
                 },
                 DoubleBarsEnabled: Named<CheckBox>(view, "Double bars").IsEnabled,
                 Sliders: new[] { Named<Slider>(view, "Warning %").Value, Named<Slider>(view, "Critical %").Value, Named<Slider>(view, "Transparency").Value });
         });
-        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false], shown.Toggles);
+        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false, false], shown.Toggles);
         Assert.False(shown.DoubleBarsEnabled);
         Assert.Equal([40, 90, 0.75], shown.Sliders);
     }
@@ -218,6 +220,7 @@ public class SettingsViewTests
                 ["Set up providers…"] = Of("Set up providers…"),
                 ["Warning %"] = Of("Warning %"),
                 ["Critical %"] = Of("Critical %"),
+                ["Tell me when I get a reset"] = Of("Tell me when I get a reset"),
                 ["Minimized panel"] = Of("Minimized panel"),
                 ["Double bars"] = Of("Double bars"),
                 ["Horizontal panel"] = Of("Horizontal panel"),
@@ -248,6 +251,7 @@ public class SettingsViewTests
             ["Set up providers…"] = 2,
             ["Warning %"] = 3,
             ["Critical %"] = 3,
+            ["Tell me when I get a reset"] = 3,
             ["Minimized panel"] = 4,
             ["Double bars"] = 4,
             ["Horizontal panel"] = 4,

@@ -2,6 +2,8 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Documents;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 using Gas.Theme;
@@ -20,6 +22,8 @@ public sealed class PanelView : UserControl
     public const double DotInset = 5;
     private const double NarrowWidth = 44;
     private const double MinimumTextScale = 0.7;
+    public const string ResetGlyph = "\uE895";
+    private static readonly Duration GlowHalfPeriod = new(TimeSpan.FromSeconds(1.2));
 
     // Windows 11 rounds a backdrop window's corners to 8 and allows no other radius.
     private const double GlassRadius = 8;
@@ -52,6 +56,7 @@ public sealed class PanelView : UserControl
     };
     private readonly Border _pill = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<(PanelItem Item, UIElement Badge)> _badges = new();
+    private readonly List<FrameworkElement> _resetBadges = new();
     private ThemePalette _theme = ThemePalette.Dark;
     private PanelModel _model = new();
     private bool _glass = true;
@@ -84,6 +89,8 @@ public sealed class PanelView : UserControl
     public FrameworkElement Pill => _pill;
 
     public FrameworkElement Dot => _dot;
+
+    public IReadOnlyList<FrameworkElement> ResetBadges => _resetBadges;
 
     public PanelPart PartAt(Point point)
     {
@@ -171,6 +178,7 @@ public sealed class PanelView : UserControl
         _strip.Margin = horizontal ? new Thickness(6, 7, 16, 7) : new Thickness(4, 10, 4, 10);
         _strip.Children.Clear();
         _badges.Clear();
+        _resetBadges.Clear();
         if (model.Items.Count == 0)
         {
             _strip.Children.Add(Line(new TextBlock
@@ -242,6 +250,12 @@ public sealed class PanelView : UserControl
                 percent.Margin = new Thickness(7, 0, 0, 0);
                 row.Children.Add(percent);
             }
+            if (item.ResetsText is not null)
+            {
+                var resets = ResetBadge(item);
+                resets.Margin = new Thickness(7, 0, 0, 0);
+                row.Children.Add(resets);
+            }
             body = row;
         }
         else
@@ -268,6 +282,12 @@ public sealed class PanelView : UserControl
                 var bar = SingleBar(item);
                 bar.Margin = new Thickness(0, 4, 0, 0);
                 column.Children.Add(bar);
+            }
+            if (item.ResetsText is not null)
+            {
+                var resets = ResetBadge(item);
+                resets.Margin = new Thickness(0, 4, 0, 0);
+                column.Children.Add(resets);
             }
             column.Children.Add(Age(item, new Thickness(0, 4, 0, 0)));
             body = column;
@@ -359,6 +379,68 @@ public sealed class PanelView : UserControl
             grid.Children.Add(canvas);
         }
         return grid;
+    }
+
+    private FrameworkElement ResetBadge(PanelItem item)
+    {
+        var icon = new TextBlock
+        {
+            Text = ResetGlyph,
+            FontFamily = IconFont,
+            FontSize = 9,
+            FontWeight = FontWeights.Bold,
+            Foreground = item.ResetsBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (item.ResetsNew) Glow(icon, item.ResetsBrush);
+        var count = Line(new TextBlock
+        {
+            Text = item.ResetsText ?? "",
+            FontSize = 10,
+            FontWeight = FontWeights.Bold,
+            Foreground = item.ResetsBrush,
+            Margin = new Thickness(2, 0, 0, 0),
+            VerticalAlignment = VerticalAlignment.Center,
+        }, 12);
+        Typography.SetNumeralAlignment(count, FontNumeralAlignment.Tabular);
+        var badge = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Background = Brushes.Transparent,
+        };
+        badge.Children.Add(icon);
+        badge.Children.Add(count);
+        if (!string.IsNullOrEmpty(item.ResetsHelp))
+        {
+            badge.ToolTip = item.ResetsHelp;
+            ToolTipService.SetInitialShowDelay(badge, 500);
+        }
+        _resetBadges.Add(badge);
+        return badge;
+    }
+
+    private static void Glow(UIElement icon, Brush brush)
+    {
+        var shadow = new DropShadowEffect
+        {
+            Color = brush is SolidColorBrush solid ? solid.Color : Colors.LimeGreen,
+            ShadowDepth = 0,
+            BlurRadius = 5,
+            Opacity = 0.6,
+        };
+        icon.Effect = shadow;
+        if (!SystemParameters.ClientAreaAnimation) return;
+        AnimationTimeline Pulse(double from, double to) => new DoubleAnimation(from, to, GlowHalfPeriod)
+        {
+            AutoReverse = true,
+            RepeatBehavior = RepeatBehavior.Forever,
+            EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+        };
+        icon.BeginAnimation(OpacityProperty, Pulse(0.55, 1));
+        shadow.BeginAnimation(DropShadowEffect.OpacityProperty, Pulse(0, 0.9));
+        shadow.BeginAnimation(DropShadowEffect.BlurRadiusProperty, Pulse(2, 8));
     }
 
     private static FrameworkElement Pump(Brush brush) => new Path

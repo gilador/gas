@@ -4,10 +4,20 @@ namespace Gas.WhatsNew;
 
 public sealed record WhatsNewEntry(string Glyph, string Title, string Detail);
 
+public sealed record WhatsNewReleaseEntry(string Version, IReadOnlyList<WhatsNewEntry> Items);
+
 public sealed record WhatsNewContent(string Title, IReadOnlyList<WhatsNewEntry> Items)
 {
+    public IReadOnlyList<WhatsNewReleaseEntry> History { get; init; } = [];
+
     public static WhatsNewContent Build(WhatsNewState state) =>
-        new(state.Title, state.Items.Select(item => new WhatsNewEntry(WhatsNewGlyphs.For(item.Icon), item.Title, item.Detail)).ToList());
+        new(state.Title, Entries(state.Items))
+        {
+            History = state.History.Select(release => new WhatsNewReleaseEntry(release.Version, Entries(release.Items))).ToList(),
+        };
+
+    private static IReadOnlyList<WhatsNewEntry> Entries(IEnumerable<WhatsNewItem> items) =>
+        items.Select(item => new WhatsNewEntry(WhatsNewGlyphs.For(item.Icon), item.Title, item.Detail)).ToList();
 }
 
 public static class WhatsNewGlyphs
@@ -16,6 +26,7 @@ public static class WhatsNewGlyphs
 
     private static readonly Dictionary<string, string> ByIcon = new()
     {
+        ["resets"] = Panel.PanelView.ResetGlyph,
         ["sidebar"] = "",
         ["panel"] = "",
         ["login"] = "",

@@ -74,6 +74,10 @@ public sealed record PanelItem
     public string? AlertBadge { get; init; }
     public DateTimeOffset? AlertStartedAt { get; init; }
     public Brush BadgeBrush { get; init; } = Brushes.Transparent;
+    public string? ResetsText { get; init; }
+    public string? ResetsHelp { get; init; }
+    public bool ResetsNew { get; init; }
+    public Brush ResetsBrush { get; init; } = Brushes.Transparent;
 
     // SwiftUI hands the bar's capsules the stack's full width, which its widest mark sets.
     public double BarDrawWidth => WeeklyTick is not null ? 14 : Scoped is not null ? 10 : 8;
@@ -133,6 +137,10 @@ public sealed record PanelItem
                 "critical" => theme.Red,
                 _ => theme.Yellow,
             },
+            ResetsText = string.IsNullOrEmpty(provider.Panel.ResetsText) ? null : provider.Panel.ResetsText,
+            ResetsHelp = provider.Panel.ResetsHelp,
+            ResetsNew = provider.Panel.ResetsNew,
+            ResetsBrush = theme.Green,
         };
     }
 

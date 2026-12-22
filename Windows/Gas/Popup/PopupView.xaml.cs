@@ -32,6 +32,8 @@ public partial class PopupView : UserControl
     public event Action? StarRequested;
     public event Action<string>? UpdateRequested;
     public event Action? ReleasePageRequested;
+    public event Action<string>? UseResetRequested;
+    public event Action<string>? LinkRequested;
 
     public void ApplyTheme(ThemePalette theme)
     {
@@ -60,6 +62,7 @@ public partial class PopupView : UserControl
     public void Show(PopupModel model)
     {
         WhatsNewButton.Visibility = model.WhatsNewRow ? Visibility.Visible : Visibility.Collapsed;
+        if (model.WhatsNew is not null && WhatsNewSection.Visibility != Visibility.Visible) WhatsNewSection.CloseEarlier();
         WhatsNewSection.Visibility = model.WhatsNew is null ? Visibility.Collapsed : Visibility.Visible;
         if (model.WhatsNew is { } whatsNew) WhatsNewSection.Show(whatsNew);
         UsagePart.Visibility = model.WhatsNew is null ? Visibility.Visible : Visibility.Collapsed;
@@ -138,6 +141,16 @@ public partial class PopupView : UserControl
     private void OnSetUp(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id }) SetUpRequested?.Invoke(id);
+    }
+
+    private void OnUseReset(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id }) UseResetRequested?.Invoke(id);
+    }
+
+    private void OnResetFallback(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string url } && ResetsView.IsHttps(url)) LinkRequested?.Invoke(url);
     }
 }
 

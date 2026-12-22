@@ -114,6 +114,7 @@ public sealed record ProviderView
     public string? EmptyText { get; init; }
     public bool OffersSignIn { get; init; }
     public bool OffersSetup { get; init; }
+    public ResetsView? Resets { get; init; }
 
     public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme)
     {
@@ -142,6 +143,7 @@ public sealed record ProviderView
             EmptyText = !hasStatus && !hasLimits ? provider.EmptyText : null,
             OffersSignIn = provider.Status.OffersSignIn,
             OffersSetup = !provider.Status.OffersSignIn && provider.Status.OffersSetup,
+            Resets = provider.Resets is { } resets ? ResetsView.Build(provider.Id, resets, theme) : null,
         };
     }
 
@@ -154,6 +156,43 @@ public sealed record ProviderView
         "error" => "",
         _ => "",
     };
+}
+
+public sealed record ResetsView
+{
+    public const string Glyph = Panel.PanelView.ResetGlyph;
+
+    public string ProviderId { get; init; } = "";
+    public string? CountText { get; init; }
+    public string CountHelp { get; init; } = "";
+    public string? RowText { get; init; }
+    public string? ButtonText { get; init; }
+    public bool ButtonEnabled { get; init; }
+    public string? ResultText { get; init; }
+    public string? FallbackText { get; init; }
+    public string? FallbackUrl { get; init; }
+    public Brush Brush { get; init; } = Brushes.Transparent;
+
+    public static ResetsView Build(string providerId, ResetsState resets, ThemePalette theme)
+    {
+        var fallbackUrl = IsHttps(resets.FallbackUrl) ? resets.FallbackUrl : null;
+        return new ResetsView
+        {
+            ProviderId = providerId,
+            CountText = string.IsNullOrEmpty(resets.CountText) ? null : resets.CountText,
+            CountHelp = resets.CountHelp,
+            RowText = string.IsNullOrEmpty(resets.RowText) ? null : resets.RowText,
+            ButtonText = resets.Working ? resets.CheckingText : resets.CanUse ? resets.UseText : null,
+            ButtonEnabled = !resets.Working && resets.CanUse && !string.IsNullOrEmpty(resets.Offer),
+            ResultText = string.IsNullOrEmpty(resets.ResultText) ? null : resets.ResultText,
+            FallbackText = fallbackUrl is not null && !string.IsNullOrEmpty(resets.FallbackText) ? resets.FallbackText : null,
+            FallbackUrl = fallbackUrl,
+            Brush = theme.Green,
+        };
+    }
+
+    public static bool IsHttps(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps;
 }
 
 public sealed record LimitView

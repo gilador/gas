@@ -1,0 +1,91 @@
+using Gas.Protocol;
+
+namespace Gas.Popup;
+
+public interface IResetPrompt
+{
+    event Action? Confirmed;
+    event Action? Dismissed;
+
+    void Open();
+    void BringToFront();
+    void Dismiss();
+}
+
+public sealed class ResetUse
+{
+    private readonly Action<EngineCommand> _send;
+    private readonly Func<ResetsState, IResetPrompt> _makePrompt;
+    private Asked? _asked;
+
+    public ResetUse(Action<EngineCommand> send, Func<ResetsState, IResetPrompt> makePrompt)
+    {
+        _send = send;
+        _makePrompt = makePrompt;
+    }
+
+    public bool Asking => _asked is not null;
+
+    public string? AskingFor => _asked?.Provider;
+
+    public bool Request(StateMessage? state, string provider)
+    {
+        if (Offered(state, provider) is not { } resets) return false;
+        var offer = resets.Offer!;
+        if (_asked is { } asked)
+        {
+            if (asked.Provider == provider && asked.Offer == offer)
+            {
+                asked.Prompt.BringToFront();
+                return false;
+            }
+            Close();
+        }
+        var prompt = _makePrompt(resets);
+        var current = new Asked(provider, offer, prompt);
+        _asked = current;
+        prompt.Confirmed += () =>
+        {
+            if (!ReferenceEquals(_asked, current)) return;
+            _asked = null;
+            _send(new UseResetCommand(current.Provider, current.Offer));
+            prompt.Dismiss();
+        };
+        prompt.Dismissed += () =>
+        {
+            if (ReferenceEquals(_asked, current)) _asked = null;
+        };
+        prompt.Open();
+        return true;
+    }
+
+    public void Accept(StateMessage? state)
+    {
+        if (_asked is not { } asked) return;
+        if (Offered(state, asked.Provider) is { } resets && resets.Offer == asked.Offer) return;
+        Close();
+    }
+
+    public void Close()
+    {
+        if (_asked is not { } asked) return;
+        _asked = null;
+        asked.Prompt.Dismiss();
+    }
+
+    private static ResetsState? Offered(StateMessage? state, string provider) =>
+        state?.Providers.FirstOrDefault(candidate => candidate.Id == provider)?.Resets is { CanUse: true, Working: false, Offer.Length: > 0 } resets
+            ? resets
+            : null;
+
+    private sealed record Asked(string Provider, string Offer, IResetPrompt Prompt);
+}
+
+public static class ResetsSeen
+{
+    // The engine ends the glow at the first resetsSeen and clears New: at the next, so one per opening.
+    public static ResetsSeenCommand? ForOpening(StateMessage? state) =>
+        state?.Providers.FirstOrDefault(provider => provider.Resets is not null) is { } provider
+            ? new ResetsSeenCommand(provider.Id)
+            : null;
+}

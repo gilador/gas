@@ -55,9 +55,15 @@ public sealed class TrayIcon : IDisposable
 
     public void ShowNotification(NotifyMessage message)
     {
-        var icon = message.Level == "critical" ? Forms.ToolTipIcon.Error : Forms.ToolTipIcon.Warning;
-        _notifyIcon.ShowBalloonTip(10_000, message.Title, message.Body, icon);
+        _notifyIcon.ShowBalloonTip(10_000, message.Title, message.Body, NotificationIcon(message.Level));
     }
+
+    public static Forms.ToolTipIcon NotificationIcon(string level) => level switch
+    {
+        "critical" => Forms.ToolTipIcon.Error,
+        "reset" => Forms.ToolTipIcon.Info,
+        _ => Forms.ToolTipIcon.Warning,
+    };
 
     public void ShowInfo(string title, string body) =>
         _notifyIcon.ShowBalloonTip(5_000, title, body, Forms.ToolTipIcon.Info);

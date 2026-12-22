@@ -167,24 +167,35 @@
             <DataTemplate x:Key="ProviderSection" DataType="{x:Type local:ProviderView}">
                 <StackPanel>
                     <Border Style="{StaticResource Divider}" Visibility="{Binding IsFirst, Converter={StaticResource NotTrue}}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                        <Grid Width="13" Height="13" VerticalAlignment="Center">
-                            <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
-                                       Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
-                                <Rectangle.OpacityMask>
-                                    <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
-                                </Rectangle.OpacityMask>
-                                <Rectangle.RenderTransform>
-                                    <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
-                                </Rectangle.RenderTransform>
-                            </Rectangle>
-                            <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
-                        </Grid>
-                        <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <DockPanel Margin="0,0,0,2">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
+                                    ToolTip="{Binding Resets.CountHelp}" ToolTipService.InitialShowDelay="400"
+                                    Visibility="{Binding Resets.CountText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
+                            <TextBlock Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                       FontWeight="Bold" Foreground="{Binding Resets.Brush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Resets.CountText}" Margin="3,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Resets.Brush}" VerticalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Grid Width="13" Height="13" VerticalAlignment="Center">
+                                <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
+                                           Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
+                                    <Rectangle.OpacityMask>
+                                        <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
+                                    </Rectangle.OpacityMask>
+                                    <Rectangle.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                                <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
+                            </Grid>
+                            <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
                     <Grid>
                         <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource LimitRow}" Focusable="False">
                             <ItemsControl.Style>
@@ -226,6 +237,25 @@
                     </StackPanel>
                     <TextBlock Text="{Binding EmptyText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12"
                                Visibility="{Binding EmptyText, Converter={StaticResource NotNull}}" />
+                    <StackPanel Margin="0,4,0,0" Visibility="{Binding Resets, Converter={StaticResource NotNull}}">
+                        <DockPanel Visibility="{Binding Resets.RowText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BannerButton}" Margin="8,0,0,0"
+                                    Content="{Binding Resets.ButtonText}" IsEnabled="{Binding Resets.ButtonEnabled}"
+                                    Tag="{Binding Id}" Click="OnUseReset"
+                                    Visibility="{Binding Resets.ButtonText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                            <TextBlock DockPanel.Dock="Left" Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}"
+                                       FontSize="11" FontWeight="Bold" Foreground="{Binding Resets.Brush}" Margin="0,0,6,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Resets.RowText}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Gas.Text}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Resets.ResultText}" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Gas.SecondaryText}"
+                                   Visibility="{Binding Resets.ResultText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                        <Button Content="{Binding Resets.FallbackText}" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
+                                Click="OnResetFallback" Tag="{Binding Resets.FallbackUrl}"
+                                Visibility="{Binding Resets.FallbackText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                    </StackPanel>
                     <Button Content="Sign in…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
                             Click="OnSignIn" Tag="{Binding Id}"
                             Visibility="{Binding OffersSignIn, Converter={StaticResource Visible}}" />

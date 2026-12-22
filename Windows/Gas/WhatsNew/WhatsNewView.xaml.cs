@@ -66,10 +66,23 @@ public partial class WhatsNewView : UserControl
 
     public void ApplyTheme(ThemePalette theme) => ThemeResources.Apply(Resources, theme);
 
+    public bool EarlierOpen => EarlierScroll.Visibility == Visibility.Visible;
+
     public void Show(WhatsNewContent content)
     {
         TitleText.Text = content.Title;
         ItemList.ItemsSource = content.Items;
+        EarlierList.ItemsSource = content.History;
+        EarlierPart.Visibility = content.History.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    public void CloseEarlier() => ShowEarlier(false);
+
+    private void ShowEarlier(bool open)
+    {
+        EarlierScroll.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        EarlierChevron.Angle = open ? 90 : 0;
+        if (!open) EarlierScroll.ScrollToTop();
     }
 
     private void Layout()
@@ -81,6 +94,7 @@ public partial class WhatsNewView : UserControl
         GlyphSize = _embedded ? 17 : 20;
         ItemTitleSize = _embedded ? 13 : 14;
         DetailSize = _embedded ? 12 : 13;
+        EarlierPart.Margin = new Thickness(0, _embedded ? 12 : 16, 0, 0);
         Buttons.Margin = new Thickness(0, _embedded ? 14 : 20, 0, 0);
         StarButton.FontSize = _embedded ? 12 : 13;
         DoneButton.FontSize = _embedded ? 13 : 14;
@@ -88,6 +102,8 @@ public partial class WhatsNewView : UserControl
         DoneButton.Padding = _embedded ? new Thickness(12, 3, 12, 4) : new Thickness(12, 5, 12, 6);
         DoneButton.IsDefault = !_embedded;
     }
+
+    private void OnEarlier(object sender, RoutedEventArgs e) => ShowEarlier(!EarlierOpen);
 
     private void OnStar(object sender, RoutedEventArgs e) => StarRequested?.Invoke();
 

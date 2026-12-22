@@ -74,3 +74,18 @@ public sealed record SignInCommand(string Provider) : EngineCommand("signIn")
 {
     protected override void WriteFields(JsonObject json) => json["provider"] = Provider;
 }
+
+public sealed record UseResetCommand(string Provider, string Offer) : EngineCommand("useReset")
+{
+    protected override void WriteFields(JsonObject json)
+    {
+        json["provider"] = Provider;
+        json["confirmed"] = true;
+        json["offer"] = Offer;
+    }
+}
+
+public sealed record ResetsSeenCommand(string Provider) : EngineCommand("resetsSeen")
+{
+    protected override void WriteFields(JsonObject json) => json["provider"] = Provider;
+}

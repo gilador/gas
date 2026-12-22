@@ -31,6 +31,7 @@ public sealed class TrayApp : IDisposable
     private readonly ILoginItemStore _loginItems;
     private readonly SetupTriggers _setupTriggers = new();
     private readonly WhatsNewTracker _whatsNew;
+    private readonly ResetUse _resetUse;
     private WhatsNewWindow? _whatsNewWindow;
     private SettingsWindow? _settingsWindow;
     private SettingsPlace? _settingsPlace;
@@ -54,6 +55,7 @@ public sealed class TrayApp : IDisposable
         Session.Hooks.SignIn = provider => Session.Send(new SignInCommand(provider));
         Session.Hooks.HasFloatingPanel = true;
         _whatsNew = new WhatsNewTracker(Session.Send);
+        _resetUse = new ResetUse(Session.Send, resets => new ResetConfirmation(resets, ThemePalette.For(SystemTheme.Apps)));
 
         _theme = SystemTheme.Apps;
         _settings = new SettingsModel(Session.Send, () => DateTimeOffset.UtcNow, (delay, action) => Schedule(dispatcher, delay, action));
@@ -67,6 +69,7 @@ public sealed class TrayApp : IDisposable
         _popup.Opened += () =>
         {
             Session.Send(new MenuOpenedCommand());
+            if (ResetsSeen.ForOpening(Session.State) is { } seen) Session.Send(seen);
             RenderPopup();
             _popupClock.Start();
         };
@@ -102,6 +105,8 @@ public sealed class TrayApp : IDisposable
     internal WhatsNewWindow? WhatsNewWindow => _whatsNewWindow;
 
     internal EngineClient Engine => _engine;
+
+    internal ResetUse ResetUse => _resetUse;
 
     public void Start() => _engine.Start();
 
@@ -225,6 +230,7 @@ public sealed class TrayApp : IDisposable
         SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
         _popupClock.Stop();
+        _resetUse.Close();
         _engine.Stop(TimeSpan.FromSeconds(2));
         _tray.Dispose();
         _panel.Close();
@@ -269,6 +275,16 @@ public sealed class TrayApp : IDisposable
             _popup.HidePopup();
             OpenReleasePage();
         };
+        view.UseResetRequested += id =>
+        {
+            _popup.HidePopup();
+            _resetUse.Request(Session.State, id);
+        };
+        view.LinkRequested += url =>
+        {
+            _popup.HidePopup();
+            if (ResetsView.IsHttps(url)) OpenLink(url);
+        };
     }
 
     private void OpenReleasePage()
@@ -280,6 +296,7 @@ public sealed class TrayApp : IDisposable
     {
         var state = Session.State;
         if (state is not null) _tray.Update(state.Tray);
+        _resetUse.Accept(state);
         if (_popup.IsVisible) RenderPopup();
         _settings.Accept(state);
         _settingsWindow?.Render();

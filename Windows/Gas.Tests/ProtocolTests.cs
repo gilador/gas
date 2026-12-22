@@ -202,6 +202,8 @@ public class ProtocolTests
         { "inbound/update-check.json", new UpdateCommand(UpdateCommand.Check) },
         { "inbound/update-install.json", new UpdateCommand(UpdateCommand.Install) },
         { "inbound/update-later.json", new UpdateCommand(UpdateCommand.Later) },
+        { "inbound/useReset.json", new UseResetCommand("openai", "5B0C6C5E-6F0B-4B59-9E43-0C1B7C1F2D3A") },
+        { "inbound/resetsSeen.json", new ResetsSeenCommand("openai") },
     };
 
     [Fact]

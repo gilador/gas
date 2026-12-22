@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Gas.Protocol;
 
@@ -112,6 +113,27 @@ public sealed record ProviderState
     public string? LowFuelText { get; init; }
     public ProviderAlert? Alert { get; init; }
     public string HelpText { get; init; } = "";
+    public ResetsState? Resets { get; init; }
+}
+
+public sealed record ResetsState
+{
+    public string CountText { get; init; } = "";
+    public string CountHelp { get; init; } = "";
+    public string? RowText { get; init; }
+    public bool IsNew { get; init; }
+    public bool CanUse { get; init; }
+    public bool Working { get; init; }
+    public string? Offer { get; init; }
+    public string? ResultText { get; init; }
+    [JsonPropertyName("fallbackURL")]
+    public string? FallbackUrl { get; init; }
+    public string? FallbackText { get; init; }
+    public string UseText { get; init; } = "";
+    public string CheckingText { get; init; } = "";
+    public string ConfirmTitle { get; init; } = "";
+    public string ConfirmDetail { get; init; } = "";
+    public string CancelText { get; init; } = "";
 }
 
 public sealed record ProviderStatus
@@ -154,6 +176,9 @@ public sealed record PanelState
     public IReadOnlyList<string> DoubleBarLimitIds { get; init; } = [];
     public string? MinimizedText { get; init; }
     public bool MinimizedLowFuel { get; init; }
+    public string? ResetsText { get; init; }
+    public string? ResetsHelp { get; init; }
+    public bool ResetsNew { get; init; }
 }
 
 public sealed record ProviderAlert
@@ -227,6 +252,13 @@ public sealed record WhatsNewState
     public bool Unseen { get; init; }
     public string Title { get; init; } = "";
     public int Revision { get; init; }
+    public IReadOnlyList<WhatsNewItem> Items { get; init; } = [];
+    public IReadOnlyList<WhatsNewRelease> History { get; init; } = [];
+}
+
+public sealed record WhatsNewRelease
+{
+    public string Version { get; init; } = "";
     public IReadOnlyList<WhatsNewItem> Items { get; init; } = [];
 }
 
