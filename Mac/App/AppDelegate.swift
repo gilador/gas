@@ -12,7 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let criticalAlert = CriticalAlertPresenter()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: ["showDesktopPanel": true])
+        // macOS waits 1.5 s before a tooltip; this is the system's own setting, in milliseconds.
+        UserDefaults.standard.register(defaults: ["showDesktopPanel": true, "NSInitialToolTipDelay": 500])
         let viewModel = UsageViewModel()
         self.viewModel = viewModel
         SetupTraceStore.shared.load(from: StorageLocation.containerURL(appGroupID: UsageViewModel.appGroupID)
