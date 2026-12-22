@@ -228,6 +228,8 @@ final class UsageViewModel: ObservableObject {
                 try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000))
             }
         }
+        // A refresh that began during the wait may not be a manual one for this provider.
+        while let inFlight { await inFlight.value }
         await refresh(manual: true)
     }
 
