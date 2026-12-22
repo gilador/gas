@@ -17,6 +17,12 @@ struct OpenAIUsageResponse: Decodable, Sendable {
         enum CodingKeys: String, CodingKey {
             case availableCount = "available_count"
         }
+
+        // An extra field must never fail the decode of the limits.
+        init(from decoder: Decoder) {
+            let container = try? decoder.container(keyedBy: CodingKeys.self)
+            availableCount = try? container?.decode(Int.self, forKey: .availableCount)
+        }
     }
 
     struct RateLimit: Decodable, Sendable {
