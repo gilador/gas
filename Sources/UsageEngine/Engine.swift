@@ -86,6 +86,7 @@ public actor Engine {
     private var wasConnected = true
     private var recoveryPending: [ProviderID]?
     private var recovering: Set<ProviderID> = []
+    private var launchRetryAt: Date?
     private var alerts: [ProviderID: ActiveAlert] = [:]
     private var alertsEndAt: Date?
     private var lastStateAt: Date?
@@ -163,7 +164,8 @@ public actor Engine {
         UpdateFolder.empty(Self.updatesFolder(settings))
         scheduleTimer()
         emitState()
-        let first = startRefresh(manual: false)
+        launchRetryAt = UsageRefresher.launchRetryDate(board, providers: enabledProviders, now: now)
+        let first = startRefresh(manual: true)
         if !settings.bool(SettingKey.setupShown) { launch(.firstRun(first)) }
         if resets.demo != nil {
             followResets {
@@ -231,6 +233,7 @@ public actor Engine {
             changed = true
         }
         resetRefreshStep(now: now)
+        launchRetryStep(now: now)
         if now >= nextTick {
             nextTick = now.addingTimeInterval(tickInterval)
             startRefresh(manual: false)
@@ -340,6 +343,12 @@ public actor Engine {
         guard let next = UsageRefresher.nextRefreshDate(board, providers: enabledProviders, now: now, manual: true),
               next > now else { return nil }
         return next
+    }
+
+    private func launchRetryStep(now: Date) {
+        guard let due = launchRetryAt, now >= due, inFlight == nil else { return }
+        launchRetryAt = nil
+        startRefresh(manual: true)
     }
 
     // MARK: network recovery

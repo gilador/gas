@@ -81,6 +81,15 @@ public enum UsageRefresher {
         providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual, urgent: urgent) }.min()
     }
 
+    /// A start refreshes at once as a manual refresh; this is when to do it again for the providers still inside that floor, if any.
+    public static func launchRetryDate(_ board: UsageBoard, providers: [any UsageProvider], now: Date = Date()) -> Date? {
+        providers.compactMap { provider in
+            let next = nextRequestDate(board, provider: provider, now: now, manual: true)
+            // A longer wait is a rate limit, which the regular ticks handle.
+            return next > now && next <= now.addingTimeInterval(provider.manualMinimumInterval) ? next : nil
+        }.max()
+    }
+
     private static func accountChanged(_ provider: any UsageProvider, since board: UsageBoard) -> Bool {
         guard let limited = board.rateLimitedCredential(for: provider.id),
               let current = provider.credentialFingerprint() else { return false }

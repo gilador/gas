@@ -100,14 +100,23 @@ final class UsageViewModel: ObservableObject {
     }
 
     func start() {
+        let retry = UsageRefresher.launchRetryDate(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) })
         Task {
-            await refresh()
+            await refresh(manual: true)
             #if DEBUG
             raiseDebugLowFuel()
             resets.announceDemo()
             #endif
+            if let retry { await refreshAtLaunchRetry(retry) }
         }
         scheduleTimer()
+    }
+
+    private func refreshAtLaunchRetry(_ date: Date) async {
+        let wait = date.timeIntervalSinceNow
+        if wait > 0 { try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000)) }
+        if let inFlight { await inFlight.value }
+        await refresh(manual: true)
     }
 
     private func scheduleTimer() {

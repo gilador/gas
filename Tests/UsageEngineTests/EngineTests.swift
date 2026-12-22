@@ -117,6 +117,39 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
     }
 
+    func testAStartCountsAsAManualRefresh() async {
+        let clock = TestClock()
+        let claude = provider(.claude, clock)
+        let harness = EngineHarness(providers: [claude], clock: clock)
+        await harness.start()
+        clock.advance(120)
+        let restarted = EngineHarness(providers: [claude], clock: clock, folder: harness.folder)
+        await restarted.start()
+        XCTAssertEqual(claude.fetches, 2)
+        let nextTick = await restarted.engine.nextTick
+        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
+    }
+
+    func testAStartInsideTheDebounceRefreshesOnceWhenItEnds() async {
+        let clock = TestClock()
+        let claude = provider(.claude, clock)
+        let harness = EngineHarness(providers: [claude], clock: clock)
+        await harness.start()
+        clock.advance(20)
+        let restarted = EngineHarness(providers: [claude], clock: clock, folder: harness.folder)
+        await restarted.start()
+        await restarted.advance(39)
+        XCTAssertEqual(claude.fetches, 1)
+        await restarted.advance(1)
+        XCTAssertEqual(claude.fetches, 2)
+        let nextTick = await restarted.engine.nextTick
+        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
+        await restarted.advance(299)
+        XCTAssertEqual(claude.fetches, 2)
+        await restarted.advance(1)
+        XCTAssertEqual(claude.fetches, 3)
+    }
+
     func testAThresholdAlertsOncePerWindowAcrossRestarts() async {
         let clock = TestClock()
         var reset = clock.now.addingTimeInterval(3600)
