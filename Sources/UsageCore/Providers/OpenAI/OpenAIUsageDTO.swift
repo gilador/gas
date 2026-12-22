@@ -11,6 +11,13 @@ struct OpenAIUsageResponse: Decodable, Sendable {
         case resetCredits = "rate_limit_reset_credits"
     }
 
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        rateLimit = try container.decodeIfPresent(RateLimit.self, forKey: .rateLimit)
+        accountID = try? container.decode(String.self, forKey: .accountID)
+        resetCredits = try container.decodeIfPresent(ResetCredits.self, forKey: .resetCredits)
+    }
+
     struct ResetCredits: Decodable, Sendable {
         let availableCount: Int?
 

@@ -53,6 +53,17 @@ final class ResetSummaryTests: XCTestCase {
         }
     }
 
+    func testWrongTypeInAccountIDKeepsLimitsAndCount() async throws {
+        let limits = #""rate_limit":{"primary_window":{"used_percent":32,"limit_window_seconds":18000}}"#
+        let credits = #""rate_limit_reset_credits":{"available_count":2}"#
+        for accountID in ["5", "{}"] {
+            let snapshot = try await fetch(Data("{\(limits),\(credits),\"account_id\":\(accountID)}".utf8))
+            XCTAssertEqual(snapshot.status, .ok, accountID)
+            XCTAssertEqual(snapshot.limits.map(\.id), ["session"], accountID)
+            XCTAssertEqual(snapshot.resets, ResetSummary(available: 2, items: [], accountTag: nil), accountID)
+        }
+    }
+
     func testNegativeCountHasNoSummary() async throws {
         let snapshot = try await fetch(Data(#"{"rate_limit_reset_credits":{"available_count":-1}}"#.utf8))
         XCTAssertEqual(snapshot.status, .ok)
