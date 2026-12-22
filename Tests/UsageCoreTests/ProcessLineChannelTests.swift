@@ -109,6 +109,59 @@ final class ProcessLineChannelTests: XCTestCase {
         XCTAssertTrue(isGone(pid))
     }
 
+    private func temporaryFile() -> URL {
+        FileManager.default.temporaryDirectory.appendingPathComponent("line-channel-\(UUID().uuidString)")
+    }
+
+    private func text(_ file: URL) -> String? { try? String(contentsOf: file, encoding: .utf8) }
+
+    func testCloseLetsAChildFinishItsWork() async {
+        let file = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let child = channel(#"trap 'echo terminated > "$FILE"; exit' TERM; echo ready; while read -r line; do :; done; sleep 0.1; echo saved > "$FILE""#,
+                            environment: ["FILE": file.path])
+        _ = await child.nextLine(before: soon())
+        await child.close()
+        XCTAssertEqual(text(file), "saved\n")
+    }
+
+    func testAChildCanStillWriteItsOutputWhileItFinishes() async {
+        let file = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let child = channel(#"echo ready; while read -r line; do :; done; head -c 300000 /dev/zero && echo saved > "$FILE""#,
+                            environment: ["FILE": file.path, "PATH": "/usr/bin:/bin"])
+        _ = await child.nextLine(before: soon())
+        await child.close()
+        XCTAssertEqual(text(file), "saved\n")
+    }
+
+    func testAChildThatStaysIsTerminatedAfterTheGrace() async throws {
+        let file = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: file) }
+        let child = channel(#"trap 'echo terminated > "$FILE"; exit' TERM; echo $$; while :; do sleep 0.02; done"#,
+                            environment: ["FILE": file.path, "PATH": "/usr/bin:/bin"])
+        let pid = try await childID(child)
+        let started = Date()
+        await child.close()
+        let waited = Date().timeIntervalSince(started)
+        XCTAssertGreaterThan(waited, 0.4)
+        XCTAssertLessThan(waited, 3)
+        XCTAssertTrue(isGone(pid))
+        XCTAssertEqual(text(file), "terminated\n")
+    }
+
+    func testEveryCloseReturnsOnce() async throws {
+        for script in ["echo ready; read -r line", "echo ready; exec sleep 30"] {
+            let child = channel(script, environment: ["PATH": "/usr/bin:/bin"])
+            _ = await child.nextLine(before: soon())
+            await withTaskGroup(of: Void.self) { group in
+                for _ in 0..<4 { group.addTask { await child.close() } }
+            }
+            await child.close()
+            try await Task.sleep(nanoseconds: 600_000_000)
+        }
+    }
+
     func testCloseWakesAWaitingRead() async throws {
         let child = channel("echo $$; exec sleep 30")
         _ = try await childID(child)
@@ -173,7 +226,7 @@ final class ProcessLineChannelTests: XCTestCase {
         await warmUp.close()
         let before = openFiles()
         for _ in 0..<20 {
-            let child = channel("exec sleep 30")
+            let child = channel("read -r line")
             await child.close()
         }
         for _ in 0..<50 where openFiles() > before + 5 { try? await Task.sleep(nanoseconds: 20_000_000) }

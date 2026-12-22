@@ -4,6 +4,7 @@ import Foundation
 public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     enum Failure: Error { case closed }
 
+    private static let exitGrace: TimeInterval = 0.5
     private static let killGrace: TimeInterval = 0.5
 
     private let queue = DispatchQueue(label: "gas.process-line-channel")
@@ -12,6 +13,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
     private var input: FileHandle?
     private var source: DispatchSourceRead?
     private var running = false
+    private var closing = false
     private var closers: [CheckedContinuation<Void, Never>] = []
 
     public init(executable: URL, arguments: [String], environment: [String: String]) {
@@ -68,13 +70,18 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
                 try? self.input?.close()
                 self.input = nil
                 self.inbox.close()
-                self.endOutput()
                 guard self.running else {
+                    self.endOutput()
                     continuation.resume()
                     return
                 }
                 self.closers.append(continuation)
-                Self.end(self.process)
+                guard !self.closing else { return }
+                self.closing = true
+                // The CLI may still be writing its own files, such as a renewed sign-in.
+                self.queue.asyncAfter(deadline: .now() + Self.exitGrace) {
+                    if self.running { Self.end(self.process) }
+                }
             }
         }
     }
@@ -88,6 +95,7 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
 
     private func childExited() {
         running = false
+        if closing { endOutput() }
         closers.forEach { $0.resume() }
         closers = []
     }
@@ -119,7 +127,8 @@ public final class ProcessLineChannel: LineChannel, @unchecked Sendable {
         let count = read(descriptor, &buffer, buffer.count)
         if count < 0, errno == EINTR { return }
         guard count > 0 else { return endOutput() }
-        if !inbox.receive(Data(buffer.prefix(count))) { endOutput() }
+        // While it closes, the output is read and dropped: a closed pipe would end the child early.
+        if !inbox.receive(Data(buffer.prefix(count))), !closing { endOutput() }
     }
 
     private func endOutput() {
