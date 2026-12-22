@@ -86,11 +86,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.noticeDialog.show(.reset(notice))
         }
         #if DEBUG
+        let sample = DialogNotice.critical("Claude · Session is at 92%.\nCodex · Weekly is at 88%.")
         if ProcessInfo.processInfo.environment["GAS_DEBUG_CRITICAL"] != nil {
             Task {
                 try? await Task.sleep(for: .seconds(2))
-                noticeDialog.show(.critical("Claude · Session is at 92%.\nCodex · Weekly is at 88%."))
+                noticeDialog.show(sample)
             }
+        }
+        _ = NotificationCenter.default.addObserver(forName: .debugCriticalNotice, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.noticeDialog.show(sample) }
         }
         #endif
         applyPanelVisibility()
@@ -108,3 +112,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 }
+
+#if DEBUG
+extension Notification.Name {
+    static let debugCriticalNotice = Notification.Name("gas.debug.criticalNotice")
+}
+#endif

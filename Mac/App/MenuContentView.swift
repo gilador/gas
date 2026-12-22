@@ -128,6 +128,11 @@ struct MenuContentView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Demo: add a reset")
+                Button { NotificationCenter.default.post(name: .debugCriticalNotice, object: nil) } label: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+                .buttonStyle(.plain)
+                .help("Demo: critical limit dialog")
             }
             #endif
 
