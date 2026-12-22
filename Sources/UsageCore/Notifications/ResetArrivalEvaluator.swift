@@ -12,11 +12,11 @@ public struct ResetArrival: Equatable, Sendable {
     }
 }
 
-/// One arrival each time a provider's reset count goes up; the first count seen is silent.
+/// One arrival each time an account's reset count goes up; the first count seen is silent.
 public enum ResetArrivalEvaluator {
     public static func evaluate(_ snapshot: UsageSnapshot, state: inout NotificationState) -> ResetArrival? {
         guard let resets = snapshot.resets else { return nil }
-        let key = "\(snapshot.provider.rawValue)#resets"
+        let key = "\(snapshot.provider.rawValue)#resets" + (resets.accountTag.map { "#\($0)" } ?? "")
         let count = Double(resets.available)
         let seen = state.fired.updateValue(count, forKey: key)
         guard let seen, count > seen else { return nil }

@@ -73,6 +73,35 @@ final class ResetArrivalEvaluatorTests: XCTestCase {
                        ResetArrival(provider: .openai, kind: "first", expiresAt: nil))
     }
 
+    private func arrives(_ available: Int, account: String?, _ state: inout NotificationState) -> Bool {
+        let summary = ResetSummary(available: available, items: [], accountTag: account)
+        let reading = UsageSnapshot(provider: .openai, fetchedAt: Date(timeIntervalSince1970: 0), limits: [],
+                                    status: .ok, resets: summary)
+        return ResetArrivalEvaluator.evaluate(reading, state: &state) != nil
+    }
+
+    func testAnotherAccountIsAFirstSight() {
+        var state = NotificationState()
+        XCTAssertFalse(arrives(1, account: "a", &state))
+        XCTAssertFalse(arrives(3, account: "b", &state))
+        XCTAssertEqual(state.fired["openai#resets#a"], 1)
+        XCTAssertEqual(state.fired["openai#resets#b"], 3)
+    }
+
+    func testSwitchingBackComparesAgainstThatAccount() {
+        var state = NotificationState()
+        XCTAssertFalse(arrives(1, account: "a", &state))
+        XCTAssertFalse(arrives(3, account: "b", &state))
+        XCTAssertTrue(arrives(2, account: "a", &state))
+        XCTAssertFalse(arrives(2, account: "a", &state))
+    }
+
+    func testSnapshotWithoutATagUsesTheProviderKey() {
+        var state = NotificationState()
+        XCTAssertFalse(arrives(1, account: nil, &state))
+        XCTAssertEqual(state.fired, ["openai#resets": 1])
+    }
+
     func testStateSurvivesEncodeAndDecode() throws {
         var state = NotificationState()
         XCTAssertFalse(arrives(1, &state))
