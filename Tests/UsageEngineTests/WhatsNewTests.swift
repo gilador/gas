@@ -25,7 +25,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
-            WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and use one from the menu.")
+            WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one.")
         ])
     }
 

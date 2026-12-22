@@ -39,7 +39,7 @@ public enum WhatsNewNotes {
 
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and use one from the menu.")
+            WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one.")
         ],
         history: [
             .init(version: "1.0.42", items: [

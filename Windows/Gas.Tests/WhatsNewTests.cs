@@ -30,7 +30,7 @@ public class WhatsNewTests
         Assert.Equal(6, whatsNew.Revision);
         Assert.Equal(["resets"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Never miss a reset", whatsNew.Items[0].Title);
-        Assert.Equal("See your limit resets on the panel, hear when a new one lands, and use one from the menu.", whatsNew.Items[0].Detail);
+        Assert.Equal("See your limit resets on the panel, hear when a new one lands, and click the count to use one.", whatsNew.Items[0].Detail);
         Assert.Equal(["1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
         Assert.Equal(["fixes"], whatsNew.History[0].Items.Select(item => item.Icon));
         Assert.Equal("Bug fixes", whatsNew.History[0].Items[0].Title);

@@ -256,7 +256,7 @@
     ],
     "items" : [
       {
-        "detail" : "See your limit resets on the panel, hear when a new one lands, and use one from the menu.",
+        "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
         "icon" : "resets",
         "title" : "Never miss a reset"
       }
