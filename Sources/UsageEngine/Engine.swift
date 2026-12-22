@@ -86,7 +86,7 @@ public actor Engine {
     private var wasConnected = true
     private var recoveryPending: [ProviderID]?
     private var recovering: Set<ProviderID> = []
-    private var launchRetryAt: Date?
+    private var launchRetries: [ProviderID: Date] = [:]
     private var alerts: [ProviderID: ActiveAlert] = [:]
     private var alertsEndAt: Date?
     private var lastStateAt: Date?
@@ -164,7 +164,7 @@ public actor Engine {
         UpdateFolder.empty(Self.updatesFolder(settings))
         scheduleTimer()
         emitState()
-        launchRetryAt = UsageRefresher.launchRetryDate(board, providers: enabledProviders, now: now)
+        launchRetries = UsageRefresher.launchRetries(board, providers: enabledProviders, now: now)
         let first = startRefresh(manual: true)
         if !settings.bool(SettingKey.setupShown) { launch(.firstRun(first)) }
         if resets.demo != nil {
@@ -272,18 +272,18 @@ public actor Engine {
     // MARK: refresh
 
     @discardableResult
-    private func startRefresh(manual: Bool) -> Task<Void, Never> {
+    private func startRefresh(manual: Bool, retrying: Set<ProviderID> = []) -> Task<Void, Never> {
         if let inFlight { return inFlight }
-        let task = Task { await self.performRefresh(manual: manual) }
+        let task = Task { await self.performRefresh(manual: manual, retrying: retrying) }
         inFlight = task
         emitState()
         return task
     }
 
-    private func performRefresh(manual: Bool) async {
+    private func performRefresh(manual: Bool, retrying: Set<ProviderID>) async {
         let previous = board
         let updated = await UsageRefresher.refresh(board, providers: enabledProviders, now: now,
-                                                   manual: manual, urgent: activeUrgent)
+                                                   manual: manual, urgent: activeUrgent, retrying: retrying)
         board = updated
         saveBoard()
         let now = self.now
@@ -300,7 +300,7 @@ public actor Engine {
         receiveResets(updated.freshSnapshots(since: previous))
         let wasUrgent = !urgent.isEmpty
         updateUrgent(now: now)
-        if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+        if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
         inFlight = nil
         emitState()
     }
@@ -346,9 +346,10 @@ public actor Engine {
     }
 
     private func launchRetryStep(now: Date) {
-        guard let due = launchRetryAt, now >= due, inFlight == nil else { return }
-        launchRetryAt = nil
-        startRefresh(manual: true)
+        let due = Set(launchRetries.filter { $0.value <= now }.keys)
+        guard !due.isEmpty, inFlight == nil else { return }
+        launchRetries = launchRetries.filter { !due.contains($0.key) }
+        startRefresh(manual: false, retrying: due)
     }
 
     // MARK: network recovery

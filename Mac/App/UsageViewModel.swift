@@ -100,23 +100,29 @@ final class UsageViewModel: ObservableObject {
     }
 
     func start() {
-        let retry = UsageRefresher.launchRetryDate(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) })
+        let retries = UsageRefresher.launchRetries(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) })
         Task {
             await refresh(manual: true)
             #if DEBUG
             raiseDebugLowFuel()
             resets.announceDemo()
             #endif
-            if let retry { await refreshAtLaunchRetry(retry) }
+            await refreshAtLaunchRetries(retries)
         }
         scheduleTimer()
     }
 
-    private func refreshAtLaunchRetry(_ date: Date) async {
-        let wait = date.timeIntervalSinceNow
-        if wait > 0 { try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000)) }
-        if let inFlight { await inFlight.value }
-        await refresh(manual: true)
+    private func refreshAtLaunchRetries(_ retries: [ProviderID: Date]) async {
+        var waiting = retries
+        while let next = waiting.values.min() {
+            let wait = next.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000)) }
+            while let inFlight { await inFlight.value }
+            let now = Date()
+            let due = Set(waiting.filter { $0.value <= now }.keys)
+            waiting = waiting.filter { !due.contains($0.key) }
+            if !due.isEmpty { await refresh(retrying: due) }
+        }
     }
 
     private func scheduleTimer() {
@@ -225,12 +231,12 @@ final class UsageViewModel: ObservableObject {
         await refresh(manual: true)
     }
 
-    func refresh(manual: Bool = false) async {
+    func refresh(manual: Bool = false, retrying: Set<ProviderID> = []) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
             let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
-                                                       manual: manual, urgent: activeUrgent)
+                                                       manual: manual, urgent: activeUrgent, retrying: retrying)
             board = updated
             AnalyticsService.shared.record(updated, since: previous)
             try? store.save(updated)
@@ -251,7 +257,7 @@ final class UsageViewModel: ObservableObject {
             WidgetCenter.shared.reloadAllTimelines()
             let wasUrgent = !urgent.isEmpty
             updateUrgent(now: now)
-            if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+            if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
             inFlight = nil
         }
         inFlight = task

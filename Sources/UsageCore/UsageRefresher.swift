@@ -1,14 +1,16 @@
 import Foundation
 
 public enum UsageRefresher {
+    /// `retrying` names the providers whose launch retry is due: manual for them, automatic for the others.
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
                                now: Date = Date(), manual: Bool = false,
-                               urgent: Set<ProviderID> = []) async -> UsageBoard {
+                               urgent: Set<ProviderID> = [], retrying: Set<ProviderID> = []) async -> UsageBoard {
         let dueProviders = providers.filter { provider in
             if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
                 return accountChanged(provider, since: board)
             }
-            return nextRequestDate(board, provider: provider, now: now, manual: manual, urgent: urgent) <= now
+            return nextRequestDate(board, provider: provider, now: now, manual: manual || retrying.contains(provider.id),
+                                   urgent: urgent) <= now
         }
 
         let fetched = await withTaskGroup(of: FetchOutcome.self, returning: [FetchOutcome].self) { group in
@@ -81,13 +83,15 @@ public enum UsageRefresher {
         providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual, urgent: urgent) }.min()
     }
 
-    /// A start refreshes at once as a manual refresh; this is when to do it again for the providers still inside that floor, if any.
-    public static func launchRetryDate(_ board: UsageBoard, providers: [any UsageProvider], now: Date = Date()) -> Date? {
-        providers.compactMap { provider in
+    /// A start refreshes at once as a manual refresh; this is when to do it again for each provider still inside that floor.
+    public static func launchRetries(_ board: UsageBoard, providers: [any UsageProvider], now: Date = Date()) -> [ProviderID: Date] {
+        var retries: [ProviderID: Date] = [:]
+        for provider in providers {
             let next = nextRequestDate(board, provider: provider, now: now, manual: true)
             // A longer wait is a rate limit, which the regular ticks handle.
-            return next > now && next <= now.addingTimeInterval(provider.manualMinimumInterval) ? next : nil
-        }.max()
+            if next > now, next <= now.addingTimeInterval(provider.manualMinimumInterval) { retries[provider.id] = next }
+        }
+        return retries
     }
 
     private static func accountChanged(_ provider: any UsageProvider, since board: UsageBoard) -> Bool {

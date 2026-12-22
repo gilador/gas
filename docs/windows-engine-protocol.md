@@ -31,7 +31,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 
 - One JSON object per line, UTF-8, ending in `\n`. Every object has a `type`.
 - The first line from the engine is `hello`. The UI checks `protocol`; a different number means the UI must not use this engine.
-- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the 60 s debounce applies instead of the request floor, and a provider still inside it is refreshed once more when it ends.
+- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce applies instead of the request floor (60 s; 270 s for `xai`). Each provider still inside its own debounce is refreshed once when that one ends, without waiting for the others.
 - The engine sends `state` after every change, after every command it understood, and at least once a minute.
 - A line the engine cannot read, or a `type` it does not know, is ignored. Extra fields are ignored.
 - The engine exits when its stdin closes or on `quit`. Close stdin to stop it.
