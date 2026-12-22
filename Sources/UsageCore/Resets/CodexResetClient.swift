@@ -23,10 +23,12 @@ public struct CodexResetClient: Sendable {
         self.appVersion = appVersion
     }
 
-    public func details(timeout: TimeInterval) async -> [ResetItem]? {
+    public func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]? {
         let account = await readAccount(before: now().addingTimeInterval(timeout))
         await channel.close()
-        return account?.rateLimitResetCredits?.credits?
+        guard let account, let accountID = account.accountId,
+              ResetSummary.accountTag(for: accountID) == expectedAccountTag else { return nil }
+        return account.rateLimitResetCredits?.credits?
             .filter { $0.status == "available" }
             .map { credit in
                 ResetItem(kind: credit.resetType.flatMap { Self.kinds[$0] ?? nil },

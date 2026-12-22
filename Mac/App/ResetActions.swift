@@ -61,9 +61,9 @@ final class ResetActions: ObservableObject {
         guard confirms(provider),
               let snapshot = viewModel?.visibleSnapshots.first(where: { $0.provider == provider }) else { return }
         Task {
-            guard let outcome = await center.use(snapshot) else { return }
-            if outcome.usedReset && !Self.isDemo { AnalyticsService.shared.recordResetUsed() }
-            if outcome.needsRefresh { await viewModel?.refreshAfterReset(provider) }
+            guard let use = await center.use(snapshot) else { return }
+            if use.outcome.usedReset && !Self.isDemo { AnalyticsService.shared.recordResetUsed() }
+            if use.needsRefresh { await viewModel?.refreshAfterReset(provider) }
         }
     }
 
@@ -87,7 +87,9 @@ final class ResetActions: ObservableObject {
     private nonisolated static func codexClient(_ provider: ProviderID) async -> (any ResetClient)? {
         guard provider == .openai, let executable = await CLITool.codex.locate() else { return nil }
         let channel = ProcessLineChannel(executable: executable, arguments: ["app-server"],
-                                         environment: ProcessInfo.processInfo.environment)
+                                         environment: CLIEnvironment.forExecutable(
+                                             executable, resolved: executable.resolvingSymlinksInPath(),
+                                             from: ProcessInfo.processInfo.environment))
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
         return CodexResetClient(channel: channel, now: { Date() }, appVersion: version)
     }
@@ -121,7 +123,7 @@ private final class ResetDemo: ResetClient, @unchecked Sendable {
                              resets: ResetSummary(available: available, items: items, accountTag: "demo"))
     }
 
-    func details(timeout: TimeInterval) async -> [ResetItem]? { nil }
+    func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]? { nil }
 
     func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome {
         try? await Task.sleep(nanoseconds: 2_000_000_000)

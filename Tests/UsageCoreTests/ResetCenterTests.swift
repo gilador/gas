@@ -5,7 +5,7 @@ private final class FakeCLI: @unchecked Sendable {
     private let lock = NSLock()
     private var date = Date(timeIntervalSince1970: 1_800_000_000)
     private var consumed: [(key: UUID, tag: String)] = []
-    private var reads = 0
+    private var readTags: [String] = []
     private var made = 0
     private var outcomes: [ResetOutcome] = []
     private var detailsAnswer: [ResetItem]?
@@ -16,7 +16,8 @@ private final class FakeCLI: @unchecked Sendable {
     var now: Date { lock.withLock { date } }
     var keys: [UUID] { lock.withLock { consumed.map(\.key) } }
     var tags: [String] { lock.withLock { consumed.map(\.tag) } }
-    var readCount: Int { lock.withLock { reads } }
+    var readCount: Int { detailTags.count }
+    var detailTags: [String] { lock.withLock { readTags } }
     var madeCount: Int { lock.withLock { made } }
 
     func advance(_ seconds: TimeInterval) { lock.withLock { date += seconds } }
@@ -58,8 +59,8 @@ private final class FakeCLI: @unchecked Sendable {
     private struct Client: ResetClient {
         let cli: FakeCLI
 
-        func details(timeout: TimeInterval) async -> [ResetItem]? {
-            cli.lock.withLock { cli.reads += 1 }
+        func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]? {
+            cli.lock.withLock { cli.readTags.append(expectedAccountTag) }
             await cli.pass()
             return cli.lock.withLock { cli.detailsAnswer }
         }
@@ -146,7 +147,7 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertNil(second)
         cli.release()
         let outcome = await first.value
-        XCTAssertEqual(outcome, .reset)
+        XCTAssertEqual(outcome, ResetUse(outcome: .reset, needsRefresh: true))
         XCTAssertEqual(cli.keys.count, 1)
         XCTAssertEqual(cli.tags, ["a"])
         let third = await center.use(reading)
@@ -192,7 +193,7 @@ final class ResetCenterTests: XCTestCase {
         cli.uninstall()
         let reading = fresh(1)
         let outcome = await center.use(reading)
-        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(outcome, ResetUse(outcome: .failed, needsRefresh: false))
         XCTAssertNil(store.pendingAvailable(.openai))
         XCTAssertEqual(center.state(for: reading).result?.pageURL, ResetText.codexUsagePage)
     }
@@ -204,14 +205,51 @@ final class ResetCenterTests: XCTestCase {
         center = makeCenter(ResetAttemptStore(fileURL: file.appendingPathComponent("attempts.json")))
         let reading = fresh(1)
         let outcome = await center.use(reading)
-        XCTAssertEqual(outcome, .failed)
+        XCTAssertEqual(outcome, ResetUse(outcome: .failed, needsRefresh: false))
+        XCTAssertEqual(button(reading), .ready)
         XCTAssertEqual(cli.madeCount, 0)
         XCTAssertEqual(center.state(for: reading).result, ResetText.result(.failed, for: .openai))
     }
 
-    func testWhatFollowsEachOutcome() {
+    func testOnlyAnAnswerThatChangedNothingFreesTheButtonAtOnce() async {
+        let expected: [(ResetOutcome, refresh: Bool)] = [(.reset, true), (.alreadyRedeemed, true), (.nothingToReset, false),
+                                                         (.noCredit, true), (.failed, false), (.unconfirmed, true)]
+        for (outcome, refresh) in expected {
+            cli.answer(outcome)
+            let reading = fresh(1)
+            let use = await center.use(reading)
+            XCTAssertEqual(use, ResetUse(outcome: outcome, needsRefresh: refresh))
+            XCTAssertEqual(button(reading), refresh ? .checking : .ready, "\(outcome)")
+            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai))
+        }
+    }
+
+    func testAFreedButtonSendsANewKey() async {
+        cli.answer(.nothingToReset, .reset)
+        let reading = fresh(1)
+        _ = await center.use(reading)
+        _ = await center.use(reading)
+        XCTAssertEqual(Set(cli.keys).count, 2)
+    }
+
+    func testAFailureWithAnEarlierKeyLetsTheFreshCountDecide() async {
+        for (after, verdict) in [(0, ResetOutcome.reset), (1, .failed)] {
+            let store = ResetAttemptStore(fileURL: nil)
+            _ = store.begin(.openai, available: 1)
+            center = makeCenter(store)
+            cli.answer(.failed)
+            let reading = fresh(1)
+            let use = await center.use(reading)
+            XCTAssertEqual(use, ResetUse(outcome: .failed, needsRefresh: true))
+            XCTAssertEqual(button(reading), .checking)
+            XCTAssertEqual(store.pendingAvailable(.openai), 1)
+            XCTAssertEqual(center.state(for: fresh(after)).result, ResetText.result(verdict, for: .openai))
+            XCTAssertEqual(store.pendingAvailable(.openai), after == 0 ? nil : 1)
+        }
+    }
+
+    func testOutcomesThatUsedAReset() {
         let all: [ResetOutcome] = [.reset, .alreadyRedeemed, .nothingToReset, .noCredit, .unconfirmed, .failed]
-        XCTAssertEqual(all.filter(\.needsRefresh), [.reset, .alreadyRedeemed, .noCredit, .unconfirmed])
         XCTAssertEqual(all.filter(\.usedReset), [.reset, .alreadyRedeemed])
     }
 
@@ -315,7 +353,7 @@ final class ResetCenterTests: XCTestCase {
         let other = fresh(1, tag: "b")
         XCTAssertEqual(center.state(for: other).rowText, "1 reset available")
         await center.readDetails(for: other)
-        XCTAssertEqual(cli.readCount, 2)
+        XCTAssertEqual(cli.detailTags, ["a", "b"])
     }
 
     func testAFailedReadWaitsTenMinutes() async {
@@ -333,6 +371,7 @@ final class ResetCenterTests: XCTestCase {
         await center.readDetails(for: fresh(nil))
         await center.readDetails(for: snapshot(1, status: .stale(reason: "offline")))
         await center.readDetails(for: snapshot(1, provider: .claude))
+        await center.readDetails(for: snapshot(1, tag: nil))
         await center.readDetails(for: snapshot(1, items: items(4)))
         XCTAssertEqual(cli.madeCount, 0)
     }

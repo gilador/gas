@@ -2,22 +2,25 @@ import Foundation
 
 /// One use is one whole conversation with the provider's CLI.
 public protocol ResetClient: Sendable {
-    func details(timeout: TimeInterval) async -> [ResetItem]?
+    func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]?
     func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome
 }
 
 extension CodexResetClient: ResetClient {}
 
 extension ResetOutcome {
-    /// Whether the usage numbers may have changed, so the caller refreshes them.
-    public var needsRefresh: Bool {
-        switch self {
-        case .reset, .alreadyRedeemed, .noCredit, .unconfirmed: return true
-        case .nothingToReset, .failed: return false
-        }
-    }
-
     public var usedReset: Bool { self == .reset || self == .alreadyRedeemed }
+}
+
+/// How one attempt ended, and whether the caller has to refresh the usage data now.
+public struct ResetUse: Equatable, Sendable {
+    public let outcome: ResetOutcome
+    public let needsRefresh: Bool
+
+    public init(outcome: ResetOutcome, needsRefresh: Bool) {
+        self.outcome = outcome
+        self.needsRefresh = needsRefresh
+    }
 }
 
 public enum ResetButton: Equatable, Sendable {
@@ -123,7 +126,7 @@ public final class ResetCenter: @unchecked Sendable {
     }
 
     /// One attempt; nil when `Use reset` is not offered for this snapshot, and then nothing was sent.
-    public func use(_ snapshot: UsageSnapshot) async -> ResetOutcome? {
+    public func use(_ snapshot: UsageSnapshot) async -> ResetUse? {
         let provider = snapshot.provider
         guard let attempt = begin(snapshot) else { return nil }
         onChange?()
@@ -132,9 +135,9 @@ public final class ResetCenter: @unchecked Sendable {
             outcome = await client.consume(idempotencyKey: key, expectedAccountTag: attempt.accountTag,
                                            timeout: CodexResetClient.consumeTimeLimit)
         }
-        end(outcome, provider, reusedKey: attempt.reusedKey)
+        let needsRefresh = end(outcome, provider, reusedKey: attempt.reusedKey)
         onChange?()
-        return outcome
+        return ResetUse(outcome: outcome, needsRefresh: needsRefresh)
     }
 
     /// Asks the CLI for expiry dates when this snapshot needs them; returns when they are in or the read failed.
@@ -201,15 +204,17 @@ public final class ResetCenter: @unchecked Sendable {
         }
     }
 
-    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, reusedKey: Bool) {
+    private func end(_ outcome: ResetOutcome, _ provider: ProviderID, reusedKey: Bool) -> Bool {
         update(provider) { entry in
             // The key of an earlier unclear attempt outlives a failure, because that attempt may have gone through.
-            let keepsKey = outcome == .unconfirmed || (outcome == .failed && reusedKey)
-            if !keepsKey { forgetKey(&entry, provider) }
+            let undecided = outcome == .unconfirmed || (outcome == .failed && reusedKey)
+            if !undecided { forgetKey(&entry, provider) }
+            let needsRefresh = undecided || (outcome != .failed && outcome != .nothingToReset)
             // Data fetched while the CLI worked can still hold the count from before the reset.
-            entry.attempt = .ended(at: clock())
-            entry.unclear = outcome == .unconfirmed
+            entry.attempt = needsRefresh ? .ended(at: clock()) : nil
+            entry.unclear = undecided
             entry.result = Shown(value: ResetText.result(outcome, for: provider))
+            return needsRefresh
         }
     }
 
@@ -243,22 +248,23 @@ public final class ResetCenter: @unchecked Sendable {
     private func startReading(_ snapshot: UsageSnapshot) -> Task<Void, Never>? {
         let provider = snapshot.provider
         guard Self.providers.contains(provider), snapshot.status == .ok, let resets = snapshot.resets,
-              resets.available > 0, resets.items.isEmpty else { return nil }
+              resets.available > 0, resets.items.isEmpty, let accountTag = resets.accountTag else { return nil }
         return update(provider) { entry in
             if let reading = entry.reading { return reading }
             guard entry.details?.matches(resets) != true, clock() >= entry.detailsRetryAt else { return nil }
-            let task = Task { await self.read(provider, resets) }
+            let task = Task { await self.read(provider, resets, accountTag) }
             entry.reading = task
             return task
         }
     }
 
-    private func read(_ provider: ProviderID, _ resets: ResetSummary) async {
-        let items = await makeClient(provider)?.details(timeout: CodexResetClient.detailsTimeLimit)
+    private func read(_ provider: ProviderID, _ resets: ResetSummary, _ accountTag: String) async {
+        let items = await makeClient(provider)?.details(expectedAccountTag: accountTag,
+                                                                timeout: CodexResetClient.detailsTimeLimit)
         update(provider) { entry in
             entry.reading = nil
             if let items {
-                entry.details = Details(available: resets.available, accountTag: resets.accountTag, items: items)
+                entry.details = Details(available: resets.available, accountTag: accountTag, items: items)
             } else {
                 entry.detailsRetryAt = clock().addingTimeInterval(Self.detailsRetry)
             }

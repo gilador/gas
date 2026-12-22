@@ -50,6 +50,7 @@ private final class TestClock: @unchecked Sendable {
 final class CodexResetClientTests: XCTestCase {
     private static let marker = "MARKER-cli-text"
     private static let account = "account-1"
+    private static let tag = ResetSummary.accountTag(for: account)
     private static let initializeMethod = "initialize"
     private static let readMethod = "account/rateLimits/read"
     private static let consumeMethod = "account/rateLimitResetCredit/consume"
@@ -157,7 +158,7 @@ final class CodexResetClientTests: XCTestCase {
 
     func testVersionIsEscaped() async throws {
         let channel = ScriptedChannel([:])
-        _ = await client(channel, appVersion: #"1"2\3"#).details(timeout: 15)
+        _ = await client(channel, appVersion: #"1"2\3"#).details(expectedAccountTag: Self.tag, timeout: 15)
         let first = await channel.sent.first
         let object = try JSONSerialization.jsonObject(with: Data(XCTUnwrap(first).utf8)) as? [String: Any]
         let info = (object?["params"] as? [String: Any])?["clientInfo"] as? [String: String]
@@ -239,7 +240,7 @@ final class CodexResetClientTests: XCTestCase {
         {"id":"c","resetType":"brandNew","status":"available","grantedAt":1795000000,"expiresAt":null}]
         """
         let channel = ScriptedChannel(script(read: [Self.readAnswer(credits: credits)]))
-        let items = await client(channel).details(timeout: CodexResetClient.detailsTimeLimit)
+        let items = await client(channel).details(expectedAccountTag: Self.tag, timeout: CodexResetClient.detailsTimeLimit)
         XCTAssertEqual(items, [
             ResetItem(kind: nil, expiresAt: Date(timeIntervalSince1970: 1_798_264_740)),
             ResetItem(kind: nil, expiresAt: nil),
@@ -250,10 +251,21 @@ final class CodexResetClientTests: XCTestCase {
         XCTAssertEqual(closes, 1)
     }
 
+    func testDetailsOfAnotherOrUnknownAccountAreNil() async {
+        let credits = #"[{"id":"a","resetType":"codexRateLimits","status":"available","expiresAt":1798264740}]"#
+        for (account, count) in [(Self.account, 1), ("account-2", nil), (nil, nil)] as [(String?, Int?)] {
+            let channel = ScriptedChannel(script(read: [Self.readAnswer(account: account, credits: credits)]))
+            let items = await client(channel).details(expectedAccountTag: Self.tag, timeout: 15)
+            let closes = await channel.closeCount
+            XCTAssertEqual(items?.count, count, "\(account ?? "none")")
+            XCTAssertEqual(closes, 1)
+        }
+    }
+
     func testDetailsWithoutAnAnswerIsNil() async {
         for read in [[], [#"{"id":2,"error":{"code":1,"message":"no"}}"#], [Self.readAnswer(credits: "null")]] {
             let channel = ScriptedChannel(script(read: read))
-            let items = await client(channel).details(timeout: 15)
+            let items = await client(channel).details(expectedAccountTag: Self.tag, timeout: 15)
             let closes = await channel.closeCount
             XCTAssertNil(items)
             XCTAssertEqual(closes, 1)
@@ -266,7 +278,7 @@ final class CodexResetClientTests: XCTestCase {
         "title":"\(Self.marker)","description":"\(Self.marker)"}]
         """
         let read = Self.readAnswer(credits: credits)
-        let items = await client(ScriptedChannel(script(read: [Self.marker, read]))).details(timeout: 15)
+        let items = await client(ScriptedChannel(script(read: [Self.marker, read]))).details(expectedAccountTag: Self.tag, timeout: 15)
         XCTAssertEqual(items?.count, 1)
         XCTAssertFalse(String(describing: items).contains(Self.marker))
         let answers = [
