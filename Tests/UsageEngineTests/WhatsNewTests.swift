@@ -24,23 +24,38 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.revision, 6)
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
-        XCTAssertEqual(WhatsNewNotes.releaseItems, [
-            WhatsNewItem(icon: "resets", title: "Limit resets", detail: "gas shows the resets you have, tells you when you get one, and can use one for you."),
-            WhatsNewItem(icon: "fixes", title: "Bug fixes", detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
-            WhatsNewItem(icon: "sidebar", title: "Settings sidebar", detail: "Jump to any section from the list on the left."),
-            WhatsNewItem(icon: "panel", title: "Minimized panel", detail: "Click the pill at the top of the floating panel to hide the bars."),
-            WhatsNewItem(icon: "login", title: "Launch at login", detail: "gas now starts with Windows. Turn it off in Settings → General.")
+        XCTAssertEqual(WhatsNewNotes.notes.latest, [
+            WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and use one from the menu.")
         ])
+    }
+
+    func testTheWindowsNotesHaveNoProblems() {
+        XCTAssertEqual(WhatsNewNotes.notes.problems, [])
+    }
+
+    func testTheHistoryHoldsEachEarlierWindowsRelease() {
+        XCTAssertEqual(WhatsNewNotes.notes.history.map(\.version), ["1.0.42", "1.0.40"])
+        XCTAssertEqual(WhatsNewNotes.notes.history.map { $0.items.map(\.title) },
+                       [["Bug fixes"], ["Settings sidebar", "Minimized panel", "Launch at login", "Updates"]])
+        XCTAssertEqual(WhatsNewNotes.notes.history.flatMap { $0.items.map(\.icon) }, ["fixes", "sidebar", "panel", "login", "update"])
+    }
+
+    func testTheStateCarriesTheHistoryApartFromTheLatest() async {
+        let harness = harness(configure: existingInstall)
+        await harness.start()
+        let history = harness.sink.lastState?.whatsNew.history
+        XCTAssertEqual(history?.map(\.version), WhatsNewNotes.notes.history.map(\.version))
+        XCTAssertEqual(history?.map(\.items), WhatsNewNotes.notes.history.map(\.items))
     }
 
     func testInSeasonTheFirstItemGreetsTheSeason() {
         let detail = "A festive hat sits on the floating panel. Turn it off in Settings → Floating panel."
         XCTAssertEqual(WhatsNewNotes.items(.christmas),
-                       [WhatsNewItem(icon: "holiday-christmas", title: "Merry Christmas 🎄", detail: detail)] + WhatsNewNotes.releaseItems)
+                       [WhatsNewItem(icon: "holiday-christmas", title: "Merry Christmas 🎄", detail: detail)] + WhatsNewNotes.notes.latest)
         XCTAssertEqual(WhatsNewNotes.items(.newYear),
-                       [WhatsNewItem(icon: "holiday-newyear", title: "Happy New Year 🎉", detail: detail)] + WhatsNewNotes.releaseItems)
-        XCTAssertEqual(WhatsNewNotes.items(nil), WhatsNewNotes.releaseItems)
-        XCTAssertLessThanOrEqual(WhatsNewNotes.releaseItems.count, 5)
+                       [WhatsNewItem(icon: "holiday-newyear", title: "Happy New Year 🎉", detail: detail)] + WhatsNewNotes.notes.latest)
+        XCTAssertEqual(WhatsNewNotes.items(nil), WhatsNewNotes.notes.latest)
+        XCTAssertLessThanOrEqual(WhatsNewNotes.notes.latest.count, 5)
     }
 
     func testTheSeasonalItemFollowsTheDateNotTheDecorationSwitch() async {
@@ -66,7 +81,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(whatsNew?.unseen, true)
         XCTAssertEqual(whatsNew?.revision, 6)
         XCTAssertEqual(whatsNew?.title, "What's new in gas")
-        XCTAssertEqual(whatsNew?.items, WhatsNewNotes.releaseItems)
+        XCTAssertEqual(whatsNew?.items, WhatsNewNotes.notes.latest)
         XCTAssertEqual(harness.sink.lastState?.tray.dot, true)
     }
 

@@ -71,6 +71,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         #if DEBUG
+        assert(WhatsNew.notes.problems.isEmpty, "What's new: \(WhatsNew.notes.problems)")
         if ProcessInfo.processInfo.environment["GAS_DEBUG_WHATSNEW"] != nil { WhatsNewModel.shared.markUnseen() }
         #endif
         viewModel.alerts.onFirstAlert = { [weak self] in self?.panelController.showForAlert() }

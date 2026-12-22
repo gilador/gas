@@ -168,10 +168,12 @@ final class DesktopPanelController {
 
     func openWhatsNew() {
         NSApp.activate(ignoringOtherApps: true)
-        if whatsNewWindow == nil {
+        // A closed window keeps its view state, and Earlier has to start closed.
+        if whatsNewWindow?.isVisible != true {
             let hosting = NSHostingController(rootView: WhatsNewView(onDone: { [weak self] in
                 self?.whatsNewWindow?.close()
             }))
+            hosting.sizingOptions = [.preferredContentSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "What's New"
             window.styleMask = [.titled, .closable]

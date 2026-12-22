@@ -209,31 +209,48 @@
     "statusText" : "Version 1.0.40"
   },
   "whatsNew" : {
+    "history" : [
+      {
+        "items" : [
+          {
+            "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+            "icon" : "fixes",
+            "title" : "Bug fixes"
+          }
+        ],
+        "version" : "1.0.42"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Jump to any section from the list on the left.",
+            "icon" : "sidebar",
+            "title" : "Settings sidebar"
+          },
+          {
+            "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+            "icon" : "panel",
+            "title" : "Minimized panel"
+          },
+          {
+            "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+            "icon" : "login",
+            "title" : "Launch at login"
+          },
+          {
+            "detail" : "gas tells you when a new version is out and installs it for you.",
+            "icon" : "update",
+            "title" : "Updates"
+          }
+        ],
+        "version" : "1.0.40"
+      }
+    ],
     "items" : [
       {
-        "detail" : "gas shows the resets you have, tells you when you get one, and can use one for you.",
+        "detail" : "See your limit resets on the panel, hear when a new one lands, and use one from the menu.",
         "icon" : "resets",
-        "title" : "Limit resets"
-      },
-      {
-        "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
-        "icon" : "fixes",
-        "title" : "Bug fixes"
-      },
-      {
-        "detail" : "Jump to any section from the list on the left.",
-        "icon" : "sidebar",
-        "title" : "Settings sidebar"
-      },
-      {
-        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
-        "icon" : "panel",
-        "title" : "Minimized panel"
-      },
-      {
-        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
-        "icon" : "login",
-        "title" : "Launch at login"
+        "title" : "Never miss a reset"
       }
     ],
     "revision" : 6,

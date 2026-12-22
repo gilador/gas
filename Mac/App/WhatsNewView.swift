@@ -5,6 +5,7 @@ import UsageCore
 struct WhatsNewView: View {
     var embedded = false
     let onDone: () -> Void
+    @State private var showsEarlier = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
@@ -25,6 +26,9 @@ struct WhatsNewView: View {
                     }
                 }
             }
+            if !WhatsNew.notes.history.isEmpty {
+                earlier
+            }
             HStack {
                 Button("★ Star on GitHub") {
                     NSWorkspace.shared.open(FeedbackLinks.repo)
@@ -37,5 +41,57 @@ struct WhatsNewView: View {
         }
         .padding(embedded ? 0 : 22)
         .frame(width: embedded ? nil : 320, alignment: .topLeading)
+        .onAppear { showsEarlier = false }
+    }
+
+    private var earlier: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { showsEarlier.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(showsEarlier ? 90 : 0))
+                        .animation(.easeInOut(duration: 0.15), value: showsEarlier)
+                    Text("Earlier")
+                    Spacer()
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            if showsEarlier {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(WhatsNew.notes.history, id: \.version) { release in
+                            Text(release.version)
+                                .font(.caption.bold())
+                                .foregroundStyle(.secondary)
+                            ForEach(release.items, id: \.title) { item in
+                                row(item)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 220)
+                .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    private func row(_ item: WhatsNewItem) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: item.symbol)
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(.subheadline.weight(.semibold))
+                Text(item.detail)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

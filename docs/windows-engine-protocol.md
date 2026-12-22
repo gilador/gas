@@ -222,9 +222,12 @@ The engine owns the Windows list and decides when it is unseen; the UI only draw
 | `unseen` | bool | Show the "What's new" row in the popup and the dot. |
 | `title` | string | `What's new in gas`. |
 | `revision` | int | The revision of these notes. Now `6`. |
-| `items` | array | `icon` (string key: `resets`, `fixes`, `sidebar`, `panel`, `login`, `update`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `items` | array | The season's greeting and the latest release only. `icon` (string key: `resets`, `fixes`, `sidebar`, `panel`, `login`, `update`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `history` | array | The earlier releases, newest first: `version` (for example `1.0.42`) and `items`, shaped like `items` above. An older UI may ignore it. |
 
-In season the first item greets it: `Merry Christmas 🎄` (`holiday-christmas`) or `Happy New Year 🎉` (`holiday-newyear`), with the detail `A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.` It follows the same theme as `panel.seasonalTheme` but not the `holidayDecoration` switch, as on the Mac. Out of season it is left out. Then `Limit resets`, `Bug fixes`, `Settings sidebar`, `Minimized panel` and `Launch at login`.
+In season the first item greets it: `Merry Christmas 🎄` (`holiday-christmas`) or `Happy New Year 🎉` (`holiday-newyear`), with the detail `A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.` It follows the same theme as `panel.seasonalTheme` but not the `holidayDecoration` switch, as on the Mac. Out of season it is left out. Then `Never miss a reset`.
+
+The Windows view shows `history` under an `Earlier` row, closed by default, newest first, each release under its version, in a list that scrolls.
 
 The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Mac key). `setSetting` cannot change it; only `whatsNewSeen` and the first-run rule do. `unseen` follows `WhatsNewDecision`: a fresh install (the engine started with `setupShown` false) never shows the notes, and when `setupShown` turns true in that run the engine stores the current revision as seen. An install that already had `setupShown` true shows them while nothing is stored or the stored revision is lower.
 
