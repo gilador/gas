@@ -149,16 +149,60 @@ final class ResetCenterTests: XCTestCase {
 
     // MARK: the confirmed snapshot
 
-    func testAnotherAccountAfterTheConfirmationSendsAndShowsNothing() async {
-        let clicked = fresh(1)
-        for current in [snapshot(1, tag: "b"), snapshot(1, tag: nil), snapshot(nil), snapshot(1, provider: .claude), nil] {
-            let use = await center.use(confirmed: clicked, current: current)
+    func testAnotherAccountAfterTheConfirmationSendsNothingAndSaysSo() async {
+        for other in [snapshot(1, tag: "b"), snapshot(1, tag: nil), snapshot(nil), snapshot(1, provider: .claude), nil] {
+            center = makeCenter(store)
+            let clicked = fresh(1)
+            let use = await center.use(confirmed: clicked, current: other)
             XCTAssertNil(use)
+            XCTAssertEqual(button(clicked), .ready)
+            XCTAssertEqual(center.state(for: clicked).result, ResetText.result(.failed, for: .openai))
         }
         XCTAssertEqual(cli.madeCount, 0)
         XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
-        XCTAssertEqual(button(clicked), .ready)
-        XCTAssertNil(center.state(for: clicked).result)
+    }
+
+    func testASlowConfirmationUsesTheDataOfNow() async {
+        cli.answer(.reset)
+        let clicked = fresh(1)
+        cli.advance(11 * 60)
+        let use = await center.use(confirmed: clicked, current: fresh(1))
+        XCTAssertEqual(use, ResetUse(outcome: .reset, needsRefresh: true))
+        XCTAssertEqual(cli.keys.count, 1)
+    }
+
+    func testAConfirmationOnDataThatIsNotCurrentAnyMoreSendsNothingAndSaysSo() async {
+        for current in [snapshot(1, status: .needsSignIn), snapshot(1, status: .stale(reason: "offline")),
+                        snapshot(1, age: 600), snapshot(0)] {
+            center = makeCenter(store)
+            let changes = Counter()
+            center.onChange = { changes.add() }
+            let use = await center.use(confirmed: snapshot(1), current: current)
+            XCTAssertNil(use)
+            XCTAssertEqual(center.state(for: current).result, ResetText.result(.failed, for: .openai))
+            XCTAssertEqual(changes.value, 1)
+        }
+        XCTAssertEqual(cli.madeCount, 0)
+        XCTAssertNil(store.pendingAvailable(.openai, account: "a"))
+    }
+
+    func testAConfirmationDuringOrAfterAnAttemptKeepsWhatTheAttemptShows() async {
+        cli.answer(.reset)
+        cli.hold()
+        let clicked = fresh(2)
+        let first = Task { await center.use(confirmed: clicked, current: clicked) }
+        await cli.waitUntil { cli.keys.count == 1 }
+        for current in [clicked, nil] {
+            let second = await center.use(confirmed: clicked, current: current)
+            XCTAssertNil(second)
+            XCTAssertNil(center.state(for: clicked).result)
+        }
+        cli.release()
+        _ = await first.value
+        let third = await center.use(confirmed: clicked, current: clicked)
+        XCTAssertNil(third)
+        XCTAssertEqual(center.state(for: clicked).result, ResetText.result(.reset, for: .openai))
+        XCTAssertEqual(cli.keys.count, 1)
     }
 
     func testTheSameAccountAfterTheConfirmationIsUsedOnce() async {

@@ -136,11 +136,12 @@ public final class ResetCenter: @unchecked Sendable {
         onChange?()
     }
 
-    /// One attempt; nil when `Use reset` is not offered for this snapshot, and then nothing was sent.
+    /// One attempt; nil when `Use reset` is not offered for this snapshot. Then nothing was sent, and the result says that it failed.
     public func use(_ snapshot: UsageSnapshot) async -> ResetUse? {
         let provider = snapshot.provider
-        guard let attempt = begin(snapshot) else { return nil }
+        let begun = begin(snapshot)
         onChange?()
+        guard let attempt = begun else { return nil }
         var outcome = ResetOutcome.failed
         if let key = attempt.key, let client = await makeClient(provider) {
             outcome = await client.consume(idempotencyKey: key, expectedAccountTag: attempt.accountTag,
@@ -151,14 +152,18 @@ public final class ResetCenter: @unchecked Sendable {
         return ResetUse(outcome: outcome, needsRefresh: needsRefresh)
     }
 
-    /// `use` for the snapshot the user confirmed; nil, and nothing sent, when the provider shows another account by now.
+    /// `use` on the data of now for the snapshot the user confirmed; also nil when the provider shows another account by now.
     public func use(confirmed: UsageSnapshot, current: UsageSnapshot?) async -> ResetUse? {
         guard let current, current.provider == confirmed.provider, let clicked = confirmed.resets, let latest = current.resets,
-              let account = clicked.accountTag, latest.accountTag == account else { return nil }
+              let account = clicked.accountTag, latest.accountTag == account else {
+            update(confirmed.provider) { refuse(&$0, confirmed.provider) }
+            onChange?()
+            return nil
+        }
         // The lower count: a drop while the user decided must not pass for this reset later.
         let resets = ResetSummary(available: min(clicked.available, latest.available), items: clicked.items, accountTag: account)
-        return await use(UsageSnapshot(provider: confirmed.provider, fetchedAt: confirmed.fetchedAt, limits: confirmed.limits,
-                                       status: confirmed.status, resets: resets))
+        return await use(UsageSnapshot(provider: current.provider, fetchedAt: current.fetchedAt, limits: current.limits,
+                                       status: current.status, resets: resets))
     }
 
     /// Asks the CLI for expiry dates when this snapshot needs them; returns when they are in or the read failed.
@@ -222,12 +227,21 @@ public final class ResetCenter: @unchecked Sendable {
 
     private func begin(_ snapshot: UsageSnapshot) -> (key: UUID?, accountTag: String, reusedKey: Bool)? {
         update(snapshot.provider) { entry in
-            guard button(entry, snapshot) == .ready, let resets = snapshot.resets, let tag = resets.accountTag else { return nil }
+            guard button(entry, snapshot) == .ready, let resets = snapshot.resets, let tag = resets.accountTag else {
+                refuse(&entry, snapshot.provider)
+                return nil
+            }
             entry.attempt = .running
             entry.result = nil
             let claim = store.claim(snapshot.provider, account: tag, available: resets.available)
             return (claim?.key, tag, claim?.reused ?? false)
         }
+    }
+
+    /// An attempt that runs or waits for new data has its own result to show.
+    private func refuse(_ entry: inout Entry, _ provider: ProviderID) {
+        guard entry.attempt == nil else { return }
+        entry.result = Shown(value: ResetText.result(.failed, for: provider))
     }
 
     private func end(_ outcome: ResetOutcome, _ provider: ProviderID, account: String, hasKey: Bool, reusedKey: Bool) -> Bool {
