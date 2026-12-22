@@ -104,7 +104,22 @@ final class ResetActions: ObservableObject {
     #if DEBUG
     func announceDemo() {
         guard Self.isDemo, let snapshot = visibleSnapshot(.openai) else { return }
-        Task { _ = await center.announce(ResetDemo.arrival, in: snapshot) }
+        Task { _ = await center.announce(ResetDemo.arrival(for: .openai), in: snapshot) }
+    }
+
+    func addDemoReset() {
+        guard let demo = Self.demo,
+              let provider = [ProviderID.claude, .openai].filter({ visibleSnapshot($0) != nil }).randomElement() else { return }
+        demo.add(to: provider)
+        guard let snapshot = visibleSnapshot(provider) else { return }
+        center.received(snapshot)
+        viewModel?.objectWillChange.send()
+        let tells = ResetSettings.tellsAboutNew()
+        Task {
+            guard tells else { return await center.readDetails(for: snapshot) }
+            guard let notice = await center.announce(ResetDemo.arrival(for: provider), in: snapshot) else { return }
+            viewModel?.notifications.post(notice)
+        }
     }
     #endif
 }

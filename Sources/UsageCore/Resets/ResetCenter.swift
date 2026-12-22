@@ -90,15 +90,18 @@ public final class ResetCenter: @unchecked Sendable {
 
     private let store: ResetAttemptStore
     private let clock: @Sendable () -> Date
+    private let providers: Set<ProviderID>
     private let makeClient: @Sendable (ProviderID) async -> (any ResetClient)?
     private let lock = NSLock()
     private var entries: [ProviderID: Entry] = [:]
 
     /// `makeClient` answers nil when the provider's CLI is not installed.
     public init(store: ResetAttemptStore, clock: @escaping @Sendable () -> Date = { Date() },
+                providers: Set<ProviderID> = ResetCenter.providers,
                 makeClient: @escaping @Sendable (ProviderID) async -> (any ResetClient)?) {
         self.store = store
         self.clock = clock
+        self.providers = providers
         self.makeClient = makeClient
         for provider in ProviderID.allCases {
             if let mark = store.newMark(provider) { entries[provider] = Entry(arrival: Shown(value: mark.account)) }
@@ -209,7 +212,7 @@ public final class ResetCenter: @unchecked Sendable {
     }
 
     private func button(_ entry: Entry, _ snapshot: UsageSnapshot) -> ResetButton {
-        guard Self.providers.contains(snapshot.provider), let resets = snapshot.resets, resets.available > 0 else { return .hidden }
+        guard providers.contains(snapshot.provider), let resets = snapshot.resets, resets.available > 0 else { return .hidden }
         guard entry.attempt == nil else { return .checking }
         guard snapshot.status == .ok, resets.accountTag != nil,
               abs(clock().timeIntervalSince(snapshot.fetchedAt)) < Self.dataLimit else { return .hidden }
@@ -259,7 +262,7 @@ public final class ResetCenter: @unchecked Sendable {
 
     private func startReading(_ snapshot: UsageSnapshot) -> Task<Void, Never>? {
         let provider = snapshot.provider
-        guard Self.providers.contains(provider), snapshot.status == .ok, let resets = snapshot.resets,
+        guard providers.contains(provider), snapshot.status == .ok, let resets = snapshot.resets,
               resets.available > 0, resets.items.isEmpty, let accountTag = resets.accountTag else { return nil }
         return update(provider) { entry in
             if let reading = entry.reading { return reading }

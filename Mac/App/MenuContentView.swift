@@ -121,6 +121,16 @@ struct MenuContentView: View {
             .buttonStyle(.plain)
             .help("Quit")
 
+            #if DEBUG
+            if ResetActions.isDemo {
+                Button { resets.addDemoReset() } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .buttonStyle(.plain)
+                .help("Demo: add a reset")
+            }
+            #endif
+
             Spacer()
 
             Toggle("Floating panel", isOn: $showDesktopPanel)

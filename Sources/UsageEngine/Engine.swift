@@ -457,7 +457,7 @@ public actor Engine {
 
     private func announceDemoReset() async {
         guard let snapshot = board.snapshot(for: .openai) else { return }
-        _ = await resets.announce(ResetDemo.arrival, in: snapshot)
+        _ = await resets.announce(ResetDemo.arrival(for: .openai), in: snapshot)
     }
 
     private func useReset(_ provider: ProviderID, offer: String) async {
