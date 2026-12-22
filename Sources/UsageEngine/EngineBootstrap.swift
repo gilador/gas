@@ -7,6 +7,7 @@ public enum EngineBootstrap {
     public static let boardFile = "usage_board.json"
     public static let historyFile = "usage_history.json"
     public static let setupTraceFile = "setup-trace.json"
+    public static let resetAttemptsFile = "reset-attempts.json"
     public static let demoFolder = "demo"
 
     /// The engine as `gas-engine` runs it: real providers and the state folder, or canned providers and a `demo` folder in demo mode.
@@ -39,7 +40,17 @@ public enum EngineBootstrap {
             setupBackend: backend,
             whatsNewForced: WhatsNewNotes.forcedUnseen(environment: environment),
             updates: updateServices(options: options, environment: environment),
-            seasonOverride: SeasonOverride.debug(environment: environment)))
+            seasonOverride: SeasonOverride.debug(environment: environment),
+            resets: resetServices(options: options, folder: folder, environment: environment, backend: backend)))
+    }
+
+    static func resetServices(options: EngineOptions, folder: URL, environment: [String: String], backend: any SetupBackend,
+                              isDebug: Bool = ServiceEndpoints.isDebugBuild) -> ResetServices {
+        var services = ResetServices.disabled
+        services.demo = ResetDemo.debug(environment: environment, isDebug: isDebug)
+        if services.demo != nil || options.demo { return services }
+        return .live(attemptsFile: folder.appendingPathComponent(resetAttemptsFile), environment: environment,
+                     appVersion: options.appVersion, backend: backend)
     }
 
     /// Demo mode never goes to the network, so it finds no release unless the debug release is set.

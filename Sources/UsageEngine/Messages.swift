@@ -19,7 +19,7 @@ public struct HelloMessage: Codable, Equatable, Sendable {
 }
 
 public struct NotifyMessage: Codable, Equatable, Sendable {
-    public enum Level: String, Codable, Sendable { case warning, critical, lowFuel }
+    public enum Level: String, Codable, Sendable { case warning, critical, lowFuel, reset }
 
     public var type = "notify"
     public var id: String
@@ -169,6 +169,24 @@ public struct ProviderState: Codable, Equatable, Sendable {
     public var lowFuelText: String?
     public var alert: ProviderAlert?
     public var helpText: String
+    public var resets: ResetsState?
+}
+
+/// Left out for a provider with no reset and no result to show, so older messages stay as they were.
+public struct ResetsState: Codable, Equatable, Sendable {
+    public var countText: String?
+    public var rowText: String?
+    public var isNew: Bool
+    public var canUse: Bool
+    public var working: Bool
+    public var resultText: String?
+    public var fallbackURL: String?
+    public var fallbackText: String?
+    public var useText: String
+    public var checkingText: String
+    public var confirmTitle: String
+    public var confirmDetail: String
+    public var cancelText: String
 }
 
 public struct StatusState: Codable, Equatable, Sendable {
@@ -213,6 +231,8 @@ public struct PanelState: Codable, Equatable, Sendable {
     public var doubleBarLimitIds: [String]
     public var minimizedText: String
     public var minimizedLowFuel: Bool
+    public var resetsText: String?
+    public var resetsNew: Bool?
 }
 
 public struct ProviderAlert: Codable, Equatable, Sendable {
@@ -281,6 +301,8 @@ public enum InboundMessage: Equatable, Sendable {
     case signIn(provider: ProviderID)
     case whatsNewSeen
     case update(UpdateAction)
+    case useReset(provider: ProviderID, confirmed: Bool)
+    case resetsSeen(provider: ProviderID)
 }
 
 public enum MessageCodec {
@@ -350,6 +372,12 @@ public enum MessageCodec {
         case "update":
             guard let action = object["action"]?.stringValue.flatMap(UpdateAction.init(rawValue:)) else { return nil }
             return .update(action)
+        case "useReset":
+            guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
+            return .useReset(provider: provider, confirmed: object["confirmed"] == .bool(true))
+        case "resetsSeen":
+            guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
+            return .resetsSeen(provider: provider)
         case "setSetting":
             guard let key = object["key"]?.stringValue, let value = object["value"] else { return nil }
             return .setSetting(key: key, value: value)
@@ -386,6 +414,10 @@ public enum MessageCodec {
         case .update(let action): object = ["type": .string("update"), "action": .string(action.rawValue)]
         case .signIn(let provider):
             object = ["type": .string("signIn"), "provider": .string(provider.rawValue)]
+        case .useReset(let provider, let confirmed):
+            object = ["type": .string("useReset"), "provider": .string(provider.rawValue), "confirmed": .bool(confirmed)]
+        case .resetsSeen(let provider):
+            object = ["type": .string("resetsSeen"), "provider": .string(provider.rawValue)]
         }
         let data = (try? encoder().encode(JSONValue.object(object))) ?? Data()
         return String(decoding: data, as: UTF8.self)

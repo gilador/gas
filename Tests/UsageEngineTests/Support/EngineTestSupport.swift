@@ -128,7 +128,8 @@ struct EngineHarness {
     init(providers: [any UsageProvider], clock: TestClock = TestClock(), folder: URL = temporaryDirectory(),
          platform: EnginePlatform = .windows, setupBackend: any SetupBackend = UnsupportedSetupBackend(),
          traceStore: SetupTraceStore = SetupTraceStore(), writer: FileWriter = FileWriter(), whatsNewForced: Bool = false, updates: UpdateServices = .disabled,
-         seasonOverride: SeasonOverride? = nil, configure: (inout SettingsStore) -> Void = { _ in }) {
+         seasonOverride: SeasonOverride? = nil, resets: ResetServices = .disabled,
+         configure: (inout SettingsStore) -> Void = { _ in }) {
         self.clock = clock
         self.sink = RecordingSink()
         self.folder = folder
@@ -145,7 +146,7 @@ struct EngineHarness {
                                            setupBackend: setupBackend, setupTraceStore: traceStore,
                                            setupSleep: { [clock] seconds in clock.advance(seconds) },
                                            fileWriter: writer, whatsNewForced: whatsNewForced, updates: updates,
-                                           seasonOverride: seasonOverride))
+                                           seasonOverride: seasonOverride, resets: resets))
     }
 
     func start() async {

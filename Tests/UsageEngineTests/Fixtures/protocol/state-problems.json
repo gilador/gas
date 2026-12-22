@@ -210,6 +210,7 @@
     "desktopPanelOriginY" : 40,
     "holidayDecoration" : true,
     "launchAtLogin" : true,
+    "notifyNewReset" : true,
     "panelExtended" : false,
     "panelHorizontal" : false,
     "panelMinimized" : false,
@@ -245,6 +246,11 @@
   "whatsNew" : {
     "items" : [
       {
+        "detail" : "gas shows the resets you have, tells you when you get one, and can use one for you.",
+        "icon" : "resets",
+        "title" : "Limit resets"
+      },
+      {
         "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
         "icon" : "fixes",
         "title" : "Bug fixes"
@@ -263,14 +269,9 @@
         "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
         "icon" : "login",
         "title" : "Launch at login"
-      },
-      {
-        "detail" : "gas tells you when a new version is out and installs it for you.",
-        "icon" : "update",
-        "title" : "Updates"
       }
     ],
-    "revision" : 5,
+    "revision" : 6,
     "title" : "What's new in gas",
     "unseen" : true
   }

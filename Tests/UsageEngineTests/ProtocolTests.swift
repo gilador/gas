@@ -36,7 +36,8 @@ final class InboundDecodingTests: XCTestCase {
         let all: [InboundMessage] = [.refresh, .copyDiagnostics, .menuOpened, .quit,
                                      .setSetting(key: "usageDisplay", value: .string("used")),
                                      .setProviderEnabled(provider: .claude, enabled: true),
-                                     .networkChanged(connected: false)]
+                                     .networkChanged(connected: false),
+                                     .useReset(provider: .openai, confirmed: true), .resetsSeen(provider: .openai)]
         for message in all {
             XCTAssertEqual(MessageCodec.decodeInbound(MessageCodec.encodeInbound(message)), message)
         }
@@ -49,7 +50,9 @@ final class OutboundEncodingTests: XCTestCase {
                                            .diagnostics(ProtocolFixtures.diagnostics),
                                            .state(ProtocolFixtures.healthyState), .state(ProtocolFixtures.problemState),
                                            .state(ProtocolFixtures.setupState), .state(ProtocolFixtures.setupBusyState),
-                                           .state(ProtocolFixtures.updateFailedState)]
+                                           .state(ProtocolFixtures.updateFailedState),
+                                           .state(ProtocolFixtures.resetsState), .state(ProtocolFixtures.resetsFailedState),
+                                           .notify(ProtocolFixtures.resetNotify)]
         for message in messages {
             let line = try MessageCodec.line(message)
             XCTAssertFalse(line.contains("\n"))
@@ -100,6 +103,11 @@ final class ProtocolFixtureTests: XCTestCase {
     func testSetupBusyStateFixture() throws { try check(.state(ProtocolFixtures.setupBusyState), "state-setup-busy.json") }
     func testGrokStateFixture() throws { try check(.state(ProtocolFixtures.grokState), "state-grok.json") }
     func testChristmasStateFixture() throws { try check(.state(ProtocolFixtures.christmasState), "state-christmas.json") }
+    func testResetFixtures() throws {
+        try check(.state(ProtocolFixtures.resetsState), "state-resets.json")
+        try check(.state(ProtocolFixtures.resetsFailedState), "state-resets-failed.json")
+        try check(.notify(ProtocolFixtures.resetNotify), "notify-reset.json")
+    }
     func testUpdateFixtures() throws {
         try check(.state(ProtocolFixtures.updateAvailableState), "state-update-available.json")
         try check(.state(ProtocolFixtures.updateDownloadingState), "state-update-downloading.json")
@@ -140,7 +148,9 @@ final class ProtocolFixtureTests: XCTestCase {
             "whatsNewSeen.json": .whatsNewSeen,
             "update-check.json": .update(.check),
             "update-install.json": .update(.install),
-            "update-later.json": .update(.later)
+            "update-later.json": .update(.later),
+            "useReset.json": .useReset(provider: .openai, confirmed: true),
+            "resetsSeen.json": .resetsSeen(provider: .openai)
         ]
         let inbound = Self.folder.appendingPathComponent("inbound", isDirectory: true)
         for (name, message) in expected.sorted(by: { $0.key < $1.key }) {
@@ -183,8 +193,8 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["fixes", "sidebar", "panel", "login", "update"])
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 5)
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["resets", "fixes", "sidebar", "panel", "login"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 6)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.setupBusyState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.grokState.whatsNew.unseen, false)
@@ -194,7 +204,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testOnlyTheChristmasFixtureHasASeason() {
         let christmas = ProtocolFixtures.christmasState
         XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
-        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "fixes", "sidebar", "panel", "login", "update"])
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "resets", "fixes", "sidebar", "panel", "login"])
         XCTAssertEqual(christmas.whatsNew.unseen, true)
         for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
             XCTAssertNil(state.panel.seasonalTheme)
@@ -357,6 +367,37 @@ enum ProtocolFixtures {
             settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: 3),
             nextRefresh: [.claude: christmasEve.addingTimeInterval(180)],
             calendar: utcCalendar, platform: .windows, update: idleUpdate))
+    }
+
+    static let resetNotify = NotificationTexts.message(for: ResetText.notice(
+        ResetArrival(provider: .openai, kind: nil, expiresAt: now.addingTimeInterval(10 * 86_400)), calendar: utcCalendar))
+
+    static var resetsState: StateMessage {
+        resetsState(ResetState(countText: ResetCountText.text(for: 1),
+                               rowText: ResetText.row(available: 1, firstExpiry: now.addingTimeInterval(10 * 86_400), isNew: true,
+                                                      calendar: utcCalendar),
+                               glows: true, button: .ready))
+    }
+
+    static var resetsFailedState: StateMessage {
+        resetsState(ResetState(countText: ResetCountText.text(for: 2),
+                               rowText: ResetText.row(available: 2, firstExpiry: nil, isNew: false, calendar: utcCalendar),
+                               button: .checking, result: ResetText.result(.failed, for: .openai)))
+    }
+
+    private static func resetsState(_ resets: ResetState) -> StateMessage {
+        let claude = UsageSnapshot(provider: .claude, fetchedAt: now, limits: [
+            makeLimit("session", "Session (5h)", 28, resetsAt: now.addingTimeInterval(3 * 3600))
+        ], status: .ok)
+        let openAI = UsageSnapshot(provider: .openai, fetchedAt: now, limits: [
+            makeLimit("session", "Session (5h)", 54, resetsAt: now.addingTimeInterval(4 * 3600)),
+            makeLimit("weekly_all", "Weekly", 30, resetsAt: now.addingTimeInterval(3 * 86_400))
+        ], status: .ok)
+        return StateBuilder.build(StateInput(
+            now: now, board: UsageBoard(snapshots: [claude, openAI]), history: UsageHistory(),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
+            nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
+            calendar: utcCalendar, platform: .windows, update: idleUpdate, resets: [.openai: resets]))
     }
 
     static let idleUpdate = UpdateInput(installedVersion: "1.0.40")

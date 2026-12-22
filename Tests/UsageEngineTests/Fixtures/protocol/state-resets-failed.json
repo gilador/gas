@@ -1,0 +1,249 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    }
+  ],
+  "footerText" : "Updated now · Next refresh in 5 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "panel" : {
+
+  },
+  "providers" : [
+    {
+      "ageText" : "now",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "headlineLimitId" : "session",
+      "helpText" : "Session (5h) · 72% left · resets in 3h\nData from Dec 16, 12:00 PM",
+      "id" : "claude",
+      "limits" : [
+        {
+          "barFraction" : 0.72,
+          "barLetter" : "h",
+          "displayPercent" : 72,
+          "helpText" : "Session (5h): 72% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "72% left",
+          "percentUsed" : 28,
+          "resetHint" : "Resets at 3pm",
+          "resetText" : "Resets in 3h",
+          "resetsAt" : "2026-12-16T15:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "72%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+          "session"
+        ],
+        "frontLimitId" : "session",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "72%",
+        "percentText" : "72%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      }
+    },
+    {
+      "ageText" : "now",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T12:00:00Z",
+      "headlineLimitId" : "session",
+      "helpText" : "Session (5h) · 46% left · resets in 4h\nWeekly · 70% left · resets in 3d\nData from Dec 16, 12:00 PM",
+      "id" : "openai",
+      "limits" : [
+        {
+          "barFraction" : 0.45999999999999996,
+          "barLetter" : "h",
+          "displayPercent" : 46,
+          "helpText" : "Session (5h): 46% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "46% left",
+          "percentUsed" : 54,
+          "resetHint" : "Resets at 4pm",
+          "resetText" : "Resets in 4h",
+          "resetsAt" : "2026-12-16T16:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "46%"
+        },
+        {
+          "barFraction" : 0.7,
+          "barLetter" : "w",
+          "displayPercent" : 70,
+          "helpText" : "Weekly: 70% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "70% left",
+          "percentUsed" : 30,
+          "resetHint" : "Resets on Saturday at 12pm",
+          "resetText" : "Resets in 3d",
+          "resetsAt" : "2026-12-19T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "70%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "OpenAI",
+      "nextRefreshAt" : "2026-12-16T12:05:00Z",
+      "nextRefreshText" : "in 5 mins",
+      "panel" : {
+        "backLimitId" : "weekly_all",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "session",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "46%",
+        "percentText" : "46%",
+        "resetsNew" : false,
+        "resetsText" : "1+"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "resets" : {
+        "canUse" : false,
+        "cancelText" : "Cancel",
+        "checkingText" : "Checking your limits…",
+        "confirmDetail" : "It refills your Codex limits now. This can't be undone.",
+        "confirmTitle" : "Use a Codex reset?",
+        "countText" : "1+",
+        "fallbackText" : "Open Codex",
+        "fallbackURL" : "https://chatgpt.com/codex/settings/usage",
+        "isNew" : false,
+        "resultText" : "Couldn't use the reset from gas.",
+        "rowText" : "1+ resets available",
+        "useText" : "Use reset",
+        "working" : true
+      },
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    }
+  ],
+  "refresh" : {
+    "inFlight" : false,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "holidayDecoration" : true,
+    "launchAtLogin" : true,
+    "notifyNewReset" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : true,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "tray" : {
+    "dot" : false,
+    "lowFuel" : false,
+    "providerId" : "openai",
+    "severity" : "normal",
+    "text" : "46",
+    "tooltip" : "gas\nClaude: 72% left\nOpenAI: 46% left"
+  },
+  "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
+  "whatsNew" : {
+    "items" : [
+      {
+        "detail" : "gas shows the resets you have, tells you when you get one, and can use one for you.",
+        "icon" : "resets",
+        "title" : "Limit resets"
+      },
+      {
+        "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+        "icon" : "fixes",
+        "title" : "Bug fixes"
+      },
+      {
+        "detail" : "Jump to any section from the list on the left.",
+        "icon" : "sidebar",
+        "title" : "Settings sidebar"
+      },
+      {
+        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+        "icon" : "panel",
+        "title" : "Minimized panel"
+      },
+      {
+        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+        "icon" : "login",
+        "title" : "Launch at login"
+      }
+    ],
+    "revision" : 6,
+    "title" : "What's new in gas",
+    "unseen" : false
+  }
+}
