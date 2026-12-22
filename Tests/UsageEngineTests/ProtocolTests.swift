@@ -377,7 +377,7 @@ enum ProtocolFixtures {
 
     static var resetsState: StateMessage {
         resetsState(ResetState(countText: ResetCountText.text(for: 1),
-                               countHelp: ResetText.badgeHelp(available: 1),
+                               countHelp: ResetText.badgeHelp(available: 1, clickable: true),
                                rowText: ResetText.row(available: 1, firstExpiry: now.addingTimeInterval(10 * 86_400), isNew: true,
                                                       calendar: utcCalendar),
                                glows: true, button: .ready))

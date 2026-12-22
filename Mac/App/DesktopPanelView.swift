@@ -60,6 +60,15 @@ struct DesktopPanelView: View {
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topTrailing)
     }
 
+    /// The data can get too old for a reset while the panel stands still, so the click looks again.
+    private func useReset(_ snapshot: UsageSnapshot) {
+        if resets.state(for: snapshot).button == .ready {
+            resets.use(snapshot.provider)
+        } else {
+            onTap()
+        }
+    }
+
     private var mode: PanelMode { PanelMode(minimized: minimized, doubleBars: extended) }
 
     private var controlsVisible: Bool { pointer.location != nil }
@@ -140,7 +149,8 @@ struct DesktopPanelView: View {
                 ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
                                   lowFuel: lowFuelTime != nil,
                                   horizontal: horizontal, extended: mode.extended, minimized: mode.minimized,
-                                  lowFuelTime: lowFuelTime, resets: resets.state(for: snapshot))
+                                  lowFuelTime: lowFuelTime, resets: resets.state(for: snapshot),
+                                  onUseReset: { useReset(snapshot) })
             }
         }
     }

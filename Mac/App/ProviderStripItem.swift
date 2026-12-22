@@ -11,6 +11,7 @@ struct ProviderStripItem: View {
     var minimized = false
     var lowFuelTime: Date? = nil
     var resets = ResetState()
+    var onUseReset: () -> Void = {}
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     private var mode: UsageDisplayMode { .current(usageDisplayRaw) }
@@ -79,7 +80,10 @@ struct ProviderStripItem: View {
 
     @ViewBuilder
     private var resetBadge: some View {
-        if let count = resets.countText { ResetBadge(count: count, glows: resets.glows, help: resets.countHelp) }
+        if let count = resets.countText {
+            ResetBadge(count: count, glows: resets.glows, help: resets.countHelp,
+                       onUse: resets.button == .ready ? onUseReset : nil)
+        }
     }
 
     private var icon: some View {

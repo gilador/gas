@@ -162,7 +162,7 @@ final class ResetEngineTests: XCTestCase {
         await harness.start()
         let resets = resets(harness)
         XCTAssertEqual(resets?.countText, "1")
-        XCTAssertEqual(resets?.countHelp, "1 reset is available")
+        XCTAssertEqual(resets?.countHelp, "1 reset is available. Click to use it.")
         XCTAssertEqual(resets?.rowText, "1 reset available")
         XCTAssertEqual(resets?.isNew, false)
         XCTAssertEqual(resets?.canUse, true)
@@ -176,7 +176,7 @@ final class ResetEngineTests: XCTestCase {
         XCTAssertEqual(resets?.confirmDetail, ResetText.confirmationDetail(.openai))
         XCTAssertEqual(resets?.cancelText, ResetText.cancel)
         XCTAssertEqual(panel(harness)?.resetsText, "1")
-        XCTAssertEqual(panel(harness)?.resetsHelp, "1 reset is available")
+        XCTAssertEqual(panel(harness)?.resetsHelp, "1 reset is available. Click to use it.")
         XCTAssertEqual(panel(harness)?.resetsNew, false)
     }
 
@@ -185,8 +185,8 @@ final class ResetEngineTests: XCTestCase {
         await harness.start()
         XCTAssertEqual(resets(harness)?.countText, "1+")
         XCTAssertEqual(panel(harness)?.resetsText, "1+")
-        XCTAssertEqual(resets(harness)?.countHelp, "More than 1 reset is available")
-        XCTAssertEqual(panel(harness)?.resetsHelp, "More than 1 reset is available")
+        XCTAssertEqual(resets(harness)?.countHelp, "More than 1 reset is available. Click to use it.")
+        XCTAssertEqual(panel(harness)?.resetsHelp, "More than 1 reset is available. Click to use it.")
     }
 
     func testAProviderWithoutResetsIsSentAsBefore() async throws {

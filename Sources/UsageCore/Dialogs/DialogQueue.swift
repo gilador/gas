@@ -1,0 +1,58 @@
+/// Decides what the one dialog card shows: a confirmation takes the card, and notices wait behind it.
+public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: Comparable {
+    public enum Content {
+        case notices([Notice])
+        case confirmation(Request, ticket: Int)
+    }
+
+    private struct Pending {
+        let request: Request
+        let ticket: Int
+        let answer: (Bool) -> Void
+    }
+
+    /// Called after every change of `content`, before an answer runs.
+    public var onChange: (() -> Void)?
+    private var notices: [Notice] = []
+    private var pending: Pending?
+    private var lastTicket = 0
+
+    public init() {}
+
+    public var content: Content? {
+        if let pending { return .confirmation(pending.request, ticket: pending.ticket) }
+        return notices.isEmpty ? nil : .notices(notices)
+    }
+
+    public func add(_ notice: Notice) {
+        notices.removeAll { $0.id == notice.id }
+        notices.append(notice)
+        notices.sort { $0.id < $1.id }
+        if pending == nil { onChange?() }
+    }
+
+    public func dismissNotices() {
+        guard pending == nil else { return }
+        notices = []
+        onChange?()
+    }
+
+    /// `answer` runs once: true only for `answer(_:confirmed:)` with this ticket, false when cancelled or replaced.
+    public func ask(_ request: Request, answer: @escaping (Bool) -> Void) {
+        let replaced = pending
+        lastTicket += 1
+        pending = Pending(request: request, ticket: lastTicket, answer: answer)
+        onChange?()
+        replaced?.answer(false)
+    }
+
+    /// The ticket keeps a late click on a replaced confirmation from answering the new one.
+    public func answer(_ ticket: Int, confirmed: Bool) {
+        guard let pending, pending.ticket == ticket else { return }
+        self.pending = nil
+        onChange?()
+        pending.answer(confirmed)
+    }
+}
+
+extension DialogQueue.Content: Equatable where Notice: Equatable, Request: Equatable {}

@@ -7,6 +7,7 @@ struct MenuContentView: View {
     let onSettings: () -> Void
     let onSetup: () -> Void
     let onSignIn: (ProviderID) -> Void
+    let onQuit: () -> Void
     @ObservedObject private var updates = UpdateModel.shared
     @ObservedObject private var whatsNew = WhatsNewModel.shared
     @State private var hoversRefresh = false
@@ -115,7 +116,7 @@ struct MenuContentView: View {
             .buttonStyle(.plain)
             .help("Preferences")
 
-            Button(action: confirmQuit) {
+            Button(action: onQuit) {
                 Image(systemName: "power")
             }
             .buttonStyle(.plain)
@@ -153,19 +154,6 @@ struct MenuContentView: View {
     private func waitText(until end: Date, now: Date) -> String {
         let seconds = max(1, Int(end.timeIntervalSince(now).rounded(.up)))
         return "Try again in \(seconds) second\(seconds == 1 ? "" : "s")"
-    }
-
-    private func confirmQuit() {
-        let alert = NSAlert()
-        alert.messageText = "Quit gas?"
-        alert.informativeText = "The menu bar item and desktop panel will stop updating until you reopen the app."
-        alert.addButton(withTitle: "Quit")
-        let cancel = alert.addButton(withTitle: "Cancel")
-        cancel.keyEquivalent = "\u{1b}"   // Escape cancels
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSApplication.shared.terminate(nil)
-        }
     }
 }
 

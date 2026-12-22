@@ -28,12 +28,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panelController.viewModel = viewModel
         let setupModel = SetupModel(viewModel: viewModel)
         panelController.setupModel = setupModel
+        panelController.onQuit = { [weak self] in self?.confirmQuit() }
         statusItemController = StatusItemController(viewModel: viewModel) { [weak self] in
             self?.panelController.openSettings()
         } onSetup: { [weak self] in
             self?.panelController.openSetup()
         } onSignIn: { [weak self] provider in
             self?.panelController.signIn(provider)
+        } onQuit: { [weak self] in
+            self?.confirmQuit()
         }
         let defaults = UserDefaults.standard
         let freshInstall = !defaults.bool(forKey: "setupShown")
@@ -86,6 +89,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard viewModel?.notifications.permission != .allowed else { return }
             self?.noticeDialog.show(.reset(notice))
         }
+        viewModel.resets.onConfirm = { [weak self] request, answer in
+            self?.noticeDialog.confirm(request, answer: answer)
+        }
         #if DEBUG
         let sample = DialogNotice.critical("Claude · Session is at 92%.\nCodex · Weekly is at 88%.")
         if ProcessInfo.processInfo.environment["GAS_DEBUG_CRITICAL"] != nil {
@@ -102,6 +108,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         defaultsObserver = NotificationCenter.default.addObserver(
             forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.applyPanelVisibility() }
+        }
+    }
+
+    private func confirmQuit() {
+        noticeDialog.confirm(.quit) { confirmed in
+            if confirmed { NSApplication.shared.terminate(nil) }
         }
     }
 

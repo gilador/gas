@@ -7,8 +7,23 @@ struct ResetBadge: View {
     var glows = false
     var size: CGFloat = 9
     var help: String? = nil
+    var onUse: (() -> Void)? = nil
 
     var body: some View {
+        if let onUse {
+            // A tap, not a Button: a Button would keep a drag that starts here from moving the panel.
+            badge
+                .onTapGesture(perform: onUse)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(ResetText.use)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityAction(.default, onUse)
+        } else {
+            badge
+        }
+    }
+
+    private var badge: some View {
         HStack(spacing: 2) {
             ResetIcon(glows: glows, size: size)
             Text(count)

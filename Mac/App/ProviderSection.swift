@@ -15,9 +15,13 @@ struct ProviderSection: View {
             HStack(spacing: 5) {
                 ProviderIcon(provider: snapshot.provider, size: 12)
                 Text(snapshot.provider.displayName)
-                if let count = resets().countText {
+                if resets().countText != nil {
                     Spacer()
-                    ResetBadge(count: count, help: resets().countHelp)
+                    TimelineView(.everyMinute) { _ in
+                        let state = resets()
+                        ResetBadge(count: state.countText ?? "", help: state.countHelp,
+                                   onUse: state.button == .ready ? onUseReset : nil)
+                    }
                 }
             }
             .font(.caption.bold())

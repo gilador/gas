@@ -7,6 +7,7 @@ import UsageCore
 final class DesktopPanelController {
     var viewModel: UsageViewModel?
     var setupModel: SetupModel?
+    var onQuit: () -> Void = {}
 
     private var panel: NSPanel?
     // Lazy: a hosting view made before the app finishes launching stops the panel from sizing to its content.
@@ -75,7 +76,8 @@ final class DesktopPanelController {
             rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets,
                                       onSettings: { [weak self] in self?.openSettings() },
                                       onSetup: { [weak self] in self?.openSetup() },
-                                      onSignIn: { [weak self] in self?.signIn($0) }))
+                                      onSignIn: { [weak self] in self?.signIn($0) },
+                                      onQuit: onQuit))
         NSApp.activate()
         let horizontal = UserDefaults.standard.bool(forKey: DesktopPanelView.horizontalKey)
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: horizontal ? .minY : .minX)

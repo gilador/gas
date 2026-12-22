@@ -112,12 +112,13 @@ public final class ResetCenter: @unchecked Sendable {
         let entry = locked { entries[snapshot.provider] } ?? Entry()
         guard let resets = snapshot.resets, resets.available > 0 else { return ResetState(result: entry.result?.value) }
         let shown = Self.merge(entry.details, into: resets)
+        let button = button(entry, snapshot)
         return ResetState(countText: ResetCountText.text(for: resets.available),
-                          countHelp: ResetText.badgeHelp(available: resets.available),
+                          countHelp: ResetText.badgeHelp(available: resets.available, clickable: button == .ready),
                           rowText: ResetText.row(available: resets.available, firstExpiry: shown.firstExpiry,
                                                  isNew: entry.arrival != nil),
                           glows: entry.arrival?.seen == false,
-                          button: button(entry, snapshot),
+                          button: button,
                           result: entry.result?.value)
     }
 

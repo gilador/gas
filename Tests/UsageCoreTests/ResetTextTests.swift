@@ -29,6 +29,9 @@ final class ResetTextTests: XCTestCase {
         XCTAssertEqual(ResetText.badgeHelp(available: 1), "1 reset is available")
         XCTAssertEqual(ResetText.badgeHelp(available: 2), "More than 1 reset is available")
         XCTAssertEqual(ResetText.badgeHelp(available: 7), "More than 1 reset is available")
+        XCTAssertNil(ResetText.badgeHelp(available: 0, clickable: true))
+        XCTAssertEqual(ResetText.badgeHelp(available: 1, clickable: true), "1 reset is available. Click to use it.")
+        XCTAssertEqual(ResetText.badgeHelp(available: 2, clickable: true), "More than 1 reset is available. Click to use it.")
     }
 
     func testConfirmation() {

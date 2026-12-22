@@ -69,7 +69,7 @@ The owner's words: "showing it is first priority, and also notify when a new cou
 
 Count text: `1` for one, `1+` for more. One icon everywhere, two circular arrows, in the green gas uses for a healthy bar. *(Owner's pick, 2026-12-22: start with the circular arrows.)*
 
-Hovering the icon and its number reads "1 reset is available", or "More than 1 reset is available".
+Hovering the icon and its number reads "1 reset is available", or "More than 1 reset is available". While `Use reset` is offered, the text ends with ". Click to use it.", and a click on the icon or its number, on the panel and in the menu, opens the same confirmation as the button. *(Owner's request, 2026-12-23.)*
 
 Floating panel, vertical layout, above the "4m ago" line of that provider:
 

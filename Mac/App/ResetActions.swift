@@ -1,5 +1,5 @@
-import AppKit
 import Combine
+import Foundation
 import UsageCore
 
 /// Connects `ResetCenter` to the app: the Codex CLI, the confirmation and the refresh after an attempt.
@@ -7,6 +7,8 @@ import UsageCore
 final class ResetActions: ObservableObject {
     weak var viewModel: UsageViewModel?
     var onNewReset: ((ResetNotice) -> Void)?
+    /// Unset means nobody can confirm, so no reset is used.
+    var onConfirm: ((ConfirmationRequest, @escaping (Bool) -> Void) -> Void)?
     private let center: ResetCenter
     #if DEBUG
     private static let demo = ResetDemo(environment: ProcessInfo.processInfo.environment)
@@ -62,29 +64,21 @@ final class ResetActions: ObservableObject {
     }
 
     func use(_ provider: ProviderID) {
-        guard let clicked = visibleSnapshot(provider), confirms(provider) else { return }
-        // The account can change while the confirmation is open.
-        let current = visibleSnapshot(provider)
-        Task {
-            guard let use = await center.use(confirmed: clicked, current: current) else { return }
-            if use.outcome.usedReset && !Self.isDemo { AnalyticsService.shared.recordResetUsed() }
-            if use.needsRefresh { await viewModel?.refreshAfterReset(provider) }
+        guard let clicked = visibleSnapshot(provider) else { return }
+        onConfirm?(.useReset(provider)) { [weak self] confirmed in
+            guard confirmed, let self else { return }
+            // The account can change while the confirmation is open.
+            let current = visibleSnapshot(provider)
+            Task {
+                guard let use = await self.center.use(confirmed: clicked, current: current) else { return }
+                if use.outcome.usedReset && !Self.isDemo { AnalyticsService.shared.recordResetUsed() }
+                if use.needsRefresh { await self.viewModel?.refreshAfterReset(provider) }
+            }
         }
     }
 
     private func visibleSnapshot(_ provider: ProviderID) -> UsageSnapshot? {
         viewModel?.visibleSnapshots.first { $0.provider == provider }
-    }
-
-    private func confirms(_ provider: ProviderID) -> Bool {
-        let alert = NSAlert()
-        alert.messageText = ResetText.confirmationTitle(provider)
-        alert.informativeText = ResetText.confirmationDetail(provider)
-        // No Return key: a reset can't be taken back.
-        alert.addButton(withTitle: ResetText.use).keyEquivalent = ""
-        alert.addButton(withTitle: ResetText.cancel).keyEquivalent = "\u{1b}"
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn
     }
 
     private static func codexCenter(_ containerURL: URL) -> ResetCenter {

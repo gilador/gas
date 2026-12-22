@@ -2,8 +2,16 @@ import AppKit
 import SwiftUI
 import UsageCore
 
+struct DialogBadge {
+    let symbol: String
+    let accent: Color
+
+    static let critical = DialogBadge(symbol: "exclamationmark.triangle.fill", accent: LimitPalette.critical)
+    static let reset = DialogBadge(symbol: "arrow.triangle.2.circlepath", accent: LimitPalette.healthy)
+}
+
 struct DialogNotice: Identifiable {
-    enum Kind: Int { case critical, reset }
+    enum Kind: Comparable { case critical, reset }
 
     let kind: Kind
     let title: String
@@ -19,34 +27,59 @@ struct DialogNotice: Identifiable {
         DialogNotice(kind: .reset, title: notice.title, body: notice.body)
     }
 
-    var symbol: String {
+    var badge: DialogBadge {
         switch kind {
-        case .critical: return "exclamationmark.triangle.fill"
-        case .reset: return "arrow.triangle.2.circlepath"
-        }
-    }
-
-    var accent: Color {
-        switch kind {
-        case .critical: return LimitPalette.critical
-        case .reset: return LimitPalette.healthy
+        case .critical: return .critical
+        case .reset: return .reset
         }
     }
 }
 
-/// Shows notices in one card, a section per kind. A normal window: `runModal()` would hold the main queue, and every refresh with it.
+struct ConfirmationRequest {
+    let title: String
+    let body: String
+    let badge: DialogBadge?
+    let action: String
+    let actionColor: Color
+
+    static func useReset(_ provider: ProviderID) -> ConfirmationRequest {
+        ConfirmationRequest(title: ResetText.confirmationTitle(provider), body: ResetText.confirmationDetail(provider),
+                            badge: .reset, action: ResetText.use, actionColor: LimitPalette.healthy)
+    }
+
+    static let quit = ConfirmationRequest(
+        title: "Quit gas?", body: "The menu bar item and desktop panel will stop updating until you reopen the app.",
+        badge: nil, action: "Quit", actionColor: .primary)
+}
+
+typealias NoticeDialogQueue = DialogQueue<DialogNotice, ConfirmationRequest>
+
+/// Shows every dialog of gas in one card. A normal window: a modal one would hold the main queue, and every refresh with it.
 @MainActor
 final class NoticeDialogPresenter {
-    private var notices: [DialogNotice] = []
+    private let queue = NoticeDialogQueue()
     private var panel: NSPanel?
     private var host: TrackingHostingView<NoticeDialogView>?
     private let pointer = PointerTracker()
 
-    func show(_ notice: DialogNotice) {
-        notices.removeAll { $0.kind == notice.kind }
-        notices.append(notice)
-        notices.sort { $0.kind.rawValue < $1.kind.rawValue }
-        let view = NoticeDialogView(notices: notices, pointer: pointer, onClose: { [weak self] in self?.close() })
+    init() {
+        queue.onChange = { [weak self] in self?.update() }
+    }
+
+    func show(_ notice: DialogNotice) { queue.add(notice) }
+
+    /// `answer` gets true only from a click on the action button.
+    func confirm(_ request: ConfirmationRequest, answer: @escaping (Bool) -> Void) {
+        queue.ask(request, answer: answer)
+    }
+
+    private func update() {
+        // The card moves under a still pointer, so the old position says nothing about the new buttons.
+        pointer.location = nil
+        guard let content = queue.content else { return close() }
+        let view = NoticeDialogView(content: content, icon: NSApp.applicationIconImage, pointer: pointer,
+                                    onDismiss: { [weak self] in self?.queue.dismissNotices() },
+                                    onAnswer: { [weak self] in self?.queue.answer($0, confirmed: $1) })
         if let host {
             host.rootView = view
         } else {
@@ -62,8 +95,6 @@ final class NoticeDialogPresenter {
         panel?.orderOut(nil)
         panel = nil
         host = nil
-        notices = []
-        pointer.location = nil
     }
 
     private func makePanel(_ view: NoticeDialogView) {
@@ -105,23 +136,48 @@ final class NoticePanel: GlassPanel {
 }
 
 struct NoticeDialogView: View {
-    let notices: [DialogNotice]
-    @ObservedObject var pointer: PointerTracker
-    let onClose: () -> Void
+    let content: NoticeDialogQueue.Content
+    let icon: NSImage
+    let pointer: PointerTracker
+    let onDismiss: () -> Void
+    let onAnswer: (_ ticket: Int, _ confirmed: Bool) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var entered = false
-    @State private var buttonFrame: CGRect = .zero
 
     var body: some View {
         let shown = entered || reduceMotion
         VStack(spacing: 14) {
-            ForEach(notices) { notice in
-                if notice.id != notices.first?.id {
-                    Rectangle().fill(.white.opacity(0.15)).frame(height: 1)
+            switch content {
+            case .notices(let notices):
+                let single = notices.count == 1 ? notices.first : nil
+                VStack(spacing: 10) {
+                    header(single?.badge)
+                    VStack(spacing: 14) {
+                        ForEach(notices) { notice in
+                            if notice.id != notices.first?.id {
+                                Rectangle().fill(.white.opacity(0.15)).frame(height: 1)
+                            }
+                            section(notice.title, notice.body, symbol: single == nil ? notice.badge : nil)
+                        }
+                    }
                 }
-                section(notice)
+                DialogButton(title: "Copy that", color: single?.badge.accent ?? .primary, pointer: pointer, action: onDismiss)
+            case .confirmation(let request, let ticket):
+                VStack(spacing: 10) {
+                    header(request.badge)
+                    section(request.title, request.body)
+                }
+                HStack(spacing: 6) {
+                    DialogButton(title: ResetText.cancel, color: .secondary, fillsWidth: true, pointer: pointer) {
+                        onAnswer(ticket, false)
+                    }
+                    DialogButton(title: request.action, color: request.actionColor, fillsWidth: true, pointer: pointer) {
+                        onAnswer(ticket, true)
+                    }
+                }
+                // New buttons for each confirmation: a press that began on the last one must not end on this one.
+                .id(ticket)
             }
-            button
         }
         .padding(EdgeInsets(top: 20, leading: 18, bottom: 12, trailing: 18))
         .frame(width: 260)
@@ -135,18 +191,31 @@ struct NoticeDialogView: View {
         }
     }
 
-    private func section(_ notice: DialogNotice) -> some View {
+    private func header(_ badge: DialogBadge?) -> some View {
+        Image(nsImage: icon)
+            .resizable()
+            .interpolation(.high)
+            .frame(width: 44, height: 44)
+            .overlay(alignment: .bottomTrailing) {
+                if let badge {
+                    Image(systemName: badge.symbol)
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(badge.accent)
+                        .frame(width: 20, height: 20)
+                        .background(Circle().fill(badge.accent.opacity(0.25)))
+                        .background(Circle().fill(Color(white: 0.12)))
+                        .offset(x: 5, y: 5)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+
+    private func section(_ title: String, _ detail: String, symbol: DialogBadge? = nil) -> some View {
         VStack(spacing: 6) {
-            Image(systemName: notice.symbol)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(notice.accent)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(notice.accent.opacity(0.18)))
-                .padding(.bottom, 4)
-                .accessibilityHidden(true)
-            Text(notice.title)
+            titleText(title, symbol)
                 .font(.system(size: 15, weight: .semibold))
-            Text(notice.body)
+                .accessibilityLabel(title)
+            Text(detail)
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
         }
@@ -155,28 +224,45 @@ struct NoticeDialogView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var button: some View {
-        Button(action: onClose) {
-            Text("Copy that")
+    /// The symbol is part of the text, so it stays on the first line when a long title wraps.
+    private func titleText(_ title: String, _ symbol: DialogBadge?) -> Text {
+        guard let symbol else { return Text(title) }
+        let image = Text(Image(systemName: symbol.symbol)).font(.system(size: 13, weight: .semibold)).foregroundStyle(symbol.accent)
+        return image + Text(" " + title)
+    }
+}
+
+private struct DialogButton: View {
+    let title: String
+    let color: Color
+    var fillsWidth = false
+    @ObservedObject var pointer: PointerTracker
+    let action: () -> Void
+    @State private var frame: CGRect = .zero
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(notices.count == 1 ? notices[0].accent : .primary)
+                .foregroundStyle(color)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
-                .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(buttonHovered ? 0.1 : 0)))
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(hovered ? 0.1 : 0)))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .focusable(false)
         .background(GeometryReader { proxy in
             Color.clear
-                .onAppear { buttonFrame = proxy.frame(in: .global) }
-                .onChange(of: proxy.frame(in: .global)) { _, frame in buttonFrame = frame }
+                .onAppear { frame = proxy.frame(in: .global) }
+                .onChange(of: proxy.frame(in: .global)) { _, new in frame = new }
         })
     }
 
     /// SwiftUI hover is silent in this never-active app, so the tracked pointer decides.
-    private var buttonHovered: Bool {
+    private var hovered: Bool {
         guard let location = pointer.location else { return false }
-        return buttonFrame.contains(location)
+        return frame.contains(location)
     }
 }

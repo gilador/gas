@@ -123,7 +123,18 @@ final class ResetCenterTests: XCTestCase {
         XCTAssertEqual(state.countText, "1+")
         XCTAssertEqual(state.rowText, "1+ resets available")
         XCTAssertEqual(state.countHelp, "More than 1 reset is available")
-        XCTAssertEqual(center.state(for: snapshot(1)).countHelp, "1 reset is available")
+        XCTAssertEqual(center.state(for: snapshot(1, tag: nil)).countHelp, "1 reset is available")
+    }
+
+    func testTheCountSaysItCanBeClickedOnlyWhileAResetIsOffered() async {
+        let reading = snapshot(1)
+        XCTAssertEqual(center.state(for: reading).countHelp, "1 reset is available. Click to use it.")
+        XCTAssertEqual(center.state(for: snapshot(2)).countHelp, "More than 1 reset is available. Click to use it.")
+        XCTAssertEqual(center.state(for: snapshot(1, age: 600)).countHelp, "1 reset is available")
+        cli.answer(.reset)
+        _ = await center.use(reading)
+        XCTAssertEqual(button(reading), .checking)
+        XCTAssertEqual(center.state(for: reading).countHelp, "1 reset is available")
     }
 
     func testUseSendsNothingWhenNotOffered() async {
