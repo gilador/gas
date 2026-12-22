@@ -99,8 +99,8 @@ With more than one: "1+ resets available · first expires Dec 26". Without a kno
 - A new setting, on by default, in the Notifications section: "Tell me when I get a reset".
 - **How it reaches the user differs by platform, as for low-fuel warnings today:**
   - Windows: a tray notification with the text above.
-  - Mac: public builds are signed ad-hoc, and macOS gives such builds no system notifications (`NotificationManager` only works in a team-signed build). So on the Mac the provider blinks on the panel and in the menu bar, as it does for a warning but in green and only when no warning is active for that provider, the count appears, and the menu row reads "New: 1 reset available" until the menu has been opened once. A team-signed build also posts the system notification.
-  - Whether the Mac should also draw its own small text popup next to the panel is an open question for the owner.
+  - Mac: public builds are signed ad-hoc, and macOS gives such builds no system notifications (`NotificationManager` only works in a team-signed build). So on the Mac the circular-arrows icon of that provider glows: a slow, soft green pulse on the icon alone, wherever the panel shows the count. Nothing else on the panel changes: no blink, no frame around the provider, no popup. The glow stops when the menu has been opened once, and until then the menu row reads "New: 1 reset available". A team-signed build also posts the system notification. *(Owner's decision, 2026-12-22: no popup, no green frame, the icon glows. That the glow stops when the menu opens is the agent's call.)*
+  - Both: the panel icon glows the same way on Windows, so the two panels match. *(Agent's call, for parity.)*
 
 ### Use reset
 
@@ -163,7 +163,4 @@ This is the first gas action that changes something on a user's account. It gets
 1. The icon: the circular arrows, in both places.
 2. Silent on first sight: yes. gas does not notify for a reset you already had when you update.
 3. No setting to hide the count on the panel.
-
-## Open question for the owner
-
-On the Mac, public builds cannot post system notifications. Is a green blink plus a "New" line in the menu enough, or should gas draw its own small text popup next to the panel ("You just got a reset on Codex")?
+4. Telling the user on the Mac: the icon glows. No popup and no green frame around the provider.

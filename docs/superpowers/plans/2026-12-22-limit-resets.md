@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-22-limit-resets-design.md`. Decision record: `docs/adr/0022-gas-can-ask-a-provider-cli-to-use-a-reset.md` (proposed).
 
-**Status:** draft. The spec has open questions for the owner; Tasks 4 to 6 depend on his answers. Do not start building before the owner approves the spec.
+**Status:** draft. The owner answered the spec's four questions on 2026-12-22. Do not start building before the owner approves the spec.
 
 ## Global Constraints
 
@@ -112,7 +112,7 @@
 
 - [ ] **Step 1:** Panel: under the bar and above `age`, the circular-arrows icon and the count text in the healthy-bar green when `ResetCountText.text` is non-nil; same pair next to the percent in the horizontal and minimized branches. Add it to `helpText`.
 - [ ] **Step 2:** Menu: count at the right end of the provider header; the row "1 reset available · use by <date>" / "1+ resets available · first expires <date>", prefixed "New: " until the menu has been opened once after an arrival; the `Use reset` button; an `NSAlert` confirmation with the spec's words; the result line from the spec's table; `Open Codex` on failure (`https://chatgpt.com/codex/settings/usage`).
-- [ ] **Step 3:** Arrival: in `UsageViewModel.refresh`, after low fuel, run `ResetArrivalEvaluator` through `ThresholdMonitor` (same saved state), gated by the new setting; raise a green blink in `AlertCenter` and post a system notification where `NotificationManager` has a center.
+- [ ] **Step 3:** Arrival: in `UsageViewModel.refresh`, after low fuel, run `ResetArrivalEvaluator` through `ThresholdMonitor` (same saved state), gated by the new setting; mark the provider's reset as new so its circular-arrows icon glows on the panel (a slow green pulse on the icon alone, until the menu is opened; no blink in `AlertCenter`, no popup), and post a system notification where `NotificationManager` has a center.
 - [ ] **Step 4:** Expiry: when a snapshot's count is above 0 and differs from the count the cached details were read for, read `details` once in the background and merge the items into the shown summary.
 - [ ] **Step 5:** Setting "Tell me when I get a reset" (default on). What's new item "Limit resets", revision 6. Analytics counters `reset_notifications` and `resets_used` following `lowFuelWarnings` (property, CodingKeys, decode, encode, `subtracting`, payload, the key-set test, `docs/telemetry.md`).
 - [ ] **Step 6:** `swift test`, build the app, sign a Debug copy. Add a debug environment variable (as `GAS_DEBUG_PRIVACY` did) that shows a demo count of 1 and of 2 without a real reset, so the owner can see the panel and menu. `Use reset` in that mode talks to a fake, never to `codex`.
@@ -144,7 +144,7 @@
 **Files:** `Windows/Gas/Protocol/EngineMessages.cs` (:14, :92, :149), `EngineCommand.cs`, `MessageDecoder.cs`, `Panel/PanelModel.cs` (:81), `Panel/PanelView.cs` (`Age` :397, calls :221 and :272, minimized :226 and :253), `Popup/PopupModel.cs` (:118), `Popup/PopupView.xaml` (:167-236) and `.xaml.cs`, `Tray/TrayIcon.cs` (:56), `Core/SettingValues.cs`, `Settings/SettingsView.xaml`, `WhatsNew/WhatsNewContent.cs`; tests in `Windows/Gas.Tests` (`ProtocolTests.cs` commands table :192, `PanelTests`, `PopupTests`, `SettingsViewTests`, `WhatsNewTests`).
 
 - [ ] **Step 1:** Records and commands for the new fields and the two inbound messages; tests read the new shared fixtures.
-- [ ] **Step 2:** Panel line above the age text; popup header count, row, `Use reset` button, a confirmation dialog with the spec's words, result text, `Open Codex`.
+- [ ] **Step 2:** Panel line above the age text, its icon glowing (the same slow green pulse as on the Mac) while `isNew` is true; popup header count, row, `Use reset` button, a confirmation dialog with the spec's words, result text, `Open Codex`.
 - [ ] **Step 3:** The `reset` notify level as a tray notification with an information icon; the settings toggle; the What's new item and a bolt glyph present in both icon fonts.
 - [ ] **Step 4:** Build `WindowsLineChannel` and run the Swift tests on Windows; C# tests in Debug and Release.
 - [ ] **Step 5: Commit** `feat(resets): the Windows app shows resets and can use one`
