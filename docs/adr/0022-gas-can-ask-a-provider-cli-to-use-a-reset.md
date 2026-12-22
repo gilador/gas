@@ -14,12 +14,13 @@ The providers' own CLIs can redeem. The Codex CLI has a documented protocol for 
 gas may ask a provider's own CLI to use a limit reset, under these rules:
 
 1. **Only on the user's word.** A click on `Use reset`, then a click on a confirmation that says it cannot be undone. Never from a notification, a timer, a link, or the engine on its own.
-2. **Only through the provider's CLI**, found at the paths setup already trusts and started with the allow-list environment the installers get. gas reads no token for it, sends no token, and adds no HTTPS endpoint.
-3. **Only the named requests** of the CLI's documented protocol. For Codex: `initialize`, `account/rateLimits/read`, `account/rateLimitResetCredit/consume`.
-4. **One attempt, one idempotency key.** A retry of the same attempt reuses the key, so it cannot spend a second reset. A new click is a new attempt.
-5. **No CLI text leaves the parser.** gas reads the fields the design names and drops the rest. Results are shown in gas's own fixed words. Nothing from the CLI is logged or put in Copy diagnostics.
-6. **Unknown is said as unknown.** After a timeout gas does not claim success or failure; it refreshes usage and shows what the provider reports.
-7. The path gets a security review before it ships, as a new provider does.
+2. **Only through the provider's CLI**, found at the paths setup already trusts. On Windows it gets the installers' allow-list environment plus what the CLI needs to find its sign-in and the network; on the Mac it is started as setup starts it. gas reads no token for it, sends no token, and adds no HTTPS endpoint.
+3. **Only the named messages** of the CLI's documented protocol. For Codex: `initialize`, `initialized`, `account/rateLimits/read`, `account/rateLimitResetCredit/consume`.
+4. **One attempt, one idempotency key, saved before it is sent.** gas never sends the redeem request twice on its own. After an unknown outcome the next click reuses the saved key, so a reset that did go through is not spent again; a definite answer clears the key.
+5. **The right account.** Before redeeming, gas checks that the CLI is signed in to the account whose usage gas shows and that the CLI itself reports a reset. If not, it stops.
+6. **No CLI text leaves the parser.** gas reads the fields the design names and drops the rest. Results are shown in gas's own fixed words. Nothing from the CLI is logged or put in Copy diagnostics.
+7. **Unknown is said as unknown.** After a timeout gas does not claim success or failure; it refreshes usage and shows what the provider reports.
+8. The path gets a security review before it ships, as a new provider does.
 
 Reading stays as ADR 0004 says. This record adds one narrow way to act; it does not loosen the read-only rule for credential stores or allow gas to call write endpoints.
 
