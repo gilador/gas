@@ -74,7 +74,7 @@ Floating panel, vertical layout, above the "4m ago" line of that provider:
 ```
    48%
   ▕██▏
-  ⚡ 1
+  ⟳ 1
   4m ago
 ```
 
@@ -83,10 +83,10 @@ The horizontal layout and the minimized pill show the same icon and count next t
 Menu, under a provider. The count sits at the right end of the provider's header line (the header has no percent of its own; percents are per limit):
 
 ```
-Codex CLI                                     ⚡1
+Codex CLI                                     ⟳1
 Session (5h)       79% left · resets in 3h 10m
 Weekly             48% left · resets Thu 09:00
-⚡ 1 reset available · use by Dec 26      [ Use reset ]
+⟳ 1 reset available · use by Dec 26      [ Use reset ]
 ```
 
 With more than one: "1+ resets available · first expires Dec 26". Without a known date the "use by" part is left out.
@@ -108,19 +108,21 @@ With more than one: "1+ resets available · first expires Dec 26". Without a kno
 2. A click opens a confirmation in gas: "Use a Codex reset? It refills your Codex limits now. This can't be undone." with `Use reset` and `Cancel`.
 3. On confirm, gas finds the Codex CLI the way setup does and starts `codex app-server`. It sends `initialize` and `initialized`, then `account/rateLimits/read`. gas goes on only if the CLI's account is the one whose usage gas shows and the CLI also reports at least one available reset; otherwise it stops with the failure message. This keeps a CLI signed in to another account from spending that account's reset.
 4. Then gas sends `account/rateLimitResetCredit/consume` with a UUID as `idempotencyKey` and no `creditId` (the provider picks the next reset).
-5. **One attempt, one key, no retry by gas.** The key is saved before `consume` is sent. gas never sends `consume` twice on its own. If the answer is unknown (time limit, the child ended, gas quit), the key stays saved, and the next click on `Use reset` for that provider reuses it, so a reset that did go through answers `alreadyRedeemed` instead of spending another. The saved key is cleared by any definite answer.
-6. While an attempt runs, and after it until usage data newer than the attempt has arrived, the button is disabled and reads "Checking your limits…". The refresh after an attempt uses the normal manual refresh, with its request floor (ADR 0004).
-7. The button is offered only on current data: the provider's last fetch succeeded and is less than 10 minutes old. On older or failed data the count still shows, like the percentages do, but without the button.
+5. **One attempt, one key, no retry by gas.** The key is saved before `consume` is sent; if it cannot be saved, nothing is sent. gas never sends `consume` twice on its own. If the answer is unknown (time limit, the child ended, gas quit, an answer gas cannot read), the key stays saved, and the next click on `Use reset` for that provider and account reuses it, so a reset that did go through answers `alreadyRedeemed` instead of spending another. Keys are kept per account: a key saved for one account is never used, judged or cleared for another. A definite answer clears the key; so does fresh usage data that shows a lower count than at the click.
+6. While an attempt runs, and after it until usage data fetched after the answer has arrived, the button is disabled and reads "Checking your limits…". The refresh after an attempt uses the normal manual refresh, with its request floor (ADR 0004). Two answers free the button at once, with no refresh: `nothingToReset`, and a failure before anything was sent when no earlier key is saved.
+7. The button is offered only on current data: the provider's last fetch succeeded, is less than 10 minutes old, and names the account. On older or failed data the count still shows, like the percentages do, but without the button.
 8. Results, all in gas's own fixed words:
 
 | Answer | gas says | Then |
 | --- | --- | --- |
 | `reset` | "Your Codex limits were reset." | refresh |
 | `alreadyRedeemed` | the same | refresh |
-| `nothingToReset` | "Your Codex limits don't need a reset right now. Your reset is kept." | nothing |
+| `nothingToReset` | "Your Codex limits don't need a reset right now. Your reset is kept." | nothing; the button is free at once |
 | `noCredit` | "No reset is available any more." | refresh |
-| No answer in time, or the CLI ended after `consume` was sent | "Couldn't confirm the reset. Checking your limits." | refresh; the fresh count is the truth |
-| CLI missing, another account, an error, or an unknown answer | "Couldn't use the reset from gas." with an `Open Codex` button | the button opens the Codex usage page; nothing opens by itself |
+| No answer in time, the CLI ended after `consume` was sent, or an answer gas cannot read | "Couldn't confirm the reset. Checking your limits." | refresh; the key is kept; the fresh count decides |
+| CLI missing, another account, or the CLI refused the request | "Couldn't use the reset from gas." with an `Open Codex` button | the button opens the Codex usage page; nothing opens by itself. The button is free at once, unless a key from an earlier unclear attempt is still saved; then as the row above |
+
+After an unclear answer the fresh count decides. Lower than at the click: "Your Codex limits were reset.", and the key is cleared. Not lower: "Couldn't use the reset from gas." with `Open Codex`, and the key is kept for the next click.
 
 ### Security
 

@@ -145,7 +145,7 @@
 
 - [ ] **Step 1:** Records and commands for the new fields and the two inbound messages; tests read the new shared fixtures.
 - [ ] **Step 2:** Panel line above the age text, its icon glowing (the same slow green pulse as on the Mac) while `isNew` is true; popup header count, row, `Use reset` button, a confirmation dialog with the spec's words, result text, `Open Codex`.
-- [ ] **Step 3:** The `reset` notify level as a tray notification with an information icon; the settings toggle; the What's new item and a bolt glyph present in both icon fonts.
+- [ ] **Step 3:** The `reset` notify level as a tray notification with an information icon; the settings toggle; the What's new item and a circular-arrows glyph present in both icon fonts.
 - [ ] **Step 4:** Build `WindowsLineChannel` and run the Swift tests on Windows; C# tests in Debug and Release.
 - [ ] **Step 5: Commit** `feat(resets): the Windows app shows resets and can use one`
 
