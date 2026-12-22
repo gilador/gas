@@ -73,10 +73,12 @@ public sealed class ResetUse
         asked.Prompt.Dismiss();
     }
 
+    public static bool Offers(ResetsState? resets) => resets is { CanUse: true, Working: false, Offer.Length: > 0 };
+
+    public static bool Offers(StateMessage? state, string provider) => Offered(state, provider) is not null;
+
     private static ResetsState? Offered(StateMessage? state, string provider) =>
-        state?.Providers.FirstOrDefault(candidate => candidate.Id == provider)?.Resets is { CanUse: true, Working: false, Offer.Length: > 0 } resets
-            ? resets
-            : null;
+        state?.Providers.FirstOrDefault(candidate => candidate.Id == provider)?.Resets is { } resets && Offers(resets) ? resets : null;
 
     private sealed record Asked(string Provider, string Offer, IResetPrompt Prompt);
 }

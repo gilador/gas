@@ -77,6 +77,7 @@ public sealed record PanelItem
     public string? ResetsText { get; init; }
     public string? ResetsHelp { get; init; }
     public bool ResetsNew { get; init; }
+    public bool ResetsClickable { get; init; }
     public Brush ResetsBrush { get; init; } = Brushes.Transparent;
 
     // SwiftUI hands the bar's capsules the stack's full width, which its widest mark sets.
@@ -140,6 +141,7 @@ public sealed record PanelItem
             ResetsText = string.IsNullOrEmpty(provider.Panel.ResetsText) ? null : provider.Panel.ResetsText,
             ResetsHelp = provider.Panel.ResetsHelp,
             ResetsNew = provider.Panel.ResetsNew,
+            ResetsClickable = ResetUse.Offers(provider.Resets),
             ResetsBrush = theme.Green,
         };
     }

@@ -37,7 +37,7 @@ public class ResetsTests
         Assert.Null(state.Providers[0].Panel.ResetsText);
         var resets = state.Providers[1].Resets!;
         Assert.Equal("1", resets.CountText);
-        Assert.Equal("1 reset is available", resets.CountHelp);
+        Assert.Equal("1 reset is available. Click to use it.", resets.CountHelp);
         Assert.Equal("New: 1 reset available · use by Dec 26", resets.RowText);
         Assert.True(resets.IsNew);
         Assert.True(resets.CanUse);
@@ -51,7 +51,7 @@ public class ResetsTests
         Assert.Equal("It refills your Codex limits now. This can't be undone.", resets.ConfirmDetail);
         Assert.Equal("Cancel", resets.CancelText);
         var panel = state.Providers[1].Panel;
-        Assert.Equal(("1", "1 reset is available", true), (panel.ResetsText, panel.ResetsHelp, panel.ResetsNew));
+        Assert.Equal(("1", "1 reset is available. Click to use it.", true), (panel.ResetsText, panel.ResetsHelp, panel.ResetsNew));
         Assert.True(state.Settings[SettingKeys.NotifyNewReset].GetBoolean());
     }
 
@@ -97,7 +97,7 @@ public class ResetsTests
         var state = State("state-resets.json");
         var ready = Codex(state).Resets!;
         Assert.Equal(("Use reset", true), (ready.ButtonText, ready.ButtonEnabled));
-        Assert.Equal(("1", "1 reset is available", "New: 1 reset available · use by Dec 26"), (ready.CountText, ready.CountHelp, ready.RowText));
+        Assert.Equal(("1", "1 reset is available. Click to use it.", "New: 1 reset available · use by Dec 26"), (ready.CountText, ready.CountHelp, ready.RowText));
 
         var working = Codex(WithResets(state, resets => resets with { CanUse = false, Offer = null, Working = true })).Resets!;
         Assert.Equal(("Checking your limits…", false), (working.ButtonText, working.ButtonEnabled));
@@ -175,7 +175,7 @@ public class ResetsTests
         var state = State("state-resets.json");
         var items = PanelModel.Build(state, ThemePalette.Dark).Items;
         Assert.Null(items[0].ResetsText);
-        Assert.Equal(("1", "1 reset is available", true), (items[1].ResetsText, items[1].ResetsHelp, items[1].ResetsNew));
+        Assert.Equal(("1", "1 reset is available. Click to use it.", true), (items[1].ResetsText, items[1].ResetsHelp, items[1].ResetsNew));
 
         var layouts = new[] { (false, false, false), (true, false, false), (false, true, false), (false, false, true), (true, false, true) };
         foreach (var (horizontal, extended, minimized) in layouts)
@@ -191,7 +191,7 @@ public class ResetsTests
                 return (number.Text, badge.ToolTip as string, icon.Effect is not null && icon.Text == PanelView.ResetGlyph);
             });
             Assert.Equal("1", count);
-            Assert.Equal("1 reset is available", tip);
+            Assert.Equal("1 reset is available. Click to use it.", tip);
             Assert.True(glows);
         }
 
@@ -209,6 +209,147 @@ public class ResetsTests
             view.Show(PanelModel.Build(State("state-healthy.json"), ThemePalette.Dark));
             return view.ResetBadges.ToList();
         }));
+    }
+
+    [Fact]
+    public void TheCountIsClickableOnlyWhileAResetIsOnOffer()
+    {
+        var state = State("state-resets.json");
+        Assert.True(Codex(state).Resets!.CountClickable);
+        Assert.True(PanelModel.Build(state, ThemePalette.Dark).Items[1].ResetsClickable);
+        var closed = new[]
+        {
+            State("state-resets-failed.json"),
+            WithResets(state, resets => resets with { CanUse = false, Offer = null }),
+            WithResets(state, resets => resets with { Offer = null }),
+            WithResets(state, resets => resets with { Offer = "" }),
+        };
+        foreach (var other in closed)
+        {
+            Assert.False(Codex(other).Resets!.CountClickable);
+            Assert.False(PanelModel.Build(other, ThemePalette.Dark).Items[1].ResetsClickable);
+        }
+        Assert.False(PanelModel.Build(state, ThemePalette.Dark).Items[0].ResetsClickable);
+    }
+
+    [Fact]
+    public void AClickOnThePopupCountOpensTheConfirmationWithThatStatesOffer()
+    {
+        var state = State("state-resets.json");
+        var (cursor, sent, prompts) = TrayTests.RunOnSta(() =>
+        {
+            var sent = new List<EngineCommand>();
+            var prompts = new List<FakePrompt>();
+            var flow = new ResetUse(sent.Add, resets =>
+            {
+                var prompt = new FakePrompt(resets);
+                prompts.Add(prompt);
+                return prompt;
+            });
+            var view = new PopupView();
+            view.UseResetRequested += id => flow.Request(state, id);
+            var count = PopupCount(view, state);
+            ClickUp(count);
+            var beforeConfirm = sent.ToList();
+            prompts.Single().Confirm();
+            return (count.Cursor, (beforeConfirm, sent), prompts.Select(prompt => (prompt.Opened, prompt.Resets.Offer)).ToList());
+        });
+        Assert.Equal(Cursors.Hand, cursor);
+        Assert.Empty(sent.beforeConfirm);
+        Assert.Equal([new UseResetCommand("openai", Offer)], sent.sent);
+        Assert.Equal([(true, (string?)Offer)], prompts);
+    }
+
+    [Fact]
+    public void AClickOnThePopupCountDoesNothingWhileNoResetIsOnOffer()
+    {
+        foreach (var state in new[] { State("state-resets-failed.json"), WithResets(State("state-resets.json"), resets => resets with { CanUse = false, Offer = null }) })
+        {
+            var (cursor, asked) = TrayTests.RunOnSta(() =>
+            {
+                var view = new PopupView();
+                var asked = new List<string>();
+                view.UseResetRequested += asked.Add;
+                var count = PopupCount(view, state);
+                ClickUp(count);
+                return (count.Cursor, asked);
+            });
+            Assert.NotEqual(Cursors.Hand, cursor);
+            Assert.Empty(asked);
+        }
+    }
+
+    [Fact]
+    public void AClickOnThePanelCountAsksAndNeitherFlipsNorMinimizesNorDrags()
+    {
+        foreach (var (horizontal, minimized) in new[] { (false, false), (true, false), (false, true), (true, true) })
+        {
+            var state = WithPanel(State("state-resets.json"), horizontal, minimized);
+            var result = TrayTests.RunOnSta(() =>
+            {
+                var panel = new PanelWindow(glass: false) { Left = -10000, Top = -10000, ShowActivated = false };
+                var log = new List<string>();
+                panel.Clicked += () => log.Add("clicked");
+                panel.EdgeClicked += () => log.Add("edge");
+                panel.PillClicked += () => log.Add("pill");
+                panel.DragEnded += _ => log.Add("dragged");
+                panel.ResetsClicked += id => log.Add("resets " + id);
+                try
+                {
+                    panel.View.Show(PanelModel.Build(state, ThemePalette.Dark));
+                    panel.Show();
+                    panel.UpdateLayout();
+                    var badge = Assert.Single(panel.View.ResetBadges);
+                    var at = badge.TranslatePoint(new Point(badge.ActualWidth / 2, badge.ActualHeight / 2), panel.View);
+                    var start = panel.RectPx.TopLeft;
+                    var part = panel.View.PartAt(at);
+                    panel.Press(at, new Point(100, 100));
+                    panel.Release(at, new Point(101, 100));
+                    var afterClick = log.ToList();
+                    panel.Press(at, new Point(100, 100));
+                    panel.Release(new Point(-50, -50), new Point(160, 160));
+                    return (part, afterClick, log, Moved: panel.RectPx.TopLeft != start, badge.Cursor);
+                }
+                finally
+                {
+                    panel.Close();
+                }
+            });
+            Assert.Equal(PanelPart.Resets, result.part);
+            Assert.Equal(["resets openai"], result.afterClick);
+            Assert.Equal(["resets openai"], result.log);
+            Assert.False(result.Moved);
+            Assert.Equal(Cursors.Hand, result.Cursor);
+        }
+    }
+
+    [Fact]
+    public void APanelCountWithoutAnOfferIsPartOfTheBody()
+    {
+        var state = State("state-resets-failed.json");
+        var (part, cursor) = TrayTests.RunOnSta(() =>
+        {
+            var view = new PanelView();
+            view.Show(PanelModel.Build(state, ThemePalette.Dark));
+            view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            view.Arrange(new Rect(view.DesiredSize));
+            view.UpdateLayout();
+            var badge = Assert.Single(view.ResetBadges);
+            return (view.PartAt(badge.TranslatePoint(new Point(badge.ActualWidth / 2, badge.ActualHeight / 2), view)), badge.Cursor);
+        });
+        Assert.Equal(PanelPart.Body, part);
+        Assert.NotEqual(Cursors.Hand, cursor);
+    }
+
+    [Fact]
+    public void ThePanelAsksOnlyWhileTheStateOffersThatProvidersReset()
+    {
+        var state = State("state-resets.json");
+        Assert.True(PanelController.AsksForReset(state, "openai"));
+        Assert.False(PanelController.AsksForReset(state, "claude"));
+        Assert.False(PanelController.AsksForReset(null, "openai"));
+        Assert.False(PanelController.AsksForReset(State("state-resets-failed.json"), "openai"));
+        Assert.False(PanelController.AsksForReset(WithResets(state, resets => resets with { CanUse = false, Offer = null }), "openai"));
     }
 
     [Fact]
@@ -506,6 +647,29 @@ public class ResetsTests
         });
         Assert.True(shown);
         Assert.Equal(["""{"type":"setSetting","key":"notifyNewReset","value":false}"""], sent);
+    }
+
+    private static StateMessage WithPanel(StateMessage state, bool horizontal, bool minimized)
+    {
+        var settings = state.Settings.ToDictionary();
+        settings[SettingKeys.PanelHorizontal] = System.Text.Json.JsonSerializer.SerializeToElement(horizontal);
+        settings[SettingKeys.PanelMinimized] = System.Text.Json.JsonSerializer.SerializeToElement(minimized);
+        return state with { Settings = settings };
+    }
+
+    private static FrameworkElement PopupCount(PopupView view, StateMessage state)
+    {
+        view.Show(PopupModel.Build(state, new EngineStatus(EngineStatusKind.Running), false, true, new UiHooks(), ThemePalette.Dark, Now));
+        view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        view.Arrange(new Rect(view.DesiredSize));
+        view.UpdateLayout();
+        var help = state.Providers[1].Resets!.CountHelp;
+        return Descendants<StackPanel>(view).Single(candidate => Shown(candidate) && candidate.ToolTip as string == help);
+    }
+
+    private static void ClickUp(UIElement element)
+    {
+        element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
     }
 
     private static bool Shown(DependencyObject element)

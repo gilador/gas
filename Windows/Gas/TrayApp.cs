@@ -80,7 +80,7 @@ public sealed class TrayApp : IDisposable
             _whatsNew.CloseSection();
         };
         WirePopup(_popup.View);
-        _panel = new PanelController(Session.Send, (rect, horizontal) => _popup.ToggleBeside(rect, below: horizontal), () => DateTimeOffset.UtcNow, dispatcher);
+        _panel = new PanelController(Session.Send, (rect, horizontal) => _popup.ToggleBeside(rect, below: horizontal), UseReset, () => DateTimeOffset.UtcNow, dispatcher);
 
         Session.Changed += OnSessionChanged;
         Session.Notified += _tray.ShowNotification;
@@ -275,16 +275,18 @@ public sealed class TrayApp : IDisposable
             _popup.HidePopup();
             OpenReleasePage();
         };
-        view.UseResetRequested += id =>
-        {
-            _popup.HidePopup();
-            _resetUse.Request(Session.State, id);
-        };
+        view.UseResetRequested += UseReset;
         view.LinkRequested += url =>
         {
             _popup.HidePopup();
             if (ResetsView.Https(url) is { } safe) OpenLink(safe);
         };
+    }
+
+    private void UseReset(string provider)
+    {
+        _popup.HidePopup();
+        _resetUse.Request(Session.State, provider);
     }
 
     private void OpenReleasePage()

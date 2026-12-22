@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Gas.Theme;
@@ -146,6 +147,13 @@ public partial class PopupView : UserControl
     private void OnUseReset(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id }) UseResetRequested?.Invoke(id);
+    }
+
+    private void OnResetCount(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ProviderView { Resets.CountClickable: true } provider }) return;
+        e.Handled = true;
+        UseResetRequested?.Invoke(provider.Id);
     }
 
     private void OnResetFallback(object sender, RoutedEventArgs e)

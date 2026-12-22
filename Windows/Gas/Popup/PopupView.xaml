@@ -170,7 +170,17 @@
                     <DockPanel Margin="0,0,0,2">
                         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
                                     ToolTip="{Binding Resets.CountHelp}" ToolTipService.InitialShowDelay="400"
+                                    MouseLeftButtonUp="OnResetCount"
                                     Visibility="{Binding Resets.CountText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Resets.CountClickable}" Value="True">
+                                            <Setter Property="Cursor" Value="Hand" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
                             <TextBlock Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11"
                                        FontWeight="Bold" Foreground="{Binding Resets.Brush}" VerticalAlignment="Center" />
                             <TextBlock Text="{Binding Resets.CountText}" Margin="3,0,0,0" FontSize="12" FontWeight="SemiBold"

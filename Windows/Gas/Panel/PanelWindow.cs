@@ -11,6 +11,7 @@ public sealed class PanelWindow : Window
 {
     private readonly PanelDrag _drag = new();
     private PanelPart _pressOn;
+    private string? _resetsPressed;
     private bool _dark;
 
     public PanelWindow(bool glass)
@@ -56,6 +57,8 @@ public sealed class PanelWindow : Window
     public event Action? EdgeClicked;
 
     public event Action? PillClicked;
+
+    public event Action<string>? ResetsClicked;
 
     public event Action<Point>? DragEnded;
 
@@ -124,14 +127,19 @@ public sealed class PanelWindow : Window
 
     private void OnPress(object sender, MouseButtonEventArgs e)
     {
+        if (Handle == IntPtr.Zero) return;
+        Press(e.GetPosition(View), NativeMethods.CursorPosition());
+        e.Handled = true;
+    }
+
+    internal void Press(Point at, Point pointerPx)
+    {
         var handle = Handle;
         if (handle == IntPtr.Zero) return;
-        var rect = WindowNative.WindowRectPx(handle);
-        var pointer = NativeMethods.CursorPosition();
-        _pressOn = View.PartAt(e.GetPosition(View));
-        _drag.Begin(pointer, rect.TopLeft, WindowNative.ScaleAt(pointer));
+        _pressOn = View.PartAt(at);
+        _resetsPressed = _pressOn == PanelPart.Resets ? View.ResetsAt(at) : null;
+        if (_resetsPressed is null) _drag.Begin(pointerPx, WindowNative.WindowRectPx(handle).TopLeft, WindowNative.ScaleAt(pointerPx));
         CaptureMouse();
-        e.Handled = true;
     }
 
     private void OnMove(object sender, MouseEventArgs e)
@@ -142,11 +150,25 @@ public sealed class PanelWindow : Window
 
     private void OnRelease(object sender, MouseButtonEventArgs e)
     {
+        if (!_drag.Pressed && _resetsPressed is null) return;
+        Release(e.GetPosition(View), NativeMethods.CursorPosition());
+        e.Handled = true;
+    }
+
+    internal void Release(Point at, Point pointerPx)
+    {
+        if (_resetsPressed is { } provider)
+        {
+            _resetsPressed = null;
+            ReleaseMouseCapture();
+            View.SetPointerInside(IsMouseOver);
+            if (View.ResetsAt(at) == provider) ResetsClicked?.Invoke(provider);
+            return;
+        }
         if (!_drag.Pressed) return;
-        var result = _drag.End(NativeMethods.CursorPosition());
+        var result = _drag.End(pointerPx);
         var origin = Constrain(_drag.OriginPx);
         ReleaseMouseCapture();
-        e.Handled = true;
         Finish(result, origin);
     }
 
@@ -163,6 +185,7 @@ public sealed class PanelWindow : Window
 
     private void OnCaptureLost()
     {
+        _resetsPressed = null;
         if (!_drag.Pressed) return;
         var dragging = _drag.Dragging;
         var origin = Constrain(_drag.OriginPx);

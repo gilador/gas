@@ -165,6 +165,7 @@ public sealed record ResetsView
     public string ProviderId { get; init; } = "";
     public string? CountText { get; init; }
     public string CountHelp { get; init; } = "";
+    public bool CountClickable { get; init; }
     public string? RowText { get; init; }
     public string? ButtonText { get; init; }
     public bool ButtonEnabled { get; init; }
@@ -181,6 +182,7 @@ public sealed record ResetsView
             ProviderId = providerId,
             CountText = string.IsNullOrEmpty(resets.CountText) ? null : resets.CountText,
             CountHelp = resets.CountHelp,
+            CountClickable = ResetUse.Offers(resets),
             RowText = string.IsNullOrEmpty(resets.RowText) ? null : resets.RowText,
             ButtonText = resets.Working ? resets.CheckingText : resets.CanUse ? resets.UseText : null,
             ButtonEnabled = !resets.Working && resets.CanUse && !string.IsNullOrEmpty(resets.Offer),

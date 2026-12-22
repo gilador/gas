@@ -57,6 +57,7 @@ public sealed class PanelView : UserControl
     private readonly Border _pill = new() { Background = Brushes.Transparent, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly List<(PanelItem Item, UIElement Badge)> _badges = new();
     private readonly List<FrameworkElement> _resetBadges = new();
+    private readonly Dictionary<DependencyObject, string> _resetTargets = new();
     private ThemePalette _theme = ThemePalette.Dark;
     private PanelModel _model = new();
     private bool _glass = true;
@@ -98,8 +99,19 @@ public sealed class PanelView : UserControl
         {
             if (node == _pill) return PanelPart.Pill;
             if (node == _edge) return PanelPart.Edge;
+            if (_resetTargets.ContainsKey(node)) return PanelPart.Resets;
         }
         return PanelPart.Body;
+    }
+
+    public string? ResetsAt(Point point)
+    {
+        for (var node = VisualTreeHelper.HitTest(this, point)?.VisualHit; node is not null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node == _pill || node == _edge) return null;
+            if (_resetTargets.TryGetValue(node, out var provider)) return provider;
+        }
+        return null;
     }
 
     public void ApplyTheme(ThemePalette theme, bool glass)
@@ -179,6 +191,7 @@ public sealed class PanelView : UserControl
         _strip.Children.Clear();
         _badges.Clear();
         _resetBadges.Clear();
+        _resetTargets.Clear();
         if (model.Items.Count == 0)
         {
             _strip.Children.Add(Line(new TextBlock
@@ -416,6 +429,11 @@ public sealed class PanelView : UserControl
         {
             badge.ToolTip = item.ResetsHelp;
             ToolTipService.SetInitialShowDelay(badge, 500);
+        }
+        if (item.ResetsClickable)
+        {
+            badge.Cursor = System.Windows.Input.Cursors.Hand;
+            _resetTargets[badge] = item.Id;
         }
         _resetBadges.Add(badge);
         return badge;
