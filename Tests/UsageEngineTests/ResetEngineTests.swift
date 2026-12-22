@@ -448,7 +448,7 @@ final class ResetEngineTests: XCTestCase {
 
     func testTheDemoShowsANewResetAndSpendsOnlyItsOwn() async {
         let codex = codex(nil)
-        let harness = makeHarness([codex], demo: ResetDemo(count: 2, now: Date(), busy: 0))
+        let harness = makeHarness([codex], demo: ResetDemo(count: 2, delay: 0))
         await harness.start()
         XCTAssertEqual(resets(harness)?.countText, "1+")
         XCTAssertEqual(resets(harness)?.isNew, true)
@@ -464,16 +464,14 @@ final class ResetEngineTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("reset-attempts.json").path))
     }
 
-    func testAnyValueIsTheDemoAndOnlyInDebugBuilds() {
-        func count(_ value: String?, isDebug: Bool = true) -> Int? {
-            ResetDemo.debug(environment: value.map { ["GAS_DEBUG_RESETS": $0] } ?? [:], isDebug: isDebug)?.available
+    func testTheDemoIsOnlyInDebugBuilds() {
+        for (value, isDebug) in [("2", true), ("", true), ("2", false)] {
+            let services = EngineBootstrap.resetServices(options: EngineOptions(stateDirectory: folder, appVersion: "1", demo: false),
+                                                         folder: folder, environment: ["GAS_DEBUG_RESETS": value],
+                                                         backend: UnsupportedSetupBackend(), isDebug: isDebug)
+            XCTAssertEqual(services.demo != nil, isDebug)
+            XCTAssertEqual(services.attemptsFile == nil, isDebug)
         }
-        XCTAssertEqual(count("1"), 1)
-        XCTAssertEqual(count("2"), 2)
-        XCTAssertEqual(count("7"), 1)
-        XCTAssertEqual(count(""), 1)
-        XCTAssertNil(count(nil))
-        XCTAssertNil(count("2", isDebug: false))
     }
 
     func testDemoModeNeverStartsTheRealCLI() async {

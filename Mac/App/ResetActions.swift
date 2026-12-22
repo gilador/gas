@@ -7,11 +7,14 @@ import UsageCore
 final class ResetActions: ObservableObject {
     weak var viewModel: UsageViewModel?
     private let center: ResetCenter
+    #if DEBUG
+    private static let demo = ResetDemo(environment: ProcessInfo.processInfo.environment)
+    #endif
 
     init(containerURL: URL) {
         #if DEBUG
-        if let demo = ResetDemo.current {
-            center = ResetCenter(store: ResetAttemptStore(fileURL: nil), makeClient: { _ in demo })
+        if let demo = Self.demo {
+            center = demo.makeCenter()
         } else {
             center = Self.codexCenter(containerURL)
         }
@@ -25,7 +28,7 @@ final class ResetActions: ObservableObject {
 
     static var isDemo: Bool {
         #if DEBUG
-        return ResetDemo.current != nil
+        return demo != nil
         #else
         return false
         #endif
@@ -33,7 +36,7 @@ final class ResetActions: ObservableObject {
 
     func shown(_ snapshot: UsageSnapshot) -> UsageSnapshot {
         #if DEBUG
-        return ResetDemo.current?.apply(to: snapshot) ?? snapshot
+        return Self.demo?.apply(to: snapshot) ?? snapshot
         #else
         return snapshot
         #endif
@@ -97,38 +100,7 @@ final class ResetActions: ObservableObject {
     #if DEBUG
     func announceDemo() {
         guard Self.isDemo, let snapshot = viewModel?.visibleSnapshots.first(where: { $0.provider == .openai }) else { return }
-        Task { _ = await center.announce(ResetArrival(provider: .openai, items: []), in: snapshot) }
+        Task { _ = await center.announce(ResetDemo.arrival, in: snapshot) }
     }
     #endif
 }
-
-#if DEBUG
-/// Stands in for Codex and its CLI, so the whole flow can be seen without spending a reset.
-private final class ResetDemo: ResetClient, @unchecked Sendable {
-    // Any value means the demo, so a typo never reaches the real CLI.
-    static let current = ProcessInfo.processInfo.environment["GAS_DEBUG_RESETS"].map { ResetDemo(count: $0 == "2" ? 2 : 1) }
-
-    private let lock = NSLock()
-    private let expiry = Date().addingTimeInterval(4 * 86400)
-    private var count: Int
-
-    private init(count: Int) { self.count = count }
-
-    func apply(to snapshot: UsageSnapshot) -> UsageSnapshot {
-        guard snapshot.provider == .openai else { return snapshot }
-        let available = lock.withLock { count }
-        let items = (0..<available).map { ResetItem(kind: nil, expiresAt: expiry.addingTimeInterval(Double($0) * 7 * 86400)) }
-        return UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt, limits: snapshot.limits,
-                             status: snapshot.status,
-                             resets: ResetSummary(available: available, items: items, accountTag: "demo"))
-    }
-
-    func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]? { nil }
-
-    func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome {
-        try? await Task.sleep(nanoseconds: 2_000_000_000)
-        lock.withLock { count = max(0, count - 1) }
-        return .reset
-    }
-}
-#endif

@@ -48,7 +48,7 @@ final class EngineResets: Sendable {
     init(_ services: ResetServices, clock: @escaping @Sendable () -> Date) {
         demo = services.demo
         if let demo = services.demo {
-            center = ResetCenter(store: ResetAttemptStore(fileURL: nil), clock: clock, makeClient: { _ in demo })
+            center = demo.makeCenter(clock: clock)
         } else {
             center = ResetCenter(store: ResetAttemptStore(fileURL: services.attemptsFile), clock: clock,
                                  makeClient: services.makeClient)
@@ -89,43 +89,5 @@ final class EngineResets: Sendable {
         return UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt, limits: snapshot.limits, status: snapshot.status,
                              resets: ResetSummary(available: resets.available, items: Sanitizer.resets(resets).items,
                                                   accountTag: resets.accountTag))
-    }
-}
-
-/// Stands in for Codex and its CLI, so the whole flow can be seen without spending a reset.
-public final class ResetDemo: ResetClient, @unchecked Sendable {
-    private let lock = NSLock()
-    private let expiry: Date
-    private let busy: TimeInterval
-    private var count: Int
-
-    init(count: Int, now: Date, busy: TimeInterval = 2) {
-        self.count = count
-        self.expiry = now.addingTimeInterval(4 * 86_400)
-        self.busy = busy
-    }
-
-    /// Any value means the demo, so a typo never reaches the real CLI.
-    public static func debug(environment: [String: String], isDebug: Bool = ServiceEndpoints.isDebugBuild) -> ResetDemo? {
-        guard isDebug, let value = environment["GAS_DEBUG_RESETS"] else { return nil }
-        return ResetDemo(count: value == "2" ? 2 : 1, now: Date())
-    }
-
-    var available: Int { lock.withLock { count } }
-
-    func apply(to snapshot: UsageSnapshot) -> UsageSnapshot {
-        guard snapshot.provider == .openai else { return snapshot }
-        let available = self.available
-        let items = (0..<available).map { ResetItem(kind: nil, expiresAt: expiry.addingTimeInterval(Double($0) * 7 * 86_400)) }
-        return UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt, limits: snapshot.limits, status: snapshot.status,
-                             resets: ResetSummary(available: available, items: items, accountTag: "demo"))
-    }
-
-    public func details(expectedAccountTag: String, timeout: TimeInterval) async -> [ResetItem]? { nil }
-
-    public func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome {
-        try? await Task.sleep(nanoseconds: UInt64(busy * 1_000_000_000))
-        lock.withLock { count = max(0, count - 1) }
-        return .reset
     }
 }

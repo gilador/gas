@@ -47,7 +47,7 @@ public enum EngineBootstrap {
     static func resetServices(options: EngineOptions, folder: URL, environment: [String: String], backend: any SetupBackend,
                               isDebug: Bool = ServiceEndpoints.isDebugBuild) -> ResetServices {
         var services = ResetServices.disabled
-        services.demo = ResetDemo.debug(environment: environment, isDebug: isDebug)
+        services.demo = isDebug ? ResetDemo(environment: environment) : nil
         if services.demo != nil || options.demo { return services }
         return .live(attemptsFile: folder.appendingPathComponent(resetAttemptsFile), environment: environment,
                      appVersion: options.appVersion, backend: backend)
