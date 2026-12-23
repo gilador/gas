@@ -45,6 +45,7 @@ public sealed record PopupModel
     {
         var banner = ConnectionText.Banner(status, state is not null, stale, state?.GeneratedAt, now);
         var refresh = state?.Refresh;
+        var refreshEnabled = engineRunning && refresh is { InFlight: false, ManualAllowed: true };
         var panelOn = state is not null
             && state.Settings.TryGetValue("showDesktopPanel", out var panel)
             && panel.ValueKind == System.Text.Json.JsonValueKind.True;
@@ -54,9 +55,9 @@ public sealed record PopupModel
             Loading = state is null || state.Loading,
             Providers = state is null
                 ? []
-                : state.Providers.Select((provider, index) => ProviderView.Build(provider, index == 0, theme, engineRunning)).ToList(),
+                : state.Providers.Select((provider, index) => ProviderView.Build(provider, index == 0, theme, engineRunning, refreshEnabled)).ToList(),
             FooterText = state?.FooterText,
-            RefreshEnabled = engineRunning && refresh is { InFlight: false, ManualAllowed: true },
+            RefreshEnabled = refreshEnabled,
             RefreshTip = refresh is { ManualAllowed: false, ManualWaitText: { } wait } ? wait : "Refresh now",
             SettingsAvailable = hooks.OpenSettings is not null,
             PanelToggleAvailable = hooks.HasFloatingPanel,
@@ -94,6 +95,8 @@ public sealed record UpdateBannerView
 
 public sealed record UpdateButtonView(string Id, string Label, bool Primary);
 
+public enum NoticeAction { None, SignIn, TryAgain, SetUp }
+
 public sealed record ProviderView
 {
     public string Id { get; init; } = "";
@@ -108,18 +111,25 @@ public sealed record ProviderView
     public string? StatusMessage { get; init; }
     public string StatusGlyph { get; init; } = "";
     public Brush StatusBrush { get; init; } = Brushes.Transparent;
-    public bool StatusOverlay { get; init; }
-    public bool StatusInline { get; init; }
+    public bool HasNotice { get; init; }
+    public Brush NoticeBackground { get; init; } = Brushes.Transparent;
+    public NoticeAction NoticeAction { get; init; }
+    public string? NoticeButton { get; init; }
+    public bool NoticeButtonEnabled { get; init; }
+    public bool SetupLink { get; init; }
     public string? DataFromText { get; init; }
     public string? EmptyText { get; init; }
-    public bool OffersSignIn { get; init; }
-    public bool OffersSetup { get; init; }
     public ResetsView? Resets { get; init; }
 
-    public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme, bool engineRunning)
+    public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme, bool engineRunning, bool refreshEnabled)
     {
         var hasStatus = provider.Status.Kind != "ok" && !string.IsNullOrEmpty(provider.Status.Message);
         var hasLimits = provider.Limits.Count > 0;
+        var action = !hasStatus ? NoticeAction.None
+            : provider.Status.OffersSignIn ? NoticeAction.SignIn
+            : provider.Status.Kind == "accessDenied" ? NoticeAction.TryAgain
+            : provider.Status.OffersSetup ? NoticeAction.SetUp
+            : NoticeAction.None;
         var rows = hasLimits
             ? provider.Limits.Select(limit => LimitView.Build(limit, theme)).ToList()
             : provider.PlaceholderLabels.Select(label => LimitView.Placeholder(label, theme)).ToList();
@@ -137,14 +147,29 @@ public sealed record ProviderView
             StatusMessage = hasStatus ? provider.Status.Message : null,
             StatusGlyph = StatusGlyphFor(provider.Status.Kind),
             StatusBrush = theme.Tone(provider.Status.Tone),
-            StatusOverlay = hasStatus && hasLimits,
-            StatusInline = hasStatus && !hasLimits,
-            DataFromText = hasStatus ? provider.DataFromText : null,
+            HasNotice = hasStatus,
+            NoticeBackground = Tint(provider.Status.Tone == "error" ? theme.Red : theme.Orange),
+            NoticeAction = action,
+            NoticeButton = action switch
+            {
+                NoticeAction.SignIn => "Sign in…",
+                NoticeAction.TryAgain => "Try again",
+                NoticeAction.SetUp => "Set up…",
+                _ => null,
+            },
+            NoticeButtonEnabled = action != NoticeAction.TryAgain || refreshEnabled,
+            SetupLink = hasStatus && provider.Status.Kind == "accessDenied" && provider.Status.OffersSetup,
+            DataFromText = hasStatus && hasLimits ? provider.DataFromText : null,
             EmptyText = !hasStatus && !hasLimits ? provider.EmptyText : null,
-            OffersSignIn = provider.Status.OffersSignIn,
-            OffersSetup = !provider.Status.OffersSignIn && provider.Status.OffersSetup,
             Resets = provider.Resets is { } resets ? ResetsView.Build(provider.Id, resets, theme, engineRunning) : null,
         };
+    }
+
+    private static Brush Tint(SolidColorBrush color)
+    {
+        var brush = new SolidColorBrush(color.Color) { Opacity = 0.15 };
+        brush.Freeze();
+        return brush;
     }
 
     public static string StatusGlyphFor(string kind) => kind switch

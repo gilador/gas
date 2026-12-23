@@ -878,7 +878,7 @@ public class ResetsTests
         element.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonUpEvent });
     }
 
-    private static bool Shown(DependencyObject element)
+    internal static bool Shown(DependencyObject element)
     {
         for (var node = element; node is not null; node = System.Windows.Media.VisualTreeHelper.GetParent(node))
         {

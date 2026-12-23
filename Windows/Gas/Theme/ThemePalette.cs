@@ -27,7 +27,6 @@ public sealed class ThemePalette
         Pressed = Solid(dark ? "#0AFFFFFF" : "#06000000");
         Link = Solid(dark ? "#60CDFF" : "#005FB8");
         Track = Solid(dark ? "#26FFFFFF" : "#1A000000");
-        Overlay = Solid(dark ? "#BF2C2C2C" : "#BFF9F9F9");
         Backdrop = Solid(dark ? "#202020" : "#DCDCDC");
         Green = Solid(dark ? "#30D158" : "#34C759");
         Orange = Solid(dark ? "#FF9F0A" : "#FF9500");
@@ -74,7 +73,6 @@ public sealed class ThemePalette
     public SolidColorBrush Pressed { get; }
     public SolidColorBrush Link { get; }
     public SolidColorBrush Track { get; }
-    public SolidColorBrush Overlay { get; }
     public SolidColorBrush Backdrop { get; }
     public SolidColorBrush Green { get; }
     public SolidColorBrush Orange { get; }

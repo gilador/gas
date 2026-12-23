@@ -51,7 +51,6 @@ public partial class PopupView : UserControl
         Resources["Gas.Pressed"] = theme.Pressed;
         Resources["Gas.Link"] = theme.Link;
         Resources["Gas.Track"] = theme.Track;
-        Resources["Gas.Overlay"] = theme.Overlay;
         Resources["Gas.Accent"] = theme.Accent;
         Resources["Gas.Warning"] = theme.OrangeText;
         Shadow.Color = theme.ShadowColor;
@@ -138,9 +137,15 @@ public partial class PopupView : UserControl
 
     private void OnWhatsNew(object sender, RoutedEventArgs e) => WhatsNewRequested?.Invoke();
 
-    private void OnSignIn(object sender, RoutedEventArgs e)
+    private void OnNoticeAction(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string id }) SignInRequested?.Invoke(id);
+        if (sender is not FrameworkElement { DataContext: ProviderView provider }) return;
+        switch (provider.NoticeAction)
+        {
+            case NoticeAction.SignIn: SignInRequested?.Invoke(provider.Id); break;
+            case NoticeAction.TryAgain: RefreshRequested?.Invoke(); break;
+            case NoticeAction.SetUp: SetUpRequested?.Invoke(provider.Id); break;
+        }
     }
 
     private void OnSetUp(object sender, RoutedEventArgs e)

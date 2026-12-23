@@ -206,45 +206,46 @@
                                        Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
                         </StackPanel>
                     </DockPanel>
-                    <Grid>
-                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource LimitRow}" Focusable="False">
-                            <ItemsControl.Style>
-                                <Style TargetType="ItemsControl">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
-                                            <Setter Property="Opacity" Value="0.7" />
-                                            <Setter Property="Effect">
-                                                <Setter.Value>
-                                                    <BlurEffect Radius="10" KernelType="Gaussian" />
-                                                </Setter.Value>
-                                            </Setter>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </ItemsControl.Style>
-                        </ItemsControl>
-                        <Border Background="{DynamicResource Gas.Overlay}" CornerRadius="10" Margin="-4,-2" Padding="10,6"
-                                Visibility="{Binding StatusOverlay, Converter={StaticResource Visible}}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                                           Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold">
-                                    <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                                    <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Text="{Binding DataFromText}" HorizontalAlignment="Center" Margin="0,2,0,0"
+                    <Border AutomationProperties.AutomationId="StatusNotice" Background="{Binding NoticeBackground}"
+                            CornerRadius="6" Padding="8,6" Margin="0,2,0,5"
+                            Visibility="{Binding HasNotice, Converter={StaticResource Visible}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <local:GlyphText Grid.Column="0" AutomationProperties.AutomationId="StatusGlyph"
+                                             Text="{Binding StatusGlyph}" FontFamily="{StaticResource IconFont}" FontSize="12" LineHeight="16"
+                                             LineStackingStrategy="BlockLineHeight" Margin="0,0,6,0" VerticalAlignment="Top"
+                                             Foreground="{Binding StatusBrush}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock AutomationProperties.AutomationId="StatusMessage" Text="{Binding StatusMessage}"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="16" MaxHeight="48"
+                                           LineStackingStrategy="BlockLineHeight" Foreground="{Binding StatusBrush}"
+                                           FontSize="12" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
                                            Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
                             </StackPanel>
-                        </Border>
-                    </Grid>
-                    <StackPanel Visibility="{Binding StatusInline, Converter={StaticResource Visible}}" Margin="0,2,0,0">
-                        <TextBlock TextWrapping="Wrap" Foreground="{Binding StatusBrush}" FontSize="12">
-                            <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                            <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
-                        </TextBlock>
-                        <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
-                                   Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
-                    </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource BannerButton}" Margin="8,0,0,0"
+                                    Content="{Binding NoticeButton}" IsEnabled="{Binding NoticeButtonEnabled}"
+                                    Click="OnNoticeAction"
+                                    Visibility="{Binding NoticeButton, Converter={StaticResource NotNull}}" />
+                        </Grid>
+                    </Border>
+                    <ItemsControl AutomationProperties.AutomationId="ProviderRows" ItemsSource="{Binding Rows}"
+                                  ItemTemplate="{StaticResource LimitRow}" Focusable="False">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
+                                        <Setter Property="Opacity" Value="0.6" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                    </ItemsControl>
                     <TextBlock Text="{Binding EmptyText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12"
                                Visibility="{Binding EmptyText, Converter={StaticResource NotNull}}" />
                     <StackPanel Margin="0,4,0,0" Visibility="{Binding Resets, Converter={StaticResource NotNull}}">
@@ -266,12 +267,9 @@
                                 Click="OnResetFallback" Tag="{Binding Resets.FallbackUrl}"
                                 Visibility="{Binding Resets.FallbackText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
                     </StackPanel>
-                    <Button Content="Sign in…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
-                            Click="OnSignIn" Tag="{Binding Id}"
-                            Visibility="{Binding OffersSignIn, Converter={StaticResource Visible}}" />
                     <Button Content="Set up…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
                             Click="OnSetUp" Tag="{Binding Id}"
-                            Visibility="{Binding OffersSetup, Converter={StaticResource Visible}}" />
+                            Visibility="{Binding SetupLink, Converter={StaticResource Visible}}" />
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
