@@ -29,6 +29,16 @@ final class DialogQueueTests: XCTestCase {
         return ticket
     }
 
+    /// One click, pressed and answered at the present time.
+    private func confirm(_ queue: Queue, _ ticket: Int) {
+        queue.answer(ticket, confirmed: true, pressedAt: time)
+    }
+
+    private func slowConfirm(_ queue: Queue, _ ticket: Int) {
+        time += 1
+        confirm(queue, ticket)
+    }
+
     func testNoticesShareTheCardInOrderAndTheLatestOfAKindWins() {
         let queue = slowQueue()
         XCTAssertNil(queue.content)
@@ -48,7 +58,7 @@ final class DialogQueueTests: XCTestCase {
             let ticket = try XCTUnwrap(ticket(queue))
             queue.add(Notice(id: 1))
             XCTAssertEqual(queue.content, .confirmation("quit", ticket: ticket))
-            queue.answer(ticket, confirmed: confirmed)
+            queue.answer(ticket, confirmed: confirmed, pressedAt: time + 1)
             XCTAssertEqual(queue.content, .notices([Notice(id: 1), Notice(id: 2)]))
         }
         XCTAssertEqual(answers, ["quit true", "quit false"])
@@ -73,12 +83,12 @@ final class DialogQueueTests: XCTestCase {
         let second = try XCTUnwrap(ticket(queue))
         XCTAssertEqual(queue.content, .confirmation("quit", ticket: second))
 
-        queue.answer(first, confirmed: true)
+        slowConfirm(queue, first)
         XCTAssertEqual(answers, ["reset false"])
         XCTAssertEqual(queue.content, .confirmation("quit", ticket: second))
 
-        queue.answer(second, confirmed: true)
-        queue.answer(second, confirmed: true)
+        slowConfirm(queue, second)
+        slowConfirm(queue, second)
         XCTAssertEqual(answers, ["reset false", "quit true"])
         XCTAssertNil(queue.content)
     }
@@ -88,20 +98,20 @@ final class DialogQueueTests: XCTestCase {
         ask(queue, "reset")
         let first = try XCTUnwrap(ticket(queue))
         time = 0.59
-        queue.answer(first, confirmed: true)
+        confirm(queue, first)
         XCTAssertEqual(answers, [])
         XCTAssertEqual(queue.content, .confirmation("reset", ticket: first))
 
         ask(queue, "quit")
         let second = try XCTUnwrap(ticket(queue))
         time = 1
-        queue.answer(first, confirmed: true)
-        queue.answer(second, confirmed: true)
+        confirm(queue, first)
+        confirm(queue, second)
         XCTAssertEqual(answers, ["reset false"])
         XCTAssertEqual(queue.content, .confirmation("quit", ticket: second))
 
         time = 0.59 + 0.6
-        queue.answer(second, confirmed: true)
+        confirm(queue, second)
         XCTAssertEqual(answers, ["reset false", "quit true"])
         XCTAssertNil(queue.content)
     }
@@ -119,11 +129,11 @@ final class DialogQueueTests: XCTestCase {
         ask(queue, "reset")
         let ticket = try XCTUnwrap(ticket(queue))
         for clickCount in [2, 3] {
-            queue.answer(ticket, confirmed: true, clickCount: clickCount)
+            queue.answer(ticket, confirmed: true, pressedAt: time + 1, clickCount: clickCount)
             XCTAssertEqual(answers, [])
             XCTAssertEqual(queue.content, .confirmation("reset", ticket: ticket))
         }
-        queue.answer(ticket, confirmed: true, clickCount: 1)
+        slowConfirm(queue, ticket)
         XCTAssertEqual(answers, ["reset true"])
         XCTAssertNil(queue.content)
     }
@@ -136,34 +146,59 @@ final class DialogQueueTests: XCTestCase {
         XCTAssertNil(queue.content)
     }
 
-    func testRearmingStartsTheDelayAgain() throws {
+    /// A confirmation shown at 0 and menus that closed at `closes`, answered at `answeredAt`.
+    private func outcome(pressedAt: TimeInterval?, answeredAt: TimeInterval, closes: [TimeInterval] = []) throws -> [String] {
+        answers = []
+        time = 0
         let queue = Queue(clock: { [unowned self] in time })
         ask(queue, "reset")
         let ticket = try XCTUnwrap(ticket(queue))
-        time = 10
-        queue.rearm()
-        time = 10.59
-        queue.answer(ticket, confirmed: true)
-        XCTAssertEqual(answers, [])
-        XCTAssertEqual(queue.content, .confirmation("reset", ticket: ticket))
-        time = 10.61
-        queue.answer(ticket, confirmed: true)
-        XCTAssertEqual(answers, ["reset true"])
-        XCTAssertNil(queue.content)
+        for close in closes {
+            time = close
+            queue.rearm()
+        }
+        time = answeredAt
+        queue.answer(ticket, confirmed: true, pressedAt: pressedAt)
+        XCTAssertEqual(queue.content, answers.isEmpty ? .confirmation("reset", ticket: ticket) : nil)
+        return answers
     }
 
-    func testRearmingDuringTheFirstDelayDoesNotShortenIt() throws {
+    func testAPressThatClosesTheMenuConfirms() throws {
+        XCTAssertEqual(try outcome(pressedAt: 10, answeredAt: 10.1, closes: [10.01]), ["reset true"])
+        XCTAssertEqual(try outcome(pressedAt: 10, answeredAt: 10.4, closes: [10.01, 10.3]), ["reset true"])
+    }
+
+    func testAPressAfterAMenuClosedWaitsForTheWholeDelay() throws {
+        XCTAssertEqual(try outcome(pressedAt: 10, answeredAt: 10.1, closes: [10]), [])
+        XCTAssertEqual(try outcome(pressedAt: 10.1, answeredAt: 10.2, closes: [10]), [])
+        XCTAssertEqual(try outcome(pressedAt: 10.1, answeredAt: 11, closes: [10]), [])
+        XCTAssertEqual(try outcome(pressedAt: 10.6, answeredAt: 10.7, closes: [10]), ["reset true"])
+    }
+
+    func testAPressThatClosesASecondMenuStillWaitsForTheFirst() throws {
+        XCTAssertEqual(try outcome(pressedAt: 10.3, answeredAt: 10.5, closes: [10, 10.4]), [])
+        XCTAssertEqual(try outcome(pressedAt: 10.3, answeredAt: 11.5, closes: [10, 10.4, 10.8, 11.2]), [])
+        XCTAssertEqual(try outcome(pressedAt: 10.7, answeredAt: 10.9, closes: [10, 10.8]), ["reset true"])
+    }
+
+    func testAPressInTheFirstDelayIsIgnoredHoweverLateItsAnswer() throws {
+        XCTAssertEqual(try outcome(pressedAt: 0.59, answeredAt: 5), [])
+        XCTAssertEqual(try outcome(pressedAt: 0.3, answeredAt: 5, closes: [0.4]), [])
+        XCTAssertEqual(try outcome(pressedAt: 0.6, answeredAt: 5), ["reset true"])
+    }
+
+    func testAMissingStaleOrFuturePressIsIgnoredAndTheNextClickConfirms() throws {
         let queue = Queue(clock: { [unowned self] in time })
-        time = 1
+        time = 10
         ask(queue, "reset")
         let ticket = try XCTUnwrap(ticket(queue))
-        time = 0.5
-        queue.rearm()
-        time = 1.59
-        queue.answer(ticket, confirmed: true)
-        XCTAssertEqual(answers, [])
-        time = 1.61
-        queue.answer(ticket, confirmed: true)
+        time = 20
+        for pressedAt in [nil, 9, 20.1] as [TimeInterval?] {
+            queue.answer(ticket, confirmed: true, pressedAt: pressedAt)
+            XCTAssertEqual(answers, [])
+            XCTAssertEqual(queue.content, .confirmation("reset", ticket: ticket))
+        }
+        confirm(queue, ticket)
         XCTAssertEqual(answers, ["reset true"])
     }
 
@@ -189,9 +224,9 @@ final class DialogQueueTests: XCTestCase {
         queue.rearm()
         ask(queue, "quit")
         time = 2
-        queue.answer(first, confirmed: true)
+        confirm(queue, first)
         XCTAssertEqual(answers, ["reset false"])
-        queue.answer(try XCTUnwrap(ticket(queue)), confirmed: true)
+        confirm(queue, try XCTUnwrap(ticket(queue)))
         XCTAssertEqual(answers, ["reset false", "quit true"])
     }
 
@@ -211,7 +246,7 @@ final class DialogQueueTests: XCTestCase {
             XCTAssertNil(shown.last!)
             ask(queue, "second")
         }
-        queue.answer(try XCTUnwrap(ticket(queue)), confirmed: true)
+        slowConfirm(queue, try XCTUnwrap(ticket(queue)))
         XCTAssertEqual(queue.content, .confirmation("second", ticket: try XCTUnwrap(ticket(queue))))
         XCTAssertEqual(answers, [])
     }

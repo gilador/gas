@@ -83,7 +83,9 @@ final class NoticeDialogPresenter {
         let view = NoticeDialogView(content: content, icon: NSApp.applicationIconImage, pointer: pointer,
                                     onDismiss: { [weak self] in self?.queue.dismissNotices() },
                                     onAnswer: { [weak self] in
-                                        self?.queue.answer($0, confirmed: $1, clickCount: self?.panel?.pressClickCount ?? 1)
+                                        let press = self?.panel?.takePress()
+                                        self?.queue.answer($0, confirmed: $1, pressedAt: press?.time,
+                                                           clickCount: press?.clickCount ?? 1)
                                     })
         if let host {
             host.rootView = view
@@ -131,13 +133,35 @@ final class NoticeDialogPresenter {
 final class NoticePanel: GlassPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
-    /// Taken from the press, because the release of a long press reports 0 clicks.
-    private(set) var pressClickCount = 1
+
+    struct Press: Equatable {
+        /// On the clock of `ProcessInfo.systemUptime`.
+        let time: TimeInterval
+        let clickCount: Int
+    }
+
+    /// Taken from the mouse-down, because the release of a long press reports 0 clicks.
+    private var press: Press?
+
+    /// Each press is good for one answer.
+    func takePress() -> Press? {
+        defer { press = nil }
+        return press
+    }
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown || event.type == .keyUp { return }
-        if event.type == .leftMouseDown { pressClickCount = event.clickCount }
+        if event.type == .leftMouseDown { press = Press(time: event.timestamp, clickCount: event.clickCount) }
         super.sendEvent(event)
+        if event.type == .leftMouseUp { forgetPress() }
+    }
+
+    /// A press that ended beside the button must not count for a later accessibility press. Async: the button answers first.
+    private func forgetPress() {
+        let ended = press
+        DispatchQueue.main.async { [weak self] in
+            if self?.press == ended { self?.press = nil }
+        }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool { false }

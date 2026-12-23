@@ -10,7 +10,8 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
     private struct Pending {
         let request: Request
         let ticket: Int
-        var confirmableAt: TimeInterval
+        let shownAt: TimeInterval
+        var rearmedAt: [TimeInterval] = []
         let answer: (Bool) -> Void
     }
 
@@ -52,24 +53,30 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
         let replaced = pending
         lastTicket += 1
         pending = Pending(request: request, ticket: lastTicket,
-                          confirmableAt: clock() + Self.confirmDelay, answer: answer)
+                          shownAt: clock(), answer: answer)
         onChange?()
         replaced?.answer(false)
     }
 
-    /// Starts the delay again, for when something that covered the card goes away.
+    /// Starts the delay again for later presses, for when something that covered the card goes away.
     public func rearm() {
-        guard let confirmableAt = pending?.confirmableAt else { return }
-        pending?.confirmableAt = max(confirmableAt, clock() + Self.confirmDelay)
+        pending?.rearmedAt.append(clock())
     }
 
-    /// The ticket keeps a late click on a replaced confirmation from answering the new one. Only a single click confirms.
-    public func answer(_ ticket: Int, confirmed: Bool, clickCount: Int = 1) {
+    /// The ticket keeps a late click on a replaced confirmation from answering the new one.
+    /// Only a single click confirms, and only with the time of its press, on the same clock as `clock`.
+    public func answer(_ ticket: Int, confirmed: Bool, pressedAt: TimeInterval? = nil, clickCount: Int = 1) {
         guard let pending, pending.ticket == ticket else { return }
-        if confirmed && (clickCount > 1 || clock() < pending.confirmableAt) { return }
+        if confirmed && (clickCount > 1 || !canConfirm(pending, pressedAt: pressedAt)) { return }
         self.pending = nil
         onChange?()
         pending.answer(confirmed)
+    }
+
+    /// A press before a menu closed is fine: it hit a visible button, and may be what closed the menu.
+    private func canConfirm(_ pending: Pending, pressedAt: TimeInterval?) -> Bool {
+        guard let pressedAt, pressedAt <= clock(), pressedAt >= pending.shownAt + Self.confirmDelay else { return false }
+        return pending.rearmedAt.allSatisfy { pressedAt < $0 || pressedAt >= $0 + Self.confirmDelay }
     }
 }
 
