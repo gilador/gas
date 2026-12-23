@@ -19,6 +19,7 @@ public enum SettingKey {
     public static let launchAtLogin = "launchAtLogin"
     public static let setupShown = "setupShown"
     public static let holidayDecoration = "holidayDecoration"
+    public static let notifyNewReset = "notifyNewReset"
 
     public static func providerEnabled(_ provider: ProviderID) -> String { "providerEnabled.\(provider.rawValue)" }
 }
@@ -108,7 +109,8 @@ public struct SettingsStore {
             SettingKey.checkForUpdates: .bool(true),
             SettingKey.launchAtLogin: .bool(true),
             SettingKey.setupShown: .bool(false),
-            SettingKey.holidayDecoration: .bool(true)
+            SettingKey.holidayDecoration: .bool(true),
+            SettingKey.notifyNewReset: .bool(true)
         ]
         for provider in providers {
             rules[SettingKey.providerEnabled(provider)] = .bool(provider.isEnabledByDefault)
@@ -139,6 +141,7 @@ public struct SettingsStore {
     public var showsTimeToEmpty: Bool { bool(SettingKey.showTimeToEmpty) }
     public var renewsClaudeToken: Bool { bool(SettingKey.renewClaudeToken) }
     public var showsHolidayDecoration: Bool { bool(SettingKey.holidayDecoration) }
+    public var tellsAboutNewResets: Bool { bool(SettingKey.notifyNewReset) }
 
     public func isEnabled(_ provider: ProviderID) -> Bool {
         value(SettingKey.providerEnabled(provider)).boolValue ?? provider.isEnabledByDefault

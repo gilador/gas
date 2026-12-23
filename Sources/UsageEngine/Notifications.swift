@@ -31,4 +31,9 @@ public enum NotificationTexts {
                                  level: .lowFuel)
         }
     }
+
+    public static func message(for notice: ResetNotice) -> NotifyMessage {
+        NotifyMessage(id: "\(notice.provider.rawValue)#reset", provider: notice.provider.rawValue,
+                      title: notice.title, body: notice.body, level: .reset)
+    }
 }

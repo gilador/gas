@@ -2,10 +2,13 @@ import SwiftUI
 import UsageCore
 
 enum LimitPalette {
+    static let healthy = Color.green
+    static let critical = Color.red
+
     static func color(for limit: UsageLimit) -> Color {
         if limit.id.hasPrefix("weekly_scoped") { return perModel(limit.percentUsed) }
         switch limit.severity {
-        case .critical: return .red
+        case .critical: return critical
         case .warning: return .orange
         case .normal: return windowColor(for: limit)
         }
@@ -19,9 +22,9 @@ enum LimitPalette {
 
     static func frontLayerColor(for limit: UsageLimit) -> Color {
         switch limit.severity {
-        case .critical: return .red
+        case .critical: return critical
         case .warning: return .orange
-        case .normal: return .green
+        case .normal: return healthy
         }
     }
 

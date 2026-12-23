@@ -1,0 +1,8 @@
+{
+  "body" : "Use it from the gas menu when you run low. Use by Dec 26.",
+  "id" : "openai#reset",
+  "level" : "reset",
+  "provider" : "openai",
+  "title" : "You just got a reset on Codex",
+  "type" : "notify"
+}

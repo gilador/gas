@@ -71,6 +71,7 @@ public partial class SettingsView : UserControl
             HolidayDecoration.IsChecked = model.Bool(SettingKeys.HolidayDecoration, true);
             LaunchAtLogin.IsChecked = model.Bool(SettingKeys.LaunchAtLogin, Login.LaunchAtLogin.DefaultEnabled);
             CheckForUpdates.IsChecked = model.Bool(SettingKeys.CheckForUpdates, true);
+            NotifyNewReset.IsChecked = model.Bool(SettingKeys.NotifyNewReset, true);
             RenderUpdate(model.State?.Update ?? new UpdateState());
             RenderProviders(model);
             SetSlider(WarningSlider, model.Number(SettingKeys.WarningThreshold, 65));

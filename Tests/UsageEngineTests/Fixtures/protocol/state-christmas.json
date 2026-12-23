@@ -114,6 +114,7 @@
     "desktopPanelOriginY" : null,
     "holidayDecoration" : true,
     "launchAtLogin" : true,
+    "notifyNewReset" : true,
     "panelExtended" : false,
     "panelHorizontal" : false,
     "panelMinimized" : false,
@@ -147,6 +148,43 @@
     "statusText" : "Version 1.0.40"
   },
   "whatsNew" : {
+    "history" : [
+      {
+        "items" : [
+          {
+            "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+            "icon" : "fixes",
+            "title" : "Bug fixes"
+          }
+        ],
+        "version" : "1.0.42"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Jump to any section from the list on the left.",
+            "icon" : "sidebar",
+            "title" : "Settings sidebar"
+          },
+          {
+            "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+            "icon" : "panel",
+            "title" : "Minimized panel"
+          },
+          {
+            "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+            "icon" : "login",
+            "title" : "Launch at login"
+          },
+          {
+            "detail" : "gas tells you when a new version is out and installs it for you.",
+            "icon" : "update",
+            "title" : "Updates"
+          }
+        ],
+        "version" : "1.0.40"
+      }
+    ],
     "items" : [
       {
         "detail" : "A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.",
@@ -154,32 +192,17 @@
         "title" : "Merry Christmas 🎄"
       },
       {
-        "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
-        "icon" : "fixes",
-        "title" : "Bug fixes"
+        "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+        "icon" : "resets",
+        "title" : "Never miss a reset"
       },
       {
-        "detail" : "Jump to any section from the list on the left.",
-        "icon" : "sidebar",
-        "title" : "Settings sidebar"
-      },
-      {
-        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
-        "icon" : "panel",
-        "title" : "Minimized panel"
-      },
-      {
-        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
-        "icon" : "login",
-        "title" : "Launch at login"
-      },
-      {
-        "detail" : "gas tells you when a new version is out and installs it for you.",
-        "icon" : "update",
-        "title" : "Updates"
+        "detail" : "The heart at the bottom of the menu opens About.",
+        "icon" : "heart",
+        "title" : "Show gas some love"
       }
     ],
-    "revision" : 5,
+    "revision" : 6,
     "title" : "What's new in gas",
     "unseen" : true
   }

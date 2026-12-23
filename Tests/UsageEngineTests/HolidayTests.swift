@@ -133,7 +133,7 @@ final class HolidayTests: XCTestCase {
         let none = harness(at: utc("2026-12-24T12:00:00Z"), override: SeasonOverride(nil))
         await none.start()
         XCTAssertNil(none.sink.lastState?.panel.seasonalTheme)
-        XCTAssertEqual(none.sink.lastState?.whatsNew.items, WhatsNewNotes.releaseItems)
+        XCTAssertEqual(none.sink.lastState?.whatsNew.items, WhatsNewNotes.notes.latest)
 
         XCTAssertEqual(state(at: summer, override: SeasonOverride(.newYear)).panel.seasonalTheme, .newYear)
         XCTAssertNil(state(at: summer, [SettingKey.holidayDecoration: .bool(false)], override: SeasonOverride(.newYear)).panel.seasonalTheme)

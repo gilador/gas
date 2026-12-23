@@ -39,6 +39,11 @@ public struct UsageBoard: Codable, Sendable, Equatable {
         snapshots.first { $0.provider == provider }
     }
 
+    /// The snapshots a refresh of `previous` fetched successfully, without kept or not yet due ones.
+    public func freshSnapshots(since previous: UsageBoard) -> [UsageSnapshot] {
+        snapshots.filter { $0.status == .ok && $0.fetchedAt != previous.snapshot(for: $0.provider)?.fetchedAt }
+    }
+
     public mutating func replace(_ snapshot: UsageSnapshot) {
         snapshots.removeAll { $0.provider == snapshot.provider }
         snapshots.append(snapshot)

@@ -50,10 +50,11 @@ public sealed class GasSession
 
     internal event Action<EngineCommand>? Sent;
 
-    public void Send(EngineCommand command)
+    public bool Send(EngineCommand command)
     {
-        _client?.Send(command);
+        var sent = _client?.Send(command) ?? false;
         Sent?.Invoke(command);
+        return sent;
     }
 
     public bool IsStale(DateTimeOffset now)

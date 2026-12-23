@@ -167,71 +167,109 @@
             <DataTemplate x:Key="ProviderSection" DataType="{x:Type local:ProviderView}">
                 <StackPanel>
                     <Border Style="{StaticResource Divider}" Visibility="{Binding IsFirst, Converter={StaticResource NotTrue}}" />
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,2">
-                        <Grid Width="13" Height="13" VerticalAlignment="Center">
-                            <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
-                                       Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
-                                <Rectangle.OpacityMask>
-                                    <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
-                                </Rectangle.OpacityMask>
-                                <Rectangle.RenderTransform>
-                                    <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
-                                </Rectangle.RenderTransform>
-                            </Rectangle>
-                            <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"
-                                       Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
-                        </Grid>
-                        <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
-                    </StackPanel>
-                    <Grid>
-                        <ItemsControl ItemsSource="{Binding Rows}" ItemTemplate="{StaticResource LimitRow}" Focusable="False">
-                            <ItemsControl.Style>
-                                <Style TargetType="ItemsControl">
+                    <DockPanel Margin="0,0,0,2">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent"
+                                    ToolTip="{Binding Resets.CountHelp}" ToolTipService.InitialShowDelay="400"
+                                    MouseLeftButtonUp="OnResetCount"
+                                    Visibility="{Binding Resets.CountText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
                                     <Style.Triggers>
-                                        <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
-                                            <Setter Property="Opacity" Value="0.7" />
-                                            <Setter Property="Effect">
-                                                <Setter.Value>
-                                                    <BlurEffect Radius="10" KernelType="Gaussian" />
-                                                </Setter.Value>
-                                            </Setter>
+                                        <DataTrigger Binding="{Binding Resets.CountClickable}" Value="True">
+                                            <Setter Property="Cursor" Value="Hand" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
-                            </ItemsControl.Style>
-                        </ItemsControl>
-                        <Border Background="{DynamicResource Gas.Overlay}" CornerRadius="10" Margin="-4,-2" Padding="10,6"
-                                Visibility="{Binding StatusOverlay, Converter={StaticResource Visible}}">
-                            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                <TextBlock HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap"
-                                           Foreground="{Binding StatusBrush}" FontSize="12" FontWeight="SemiBold">
-                                    <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                                    <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
-                                </TextBlock>
-                                <TextBlock Text="{Binding DataFromText}" HorizontalAlignment="Center" Margin="0,2,0,0"
+                            </StackPanel.Style>
+                            <TextBlock Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11"
+                                       FontWeight="Bold" Foreground="{Binding Resets.Brush}" VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Resets.CountText}" Margin="3,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{Binding Resets.Brush}" VerticalAlignment="Center"
+                                       Typography.NumeralAlignment="Tabular" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Grid Width="13" Height="13" VerticalAlignment="Center">
+                                <Rectangle Fill="{Binding IconBrush}" RenderTransformOrigin="0.5,0.5"
+                                           Visibility="{Binding IconMask, Converter={StaticResource NotNull}}">
+                                    <Rectangle.OpacityMask>
+                                        <ImageBrush ImageSource="{Binding IconMask}" Stretch="Uniform" />
+                                    </Rectangle.OpacityMask>
+                                    <Rectangle.RenderTransform>
+                                        <ScaleTransform ScaleX="{Binding IconScale}" ScaleY="{Binding IconScale}" />
+                                    </Rectangle.RenderTransform>
+                                </Rectangle>
+                                <TextBlock Text="{Binding IconGlyph}" Foreground="{Binding IconBrush}" FontSize="12" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                           Visibility="{Binding IconGlyph, Converter={StaticResource NotNull}}" />
+                            </Grid>
+                            <TextBlock Text="{Binding Name}" Margin="6,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource Gas.SecondaryText}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Border AutomationProperties.AutomationId="StatusNotice" Background="{Binding NoticeBackground}"
+                            CornerRadius="6" Padding="8,6" Margin="0,2,0,5"
+                            Visibility="{Binding HasNotice, Converter={StaticResource Visible}}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <local:GlyphText Grid.Column="0" AutomationProperties.AutomationId="StatusGlyph"
+                                             Text="{Binding StatusGlyph}" FontFamily="{StaticResource IconFont}" FontSize="12" LineHeight="16"
+                                             LineStackingStrategy="BlockLineHeight" Margin="0,0,6,0" VerticalAlignment="Top"
+                                             Foreground="{Binding StatusBrush}" />
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock AutomationProperties.AutomationId="StatusMessage" Text="{Binding StatusMessage}"
+                                           TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="16" MaxHeight="48"
+                                           LineStackingStrategy="BlockLineHeight" Foreground="{Binding StatusBrush}"
+                                           FontSize="12" FontWeight="SemiBold" />
+                                <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
                                            Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
                             </StackPanel>
-                        </Border>
-                    </Grid>
-                    <StackPanel Visibility="{Binding StatusInline, Converter={StaticResource Visible}}" Margin="0,2,0,0">
-                        <TextBlock TextWrapping="Wrap" Foreground="{Binding StatusBrush}" FontSize="12">
-                            <Run Text="{Binding StatusGlyph, Mode=OneWay}" FontFamily="{StaticResource IconFont}" BaselineAlignment="Center" />
-                            <Run Text=" " /><Run Text="{Binding StatusMessage, Mode=OneWay}" />
-                        </TextBlock>
-                        <TextBlock Text="{Binding DataFromText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="11"
-                                   Visibility="{Binding DataFromText, Converter={StaticResource NotNull}}" />
-                    </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource BannerButton}" Margin="8,0,0,0"
+                                    Content="{Binding NoticeButton}" IsEnabled="{Binding NoticeButtonEnabled}"
+                                    Click="OnNoticeAction"
+                                    Visibility="{Binding NoticeButton, Converter={StaticResource NotNull}}" />
+                        </Grid>
+                    </Border>
+                    <ItemsControl AutomationProperties.AutomationId="ProviderRows" ItemsSource="{Binding Rows}"
+                                  ItemTemplate="{StaticResource LimitRow}" Focusable="False">
+                        <ItemsControl.Style>
+                            <Style TargetType="ItemsControl">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding RowsDimmed}" Value="True">
+                                        <Setter Property="Opacity" Value="0.6" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </ItemsControl.Style>
+                    </ItemsControl>
                     <TextBlock Text="{Binding EmptyText}" Margin="0,2,0,0" Foreground="{DynamicResource Gas.SecondaryText}" FontSize="12"
                                Visibility="{Binding EmptyText, Converter={StaticResource NotNull}}" />
-                    <Button Content="Sign in…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
-                            Click="OnSignIn" Tag="{Binding Id}"
-                            Visibility="{Binding OffersSignIn, Converter={StaticResource Visible}}" />
+                    <StackPanel Margin="0,4,0,0" Visibility="{Binding Resets, Converter={StaticResource NotNull}}">
+                        <DockPanel Visibility="{Binding Resets.RowText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource BannerButton}" Margin="8,0,0,0"
+                                    Content="{Binding Resets.ButtonText}" IsEnabled="{Binding Resets.ButtonEnabled}"
+                                    Tag="{Binding Id}" Click="OnUseReset"
+                                    Visibility="{Binding Resets.ButtonText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                            <TextBlock DockPanel.Dock="Left" Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}"
+                                       FontSize="11" FontWeight="Bold" Foreground="{Binding Resets.Brush}" Margin="0,0,6,0"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Text="{Binding Resets.RowText}" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Gas.Text}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding Resets.ResultText}" Margin="0,4,0,0" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource Gas.SecondaryText}"
+                                   Visibility="{Binding Resets.ResultText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                        <Button Content="{Binding Resets.FallbackText}" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
+                                Click="OnResetFallback" Tag="{Binding Resets.FallbackUrl}"
+                                Visibility="{Binding Resets.FallbackText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
+                    </StackPanel>
                     <Button Content="Set up…" Style="{StaticResource LinkButton}" Margin="0,4,0,0"
                             Click="OnSetUp" Tag="{Binding Id}"
-                            Visibility="{Binding OffersSetup, Converter={StaticResource Visible}}" />
+                            Visibility="{Binding SetupLink, Converter={StaticResource Visible}}" />
                 </StackPanel>
             </DataTemplate>
         </ResourceDictionary>
@@ -278,7 +316,7 @@
                            Foreground="{DynamicResource Gas.SecondaryText}" />
             </StackPanel>
             <Border Style="{StaticResource Divider}" />
-            <DockPanel LastChildFill="False">
+            <DockPanel x:Name="Footer" LastChildFill="False">
                 <Button x:Name="RefreshButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}"
                         Content="&#xE72C;" Click="OnRefresh" AutomationProperties.Name="Refresh" />
                 <Grid x:Name="SettingsHolder" DockPanel.Dock="Left" Margin="6,0,0,0">
@@ -287,6 +325,8 @@
                     <Ellipse x:Name="SettingsDot" Width="7" Height="7" Fill="{DynamicResource Gas.Accent}" IsHitTestVisible="False"
                              HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,5,0" />
                 </Grid>
+                <Button x:Name="HeartButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
+                        Content="&#xEB51;" Click="OnHeart" ToolTip="About gas" AutomationProperties.Name="About gas" />
                 <Button x:Name="QuitButton" DockPanel.Dock="Left" Style="{StaticResource IconButton}" Margin="6,0,0,0"
                         Content="&#xE7E8;" Click="OnQuit" ToolTip="Quit gas" AutomationProperties.Name="Quit gas" />
                 <CheckBox x:Name="PanelToggle" DockPanel.Dock="Right" Style="{StaticResource PanelToggle}"

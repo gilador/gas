@@ -45,6 +45,7 @@ public static class SettingKeys
     public const string LaunchAtLogin = "launchAtLogin";
     public const string CheckForUpdates = "checkForUpdates";
     public const string SetupShown = "setupShown";
+    public const string NotifyNewReset = "notifyNewReset";
 
     public static string ProviderEnabled(string id) => $"providerEnabled.{id}";
 }

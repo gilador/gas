@@ -14,7 +14,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 - To run a Debug test copy, sign it ad-hoc **without** the hardened runtime: `codesign --force --deep --sign - build/Build/Products/Debug/AgentUsageApp.app`. With `--options runtime`, dyld rejects the Debug dylib and the app crashes at launch.
 - Write the test first for logic in `UsageCore`, watch it fail, then make it pass. Keep all tests passing.
 - Larger features get a spec in `docs/superpowers/specs/` and a plan in `docs/superpowers/plans/` before code.
-- A change that users can see is not done until What's new covers it. Add the entry in the same branch, before the owner gets a test copy, without being asked. On the Mac it is `Mac/App/WhatsNew.swift`: the items of the next release, and `revision` raised once per release. Windows has its own list. A feature that needs no entry, such as a new icon, says so in its pull request.
+- A change that users can see is not done until What's new covers it. Add the entry in the same branch, before the owner gets a test copy, without being asked. On the Mac it is `Mac/App/WhatsNew.swift`: the items of the next release, and `revision` raised once per release. Windows has its own list (`Sources/UsageEngine/WhatsNew.swift`). In both lists `latest` holds only what the next release adds: the first entry written after a release moves the previous `latest` into `history`, under the version it shipped in. A feature that needs no entry, such as a new icon, says so in its pull request.
 - The Mac and Windows apps stay in parity (ADR 0017). A feature is not done until both have it. A pull request that covers one app names the pull request that covers the other, or says why the feature fits only one.
 - A decision that shapes how gas looks or works, or that is easy to undo by accident, gets an ADR in `docs/adr/` (see `docs/adr/index.md`). Read the related ADRs before changing such behavior.
 
@@ -32,7 +32,7 @@ These rules apply to everyone who works on this repo, people and coding agents (
 ## Security
 
 - Never read, print, log or commit token values.
-- Every provider meets the security baseline in `docs/adr/0004-provider-security-baseline.md`: no server text in logs or diagnostics, read-only credentials, a request floor, rate-limit waits per account, fixed HTTPS endpoints, and leak tests. Review a new provider against it before it ships.
+- Every provider meets the security baseline in `docs/adr/0004-provider-security-baseline.md`: no server text in logs or diagnostics, read-only credentials, a request floor, rate-limit waits per account, fixed HTTPS endpoints, and leak tests. Review a new provider against it before it ships. In the same review, check whether the provider gives limit resets; if it does, follow `docs/adr/0022-gas-can-ask-a-provider-cli-to-use-a-reset.md`. A provider without resets shows none.
 - The credential stores of other tools are read-only for gas: Claude Code's Keychain entry, `~/.codex/auth.json`, and `~/.grok/auth.json`. Never write them.
 - Never commit secrets, signing keys or certificates. `scripts/sign-identity.local` and `*.p8` are git-ignored on purpose.
 - Public builds are always signed ad-hoc, so no developer name or email is in the signature.

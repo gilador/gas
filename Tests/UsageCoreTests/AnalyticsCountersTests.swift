@@ -70,6 +70,19 @@ final class AnalyticsCountersTests: XCTestCase {
         XCTAssertEqual(AnalyticsCounters.decode(c.encoded()), c)
     }
 
+    func testResetCountersRoundTripAndSubtract() {
+        var c = AnalyticsCounters()
+        c.resetNotifications = 3
+        c.resetsUsed = 2
+        XCTAssertEqual(AnalyticsCounters.decode(c.encoded()), c)
+        var sent = AnalyticsCounters()
+        sent.resetNotifications = 1
+        sent.resetsUsed = 5
+        let rest = c.subtracting(sent)
+        XCTAssertEqual(rest.resetNotifications, 2)
+        XCTAssertEqual(rest.resetsUsed, 0)
+    }
+
     func testErrorWith2xxStatusCountsOther() {
         var c = AnalyticsCounters()
         c.record(status: .error(message: "m"), failure: .http(200), for: .claude)

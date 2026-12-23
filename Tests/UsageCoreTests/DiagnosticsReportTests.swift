@@ -245,4 +245,18 @@ final class DiagnosticsReportLeakTests: XCTestCase {
         }
         XCTAssertTrue(report.contains("openai HTTP 401 unauthorized retry-after=- bytes="))
     }
+
+    func testReportNeverContainsTheResetAccountTag() {
+        let resets = ResetSummary(available: 2, items: [], accountTag: "0123456789abcdef")
+        let board = UsageBoard(snapshots: [UsageSnapshot(provider: .openai, fetchedAt: Date(), limits: [],
+                                                         status: .ok, resets: resets)])
+        let mac = DiagnosticsReport.render(appVersion: "1", osVersion: "1", now: Date(), keychainEntries: [],
+                                           tokenStatus: "ok", board: board, recentLog: [])
+        let windows = DiagnosticsReport.render(appVersion: "1", system: "Windows", osVersion: "1", now: Date(),
+                                               credentialFiles: [], board: board, recentLog: [])
+        for report in [mac, windows] {
+            XCTAssertTrue(report.contains("\"available\" : 2"))
+            XCTAssertFalse(report.contains("0123456789abcdef"))
+        }
+    }
 }

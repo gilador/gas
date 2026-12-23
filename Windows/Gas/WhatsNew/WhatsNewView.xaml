@@ -41,6 +41,53 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <StackPanel x:Name="EarlierPart">
+            <Button x:Name="EarlierButton" Style="{StaticResource Gas.LinkButton}" Foreground="{DynamicResource Gas.SecondaryText}"
+                    FontSize="12" Click="OnEarlier" AutomationProperties.Name="Earlier">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="&#xE76C;" FontFamily="{StaticResource Gas.IconFont}" FontSize="9" VerticalAlignment="Center"
+                               RenderTransformOrigin="0.5,0.5" Margin="0,1,6,0">
+                        <TextBlock.RenderTransform>
+                            <RotateTransform x:Name="EarlierChevron" />
+                        </TextBlock.RenderTransform>
+                    </TextBlock>
+                    <TextBlock Text="Earlier" VerticalAlignment="Center" />
+                </StackPanel>
+            </Button>
+            <ScrollViewer x:Name="EarlierScroll" Style="{StaticResource Gas.ScrollViewer}" MaxHeight="220" Margin="0,6,0,0"
+                          Visibility="Collapsed">
+                <ItemsControl x:Name="EarlierList" Focusable="False" Margin="0,0,10,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="{x:Type local:WhatsNewReleaseEntry}">
+                            <StackPanel Margin="0,0,0,10">
+                                <TextBlock Text="{Binding Version}" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource Gas.SecondaryText}" />
+                                <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type local:WhatsNewEntry}">
+                                            <Grid Margin="0,8,0,0">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="*" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource Gas.IconFont}" Width="26"
+                                                           FontSize="13" Foreground="{DynamicResource Gas.SecondaryText}"
+                                                           TextAlignment="Center" Margin="0,1,10,0" VerticalAlignment="Top" />
+                                                <StackPanel Grid.Column="1">
+                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,0"
+                                                               Foreground="{DynamicResource Gas.SecondaryText}" />
+                                                </StackPanel>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </StackPanel>
         <DockPanel x:Name="Buttons" LastChildFill="False">
             <Button x:Name="StarButton" DockPanel.Dock="Left" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}"
                     VerticalAlignment="Center" Click="OnStar" />

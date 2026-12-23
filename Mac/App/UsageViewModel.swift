@@ -14,6 +14,7 @@ final class UsageViewModel: ObservableObject {
     @Published private(set) var history: UsageHistory
 
     let alerts = AlertCenter()
+    let resets: ResetActions
 
     private let registry: ProviderRegistry
     private let store: SnapshotStore
@@ -42,10 +43,13 @@ final class UsageViewModel: ObservableObject {
             claudeBaseURL: claudeBase,
             openAIBaseURL: openAIBase,
             claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }))
-        self.store = SnapshotStore(containerURL: StorageLocation.containerURL(appGroupID: Self.appGroupID))
+        let containerURL = StorageLocation.containerURL(appGroupID: Self.appGroupID)
+        self.store = SnapshotStore(containerURL: containerURL)
+        self.resets = ResetActions(containerURL: containerURL)
         self.notifications = NotificationManager()
         self.board = store.load() ?? UsageBoard()
         self.history = store.loadHistory()
+        resets.viewModel = self
         notifications.requestAuthorization()
         start()
         startNetworkMonitoring()
@@ -96,13 +100,29 @@ final class UsageViewModel: ObservableObject {
     }
 
     func start() {
+        let retries = UsageRefresher.launchRetries(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) })
         Task {
-            await refresh()
+            await refresh(manual: true)
             #if DEBUG
             raiseDebugLowFuel()
+            resets.announceDemo()
             #endif
+            await refreshAtLaunchRetries(retries)
         }
         scheduleTimer()
+    }
+
+    private func refreshAtLaunchRetries(_ retries: [ProviderID: Date]) async {
+        var waiting = retries
+        while let next = waiting.values.min() {
+            let wait = next.timeIntervalSinceNow
+            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000)) }
+            while let inFlight { await inFlight.value }
+            let now = Date()
+            let due = Set(waiting.filter { $0.value <= now }.keys)
+            waiting = waiting.filter { !due.contains($0.key) }
+            if !due.isEmpty { await refresh(retrying: due) }
+        }
     }
 
     private func scheduleTimer() {
@@ -196,15 +216,29 @@ final class UsageViewModel: ObservableObject {
 
     /// Snapshots for enabled providers only; disabled providers stay hidden everywhere.
     var visibleSnapshots: [UsageSnapshot] {
-        board.snapshots.filter { ProviderSettings.isEnabled($0.provider) }
+        board.snapshots.filter { ProviderSettings.isEnabled($0.provider) }.map(resets.shown)
     }
 
-    func refresh(manual: Bool = false) async {
+    /// A refresh already under way can hold the count from before the reset, and one inside the request floor fetches nothing.
+    func refreshAfterReset(_ provider: ProviderID) async {
+        if let inFlight { await inFlight.value }
+        if let registered = registry.providers.first(where: { $0.id == provider }) {
+            let wait = UsageRefresher.nextRequestDate(board, provider: registered, manual: true).timeIntervalSinceNow
+            if wait > 0, wait <= registered.manualMinimumInterval {
+                try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000))
+            }
+        }
+        // A refresh that began during the wait may not be a manual one for this provider.
+        while let inFlight { await inFlight.value }
+        await refresh(manual: true)
+    }
+
+    func refresh(manual: Bool = false, retrying: Set<ProviderID> = []) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
             let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
-                                                       manual: manual, urgent: activeUrgent)
+                                                       manual: manual, urgent: activeUrgent, retrying: retrying)
             board = updated
             AnalyticsService.shared.record(updated, since: previous)
             try? store.save(updated)
@@ -220,10 +254,12 @@ final class UsageViewModel: ObservableObject {
             AnalyticsService.shared.recordLowFuel(lowFuel.count)
             notifications.post(lowFuel: lowFuel, now: now)
             alerts.raise(lowFuel: lowFuel, at: now)
+            let fresh = updated.freshSnapshots(since: previous)
+            resets.received(fresh, arrivals: ResetActions.isDemo ? [] : thresholds.resetArrivals(in: fresh))
             WidgetCenter.shared.reloadAllTimelines()
             let wasUrgent = !urgent.isEmpty
             updateUrgent(now: now)
-            if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+            if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
             inFlight = nil
         }
         inFlight = task

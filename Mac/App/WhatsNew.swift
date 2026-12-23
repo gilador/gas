@@ -8,22 +8,49 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 5
+    static let revision = 6
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
-    static var items: [WhatsNewItem] { seasonal(HolidayClock.shared.theme) + releaseItems }
+    static var items: [WhatsNewItem] { seasonal(HolidayClock.shared.theme) + notes.latest }
 
-    static let releaseItems = [
-        WhatsNewItem(symbol: "wrench.and.screwdriver", title: "Bug fixes",
-                     detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
-        WhatsNewItem(symbol: "pc", title: "Now on Windows",
-                     detail: "gas now runs on Windows too. Get it from GitHub."),
-        WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",
-                     detail: "Click the pill at the top of the floating panel to hide the bars."),
-        WhatsNewItem(symbol: "sidebar.left", title: "Settings sidebar",
-                     detail: "Jump to any section from the list on the left."),
-    ]
+    static let notes = ReleaseNotes<WhatsNewItem>(
+        latest: [
+            WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Never miss a reset",
+                         detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
+            WhatsNewItem(symbol: "heart", title: "Show gas some love",
+                         detail: "The heart at the bottom of the menu opens About."),
+        ],
+        history: [
+            .init(version: "1.0.42", items: [
+                WhatsNewItem(symbol: "wrench.and.screwdriver", title: "Bug fixes",
+                             detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),
+            ]),
+            .init(version: "1.0.39", items: [
+                WhatsNewItem(symbol: "pc", title: "Now on Windows",
+                             detail: "gas now runs on Windows too. Get it from GitHub."),
+                WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",
+                             detail: "Click the pill at the top of the floating panel to hide the bars."),
+            ]),
+            .init(version: "1.0.38", items: [
+                WhatsNewItem(symbol: "sidebar.left", title: "Settings sidebar",
+                             detail: "Jump to any section from the list on the left."),
+            ]),
+            .init(version: "1.0.37", items: [
+                WhatsNewItem(symbol: "bubble.left.and.exclamationmark.bubble.right", title: "Feedback from Settings",
+                             detail: "Report a problem or suggest a feature, straight to GitHub."),
+                WhatsNewItem(symbol: "chart.bar", title: "Anonymous check-in",
+                             detail: "Choose what gas shares in Settings → Privacy."),
+            ]),
+            .init(version: "1.0.35", items: [
+                WhatsNewItem(symbol: "fuelpump", title: "Pace forecast",
+                             detail: "See when a limit will run out at your current pace."),
+                WhatsNewItem(symbol: "exclamationmark.triangle", title: "Low fuel warning",
+                             detail: "A fuel pump appears when less than 30 minutes are left."),
+                WhatsNewItem(symbol: "clock", title: "Time left until reset",
+                             detail: "The reset line now counts down. Switch back to the date in Settings → Display."),
+            ]),
+        ])
 
     static func seasonal(_ theme: SeasonalTheme?) -> [WhatsNewItem] {
         let detail = "A festive hat sits on the floating panel. Turn it off in Settings → Floating panel."

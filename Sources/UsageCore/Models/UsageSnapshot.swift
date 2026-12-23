@@ -30,13 +30,15 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
     public let fetchedAt: Date
     public let limits: [UsageLimit]
     public let status: FetchStatus
+    public let resets: ResetSummary?
 
     public init(provider: ProviderID, fetchedAt: Date,
-                limits: [UsageLimit], status: FetchStatus) {
+                limits: [UsageLimit], status: FetchStatus, resets: ResetSummary? = nil) {
         self.provider = provider
         self.fetchedAt = fetchedAt
         self.limits = limits
         self.status = status
+        self.resets = resets
     }
 
     /// The limit closest to being exhausted (highest `percentUsed`).
@@ -69,6 +71,7 @@ public struct UsageSnapshot: Codable, Sendable, Equatable {
         case .ok, .keychainDenied: keep = false
         }
         guard keep else { return self }
-        return UsageSnapshot(provider: provider, fetchedAt: previous.fetchedAt, limits: previous.limits, status: status)
+        return UsageSnapshot(provider: provider, fetchedAt: previous.fetchedAt, limits: previous.limits, status: status,
+                             resets: previous.resets)
     }
 }

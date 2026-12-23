@@ -114,6 +114,7 @@
     "desktopPanelOriginY" : null,
     "holidayDecoration" : true,
     "launchAtLogin" : true,
+    "notifyNewReset" : true,
     "panelExtended" : false,
     "panelHorizontal" : false,
     "panelMinimized" : false,
@@ -147,34 +148,56 @@
     "statusText" : "Couldn't check: GitHub answered HTTP 403"
   },
   "whatsNew" : {
-    "items" : [
+    "history" : [
       {
-        "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
-        "icon" : "fixes",
-        "title" : "Bug fixes"
+        "items" : [
+          {
+            "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+            "icon" : "fixes",
+            "title" : "Bug fixes"
+          }
+        ],
+        "version" : "1.0.42"
       },
       {
-        "detail" : "Jump to any section from the list on the left.",
-        "icon" : "sidebar",
-        "title" : "Settings sidebar"
-      },
-      {
-        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
-        "icon" : "panel",
-        "title" : "Minimized panel"
-      },
-      {
-        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
-        "icon" : "login",
-        "title" : "Launch at login"
-      },
-      {
-        "detail" : "gas tells you when a new version is out and installs it for you.",
-        "icon" : "update",
-        "title" : "Updates"
+        "items" : [
+          {
+            "detail" : "Jump to any section from the list on the left.",
+            "icon" : "sidebar",
+            "title" : "Settings sidebar"
+          },
+          {
+            "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+            "icon" : "panel",
+            "title" : "Minimized panel"
+          },
+          {
+            "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+            "icon" : "login",
+            "title" : "Launch at login"
+          },
+          {
+            "detail" : "gas tells you when a new version is out and installs it for you.",
+            "icon" : "update",
+            "title" : "Updates"
+          }
+        ],
+        "version" : "1.0.40"
       }
     ],
-    "revision" : 5,
+    "items" : [
+      {
+        "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+        "icon" : "resets",
+        "title" : "Never miss a reset"
+      },
+      {
+        "detail" : "The heart at the bottom of the menu opens About.",
+        "icon" : "heart",
+        "title" : "Show gas some love"
+      }
+    ],
+    "revision" : 6,
     "title" : "What's new in gas",
     "unseen" : false
   }

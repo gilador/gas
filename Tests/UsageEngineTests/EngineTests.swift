@@ -117,6 +117,63 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
     }
 
+    func testAStartCountsAsAManualRefresh() async {
+        let clock = TestClock()
+        let claude = provider(.claude, clock)
+        let harness = EngineHarness(providers: [claude], clock: clock)
+        await harness.start()
+        clock.advance(120)
+        let restarted = EngineHarness(providers: [claude], clock: clock, folder: harness.folder)
+        await restarted.start()
+        XCTAssertEqual(claude.fetches, 2)
+        let nextTick = await restarted.engine.nextTick
+        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
+    }
+
+    func testAStartInsideTheDebounceRefreshesOnceWhenItEnds() async {
+        let clock = TestClock()
+        let claude = provider(.claude, clock)
+        let harness = EngineHarness(providers: [claude], clock: clock)
+        await harness.start()
+        clock.advance(20)
+        let restarted = EngineHarness(providers: [claude], clock: clock, folder: harness.folder)
+        await restarted.start()
+        await restarted.advance(39)
+        XCTAssertEqual(claude.fetches, 1)
+        await restarted.advance(1)
+        XCTAssertEqual(claude.fetches, 2)
+        let nextTick = await restarted.engine.nextTick
+        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(300))
+        await restarted.advance(299)
+        XCTAssertEqual(claude.fetches, 2)
+        await restarted.advance(1)
+        XCTAssertEqual(claude.fetches, 3)
+    }
+
+    func testEachProviderIsRetriedOnceWhenItsOwnDebounceEnds() async {
+        let clock = TestClock()
+        let floors: [(ProviderID, TimeInterval)] = [(.claude, 30), (.openai, 60), (.xai, 270)]
+        let providers = floors.map { id, floor in
+            ScriptedProvider(id, manualMinimumInterval: floor) { _ in okOutcome(id, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
+        }
+        let xaiOn: (inout SettingsStore) -> Void = { $0.set(SettingKey.providerEnabled(.xai), .bool(true)) }
+        let harness = EngineHarness(providers: providers, clock: clock, configure: xaiOn)
+        await harness.start()
+        clock.advance(20)
+        let restarted = EngineHarness(providers: providers, clock: clock, folder: harness.folder, configure: xaiOn)
+        await restarted.start()
+        var fetches: [[Int]] = []
+        for seconds: TimeInterval in [9, 1, 29, 1, 60, 149, 1, 1, 60] {
+            await restarted.advance(seconds)
+            fetches.append(providers.map(\.fetches))
+        }
+        XCTAssertEqual(fetches, [[1, 1, 1], [2, 1, 1], [2, 1, 1], [2, 2, 1], [2, 2, 1], [2, 2, 1], [2, 2, 2], [2, 2, 2], [2, 2, 2]])
+        let nextTick = await restarted.engine.nextTick
+        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(239))
+        await restarted.advance(239)
+        XCTAssertEqual(providers.map(\.fetches), [3, 3, 3])
+    }
+
     func testAThresholdAlertsOncePerWindowAcrossRestarts() async {
         let clock = TestClock()
         var reset = clock.now.addingTimeInterval(3600)
