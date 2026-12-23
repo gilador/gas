@@ -58,7 +58,7 @@ typealias NoticeDialogQueue = DialogQueue<DialogNotice, ConfirmationRequest>
 @MainActor
 final class NoticeDialogPresenter {
     private let queue = NoticeDialogQueue()
-    private var panel: NSPanel?
+    private var panel: NoticePanel?
     private var host: TrackingHostingView<NoticeDialogView>?
     private let pointer = PointerTracker()
 
@@ -73,13 +73,18 @@ final class NoticeDialogPresenter {
         queue.ask(request, answer: answer)
     }
 
+    /// For a gas menu that closes: it may have covered the action button until now.
+    func rearm() { queue.rearm() }
+
     private func update() {
         // The card moves under a still pointer, so the old position says nothing about the new buttons.
         pointer.location = nil
         guard let content = queue.content else { return close() }
         let view = NoticeDialogView(content: content, icon: NSApp.applicationIconImage, pointer: pointer,
                                     onDismiss: { [weak self] in self?.queue.dismissNotices() },
-                                    onAnswer: { [weak self] in self?.queue.answer($0, confirmed: $1) })
+                                    onAnswer: { [weak self] in
+                                        self?.queue.answer($0, confirmed: $1, clickCount: self?.panel?.pressClickCount ?? 1)
+                                    })
         if let host {
             host.rootView = view
         } else {
@@ -126,9 +131,12 @@ final class NoticeDialogPresenter {
 final class NoticePanel: GlassPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    /// Taken from the press, because the release of a long press reports 0 clicks.
+    private(set) var pressClickCount = 1
 
     override func sendEvent(_ event: NSEvent) {
         if event.type == .keyDown || event.type == .keyUp { return }
+        if event.type == .leftMouseDown { pressClickCount = event.clickCount }
         super.sendEvent(event)
     }
 

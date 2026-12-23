@@ -10,7 +10,7 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
     private struct Pending {
         let request: Request
         let ticket: Int
-        let confirmableAt: TimeInterval
+        var confirmableAt: TimeInterval
         let answer: (Bool) -> Void
     }
 
@@ -57,10 +57,16 @@ public final class DialogQueue<Notice: Identifiable, Request> where Notice.ID: C
         replaced?.answer(false)
     }
 
-    /// The ticket keeps a late click on a replaced confirmation from answering the new one.
-    public func answer(_ ticket: Int, confirmed: Bool) {
+    /// Starts the delay again, for when something that covered the card goes away.
+    public func rearm() {
+        guard let confirmableAt = pending?.confirmableAt else { return }
+        pending?.confirmableAt = max(confirmableAt, clock() + Self.confirmDelay)
+    }
+
+    /// The ticket keeps a late click on a replaced confirmation from answering the new one. Only a single click confirms.
+    public func answer(_ ticket: Int, confirmed: Bool, clickCount: Int = 1) {
         guard let pending, pending.ticket == ticket else { return }
-        if confirmed && clock() < pending.confirmableAt { return }
+        if confirmed && (clickCount > 1 || clock() < pending.confirmableAt) { return }
         self.pending = nil
         onChange?()
         pending.answer(confirmed)

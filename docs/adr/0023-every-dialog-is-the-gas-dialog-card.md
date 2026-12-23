@@ -14,7 +14,7 @@ Every dialog gas shows on the Mac is the gas dialog card, never a stock alert.
 - **One look.** The gas app icon on top, then the title, the text and minimal text buttons. A card about one thing carries its symbol as a small badge on the icon. A card with two notices shows each symbol in front of its title. A notice has one button, `Copy that`. A confirmation has two: `Cancel` on the left, the action on the right.
 - **No keyboard.** The card never becomes the key window and drops key events. There is no Return and no Escape.
 - **One card at a time.** A confirmation takes the card. Notices that were showing, or arrive meanwhile, come back after the answer. A second confirmation replaces the first, which counts as cancelled.
-- **Only a click confirms.** A confirmation is confirmed only by a click on its action button, which does nothing for the first 0.6 seconds so that a double-click cannot press it by accident. Replacing it or quitting gas never confirms, and if no card can be shown, nothing happens.
+- **Only a click confirms.** A confirmation is confirmed only by a click on its action button, which does nothing for the first 0.6 seconds so that a double-click cannot press it by accident. The second click of a double-click never confirms, and the 0.6 seconds start again when a gas menu closes, because the menu may have covered the button. Replacing it or quitting gas never confirms, and if no card can be shown, nothing happens.
 
 The rules for what the card shows are `DialogQueue` in `UsageCore`; the card is `NoticeDialog.swift` in the Mac app.
 

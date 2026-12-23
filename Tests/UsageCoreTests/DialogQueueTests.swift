@@ -114,6 +114,87 @@ final class DialogQueueTests: XCTestCase {
         XCTAssertNil(queue.content)
     }
 
+    func testOnlyASingleClickConfirms() throws {
+        let queue = slowQueue()
+        ask(queue, "reset")
+        let ticket = try XCTUnwrap(ticket(queue))
+        for clickCount in [2, 3] {
+            queue.answer(ticket, confirmed: true, clickCount: clickCount)
+            XCTAssertEqual(answers, [])
+            XCTAssertEqual(queue.content, .confirmation("reset", ticket: ticket))
+        }
+        queue.answer(ticket, confirmed: true, clickCount: 1)
+        XCTAssertEqual(answers, ["reset true"])
+        XCTAssertNil(queue.content)
+    }
+
+    func testAMultiClickOnCancelCancels() throws {
+        let queue = slowQueue()
+        ask(queue, "reset")
+        queue.answer(try XCTUnwrap(ticket(queue)), confirmed: false, clickCount: 2)
+        XCTAssertEqual(answers, ["reset false"])
+        XCTAssertNil(queue.content)
+    }
+
+    func testRearmingStartsTheDelayAgain() throws {
+        let queue = Queue(clock: { [unowned self] in time })
+        ask(queue, "reset")
+        let ticket = try XCTUnwrap(ticket(queue))
+        time = 10
+        queue.rearm()
+        time = 10.59
+        queue.answer(ticket, confirmed: true)
+        XCTAssertEqual(answers, [])
+        XCTAssertEqual(queue.content, .confirmation("reset", ticket: ticket))
+        time = 10.61
+        queue.answer(ticket, confirmed: true)
+        XCTAssertEqual(answers, ["reset true"])
+        XCTAssertNil(queue.content)
+    }
+
+    func testRearmingDuringTheFirstDelayDoesNotShortenIt() throws {
+        let queue = Queue(clock: { [unowned self] in time })
+        time = 1
+        ask(queue, "reset")
+        let ticket = try XCTUnwrap(ticket(queue))
+        time = 0.5
+        queue.rearm()
+        time = 1.59
+        queue.answer(ticket, confirmed: true)
+        XCTAssertEqual(answers, [])
+        time = 1.61
+        queue.answer(ticket, confirmed: true)
+        XCTAssertEqual(answers, ["reset true"])
+    }
+
+    func testRearmingWithoutAConfirmationChangesNothing() throws {
+        let queue = Queue(clock: { [unowned self] in time })
+        var changes = 0
+        queue.onChange = { changes += 1 }
+        queue.rearm()
+        XCTAssertNil(queue.content)
+        queue.add(Notice(id: 1))
+        queue.rearm()
+        XCTAssertEqual(queue.content, .notices([Notice(id: 1)]))
+        XCTAssertEqual(changes, 1)
+        queue.dismissNotices()
+        XCTAssertNil(queue.content)
+    }
+
+    func testARearmedConfirmationThatIsReplacedIsCancelledOnce() throws {
+        let queue = Queue(clock: { [unowned self] in time })
+        ask(queue, "reset")
+        let first = try XCTUnwrap(ticket(queue))
+        time = 1
+        queue.rearm()
+        ask(queue, "quit")
+        time = 2
+        queue.answer(first, confirmed: true)
+        XCTAssertEqual(answers, ["reset false"])
+        queue.answer(try XCTUnwrap(ticket(queue)), confirmed: true)
+        XCTAssertEqual(answers, ["reset false", "quit true"])
+    }
+
     func testAnUnansweredConfirmationIsNeverConfirmed() {
         var queue: Queue? = Queue()
         ask(queue!, "reset")

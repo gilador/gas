@@ -29,6 +29,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let setupModel = SetupModel(viewModel: viewModel)
         panelController.setupModel = setupModel
         panelController.onQuit = { [weak self] in self?.confirmQuit() }
+        panelController.onMenuClose = { [weak self] in self?.noticeDialog.rearm() }
         statusItemController = StatusItemController(viewModel: viewModel) { [weak self] in
             self?.panelController.openSettings()
         } onAbout: { [weak self] in
@@ -39,6 +40,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.panelController.signIn(provider)
         } onQuit: { [weak self] in
             self?.confirmQuit()
+        } onMenuClose: { [weak self] in
+            self?.noticeDialog.rearm()
         }
         let defaults = UserDefaults.standard
         let freshInstall = !defaults.bool(forKey: "setupShown")

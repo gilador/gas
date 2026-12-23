@@ -4,10 +4,11 @@ import SwiftUI
 import UsageCore
 
 @MainActor
-final class DesktopPanelController {
+final class DesktopPanelController: NSObject, NSPopoverDelegate {
     var viewModel: UsageViewModel?
     var setupModel: SetupModel?
     var onQuit: () -> Void = {}
+    var onMenuClose: () -> Void = {}
 
     private var panel: NSPanel?
     // Lazy: a hosting view made before the app finishes launching stops the panel from sizing to its content.
@@ -72,6 +73,7 @@ final class DesktopPanelController {
         if let menuPopover, menuPopover.isShown { menuPopover.close(); return }
         let popover = NSPopover()
         popover.behavior = .transient
+        popover.delegate = self
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets,
@@ -89,6 +91,10 @@ final class DesktopPanelController {
         }
         menuPopover = popover
     }
+
+    // Both: a click can reach the card while the menu fades out, and just after.
+    func popoverWillClose(_ notification: Notification) { onMenuClose() }
+    func popoverDidClose(_ notification: Notification) { onMenuClose() }
 
     func openAbout() {
         aboutRequest.ask()
