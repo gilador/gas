@@ -4,10 +4,25 @@ import UsageCore
 
 struct WhatsNewView: View {
     var embedded = false
+    var onSize: ((CGSize) -> Void)? = nil
     let onDone: () -> Void
     @State private var showsEarlier = false
 
     var body: some View {
+        Group {
+            if let onSize {
+                content
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGSize.self, of: { $0.size }, action: onSize)
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .topLeading)
+            } else {
+                content
+            }
+        }
+        .onAppear { showsEarlier = false }
+    }
+
+    private var content: some View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
             Text("What's new in gas")
                 .font(embedded ? .headline : .title2.bold())
@@ -41,7 +56,6 @@ struct WhatsNewView: View {
         }
         .padding(embedded ? 0 : 22)
         .frame(width: embedded ? nil : 320, alignment: .topLeading)
-        .onAppear { showsEarlier = false }
     }
 
     private var earlier: some View {
