@@ -25,6 +25,8 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     private bool _rendered;
     private bool _shown;
     private int _generation;
+    private int _armedAt;
+    private DispatcherTimer? _timer;
 
     public ResetConfirmation(ResetsState resets, ThemePalette theme, Action<TimeSpan, Action>? schedule = null)
     {
@@ -40,7 +42,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Gas;component/Theme/Controls.xaml", UriKind.Relative) });
         ThemeResources.Apply(Resources, theme);
 
-        // Only a mouse click may use a reset: no IsDefault, no focus, and a TextBlock so "_" makes no access key.
+        // No key may use a reset, so no IsDefault, focus or access key ("_" in a TextBlock); a screen reader's Invoke may, once armed.
         UseButton = new Button
         {
             Content = new TextBlock { Text = resets.UseText },
@@ -48,6 +50,10 @@ public sealed class ResetConfirmation : Window, IResetPrompt
             Focusable = false,
             IsTabStop = false,
             Style = (Style)FindResource("Gas.AccentButton"),
+        };
+        UseButton.PreviewMouseLeftButtonDown += (_, e) =>
+        {
+            if (!Fresh(e)) e.Handled = true;
         };
         UseButton.Click += (_, _) =>
         {
@@ -78,6 +84,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
             }
         };
         ContentRendered += (_, _) => Rendered();
+        Activated += (_, _) => Disarm();
         Closed += (_, _) => Finish();
         SourceInitialized += (_, _) => WindowNative.UseDarkMode(new WindowInteropHelper(this).Handle, theme.Kind == ThemeKind.Dark);
         Loaded += (_, _) =>
@@ -107,8 +114,9 @@ public sealed class ResetConfirmation : Window, IResetPrompt
 
     internal void Rendered()
     {
-        if (_rendered) return;
+        if (_rendered || _dismissed) return;
         _rendered = true;
+        InputManager.Current.PostProcessInput += OnInput;
         Arm();
     }
 
@@ -121,16 +129,20 @@ public sealed class ResetConfirmation : Window, IResetPrompt
 
     public void BringToFront()
     {
-        // The click that raises a covered dialog may be half of a double-click aimed where Use reset now is.
-        if (_rendered)
-        {
-            _armed = false;
-            UseButton.IsEnabled = false;
-            Arm();
-        }
+        Disarm();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
         NativeMethods.BringToFront(new WindowInteropHelper(this).Handle);
+    }
+
+    // A click elsewhere in gas may uncover this dialog and be half of a double-click aimed where Use reset now is.
+    public void Disarm()
+    {
+        if (!_rendered || _dismissed) return;
+        _armed = false;
+        UseButton.IsEnabled = false;
+        UseButton.ReleaseMouseCapture();
+        Arm();
     }
 
     public void Dismiss()
@@ -147,13 +159,25 @@ public sealed class ResetConfirmation : Window, IResetPrompt
         {
             if (_dismissed || generation != _generation) return;
             _armed = true;
+            _armedAt = Environment.TickCount;
             UseButton.IsEnabled = true;
         });
     }
 
+    private bool Fresh(MouseButtonEventArgs press) => _armed && press.ClickCount == 1 && press.Timestamp - _armedAt >= 0;
+
+    private void OnInput(object sender, ProcessInputEventArgs e)
+    {
+        if (e.StagingItem.Input is MouseButtonEventArgs click && !Owns(click.Source)) Disarm();
+    }
+
+    private bool Owns(object? source) => source is DependencyObject element && GetWindow(element) == this;
+
     private void After(TimeSpan delay, Action action)
     {
+        _timer?.Stop();
         var timer = new DispatcherTimer(DispatcherPriority.Normal, Dispatcher) { Interval = delay };
+        _timer = timer;
         timer.Tick += (_, _) =>
         {
             timer.Stop();
@@ -166,6 +190,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     {
         if (_dismissed) return;
         _dismissed = true;
+        InputManager.Current.PostProcessInput -= OnInput;
         Dismissed?.Invoke();
     }
 }

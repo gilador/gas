@@ -40,6 +40,9 @@ public sealed class PanelWindow : Window
         PreviewMouseMove += OnMove;
         PreviewMouseLeftButtonUp += OnRelease;
         LostMouseCapture += (_, _) => OnCaptureLost();
+        SizeChanged += (_, _) => Shifted?.Invoke();
+        LocationChanged += (_, _) => Shifted?.Invoke();
+        IsVisibleChanged += (_, _) => Shifted?.Invoke();
     }
 
     public PanelView View { get; }
@@ -61,6 +64,8 @@ public sealed class PanelWindow : Window
     public event Action<string>? ResetsClicked;
 
     public event Action<Point>? DragEnded;
+
+    public event Action? Shifted;
 
     public Func<Point, Point> Constrain { get; set; } = origin => origin;
 

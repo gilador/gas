@@ -42,7 +42,11 @@ public sealed class TrayApp : IDisposable
     private bool _confirmingQuit;
     private bool _disposed;
 
-    public TrayApp(Application app)
+    public TrayApp(Application app) : this(app, null, null, null)
+    {
+    }
+
+    internal TrayApp(Application app, Func<ResetsState, IResetPrompt>? makePrompt, Action<string>? tell, ILoginItemStore? loginItems)
     {
         _app = app;
         var dispatcher = app.Dispatcher;
@@ -54,12 +58,12 @@ public sealed class TrayApp : IDisposable
         Session.Hooks.SetUp = _ => OpenSetup();
         Session.Hooks.SignIn = provider => Session.Send(new SignInCommand(provider));
         Session.Hooks.HasFloatingPanel = true;
-        _whatsNew = new WhatsNewTracker(Session.Send);
-        _resetUse = new ResetUse(Session.Send, resets => new ResetConfirmation(resets, ThemePalette.For(SystemTheme.Apps)), () => Session.EngineStatus.Kind == EngineStatusKind.Running);
+        _whatsNew = new WhatsNewTracker(Send);
+        _resetUse = new ResetUse(Session.Send, makePrompt ?? (resets => new ResetConfirmation(resets, ThemePalette.For(SystemTheme.Apps))), EngineRunning);
 
         _theme = SystemTheme.Apps;
-        _settings = new SettingsModel(Session.Send, () => DateTimeOffset.UtcNow, (delay, action) => Schedule(dispatcher, delay, action));
-        _loginItems = LaunchAtLogin.CreateStore(Environment.GetEnvironmentVariable, LaunchAtLogin.IsDebugBuild, UiLog.Write);
+        _settings = new SettingsModel(Send, () => DateTimeOffset.UtcNow, (delay, action) => Schedule(dispatcher, delay, action));
+        _loginItems = loginItems ?? LaunchAtLogin.CreateStore(Environment.GetEnvironmentVariable, LaunchAtLogin.IsDebugBuild, UiLog.Write);
         _popupClock = new DispatcherTimer(TimeSpan.FromSeconds(15), DispatcherPriority.Background, (_, _) => RenderPopup(), dispatcher);
         _popupClock.Stop();
         _tray = new TrayIcon(Refresh, ConfirmQuit, () => Session.Hooks.OpenSettings);
@@ -76,11 +80,14 @@ public sealed class TrayApp : IDisposable
         _popup.IsVisibleChanged += (_, _) =>
         {
             if (_popup.IsVisible) return;
+            _resetUse.Disarm();
             _popupClock.Stop();
             _whatsNew.CloseSection();
         };
         WirePopup(_popup.View);
-        _panel = new PanelController(Session.Send, (rect, horizontal) => _popup.ToggleBeside(rect, below: horizontal), UseReset, () => DateTimeOffset.UtcNow, dispatcher);
+        _panel = new PanelController(Send, (rect, horizontal) => _popup.ToggleBeside(rect, below: horizontal), UseReset, EngineRunning, () => DateTimeOffset.UtcNow, dispatcher);
+        _panel.Shifted += _resetUse.Disarm;
+        _resetUse.NotSent += () => (tell ?? (text => _tray.ShowInfo("gas", text)))(ResetUse.NotSentText);
 
         Session.Changed += OnSessionChanged;
         Session.Notified += _tray.ShowNotification;
@@ -246,7 +253,11 @@ public sealed class TrayApp : IDisposable
         _popup.Close();
     }
 
-    private void Refresh() => Session.Send(new RefreshCommand());
+    private void Send(EngineCommand command) => Session.Send(command);
+
+    private bool EngineRunning() => Session.EngineStatus.Kind == EngineStatusKind.Running;
+
+    private void Refresh() => Send(new RefreshCommand());
 
     private void WirePopup(PopupView view)
     {

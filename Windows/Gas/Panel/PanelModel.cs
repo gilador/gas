@@ -18,7 +18,7 @@ public sealed record PanelModel
     public bool Dot { get; init; }
     public SeasonalTheme Seasonal { get; init; }
 
-    public static PanelModel Build(StateMessage? state, ThemePalette theme)
+    public static PanelModel Build(StateMessage? state, ThemePalette theme, bool engineRunning = true)
     {
         var settings = state?.Settings;
         var transparency = Math.Clamp(SettingValues.Number(settings, SettingKeys.PanelTransparency, 0.05), 0, 1);
@@ -29,7 +29,7 @@ public sealed record PanelModel
             Extended = !minimized && SettingValues.Bool(settings, SettingKeys.PanelExtended, false),
             Minimized = minimized,
             ContentOpacity = 1 - 0.9 * transparency,
-            Items = state is null ? [] : state.Providers.Select(provider => PanelItem.Build(provider, theme)).ToList(),
+            Items = state is null ? [] : state.Providers.Select(provider => PanelItem.Build(provider, theme, engineRunning)).ToList(),
             BlinkPeriodSeconds = state is { Alerts.BlinkPeriod: > 0 } ? state.Alerts.BlinkPeriod : 0.5,
             Blinks = state is { Alerts.Blinks: > 0 } ? state.Alerts.Blinks : 10,
             Dot = state is { Tray.Dot: true },
@@ -83,7 +83,7 @@ public sealed record PanelItem
     // SwiftUI hands the bar's capsules the stack's full width, which its widest mark sets.
     public double BarDrawWidth => WeeklyTick is not null ? 14 : Scoped is not null ? 10 : 8;
 
-    public static PanelItem Build(ProviderState provider, ThemePalette theme)
+    public static PanelItem Build(ProviderState provider, ThemePalette theme, bool engineRunning)
     {
         LimitState? Find(string? id) => id is null ? null : provider.Limits.FirstOrDefault(limit => limit.Id == id);
         BarLayer? Front(LimitState? limit) => limit is null ? null : new BarLayer(Fraction(limit), theme.FrontLayer(limit.Severity));
@@ -106,6 +106,7 @@ public sealed record PanelItem
             })
             .ToList();
         if (doubleBars.Count == 0) doubleBars.Add(new PanelBar());
+        var resetsClickable = engineRunning && ResetUse.Offers(provider.Resets);
         var veiled = provider.Status.Kind != "ok" && provider.Limits.Count > 0;
         var badge = provider.Alert?.Badge;
         var percentText = string.IsNullOrEmpty(provider.Panel.PercentText) ? "—" : provider.Panel.PercentText;
@@ -139,9 +140,9 @@ public sealed record PanelItem
                 _ => theme.Yellow,
             },
             ResetsText = string.IsNullOrEmpty(provider.Panel.ResetsText) ? null : provider.Panel.ResetsText,
-            ResetsHelp = provider.Panel.ResetsHelp,
+            ResetsHelp = provider.Panel.ResetsHelp is { } help ? ResetsView.Help(help, resetsClickable) : null,
             ResetsNew = provider.Panel.ResetsNew,
-            ResetsClickable = ResetUse.Offers(provider.Resets),
+            ResetsClickable = resetsClickable,
             ResetsBrush = theme.Green,
         };
     }

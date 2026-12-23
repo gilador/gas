@@ -54,7 +54,7 @@ public sealed record PopupModel
             Loading = state is null || state.Loading,
             Providers = state is null
                 ? []
-                : state.Providers.Select((provider, index) => ProviderView.Build(provider, index == 0, theme)).ToList(),
+                : state.Providers.Select((provider, index) => ProviderView.Build(provider, index == 0, theme, engineRunning)).ToList(),
             FooterText = state?.FooterText,
             RefreshEnabled = engineRunning && refresh is { InFlight: false, ManualAllowed: true },
             RefreshTip = refresh is { ManualAllowed: false, ManualWaitText: { } wait } ? wait : "Refresh now",
@@ -116,7 +116,7 @@ public sealed record ProviderView
     public bool OffersSetup { get; init; }
     public ResetsView? Resets { get; init; }
 
-    public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme)
+    public static ProviderView Build(ProviderState provider, bool isFirst, ThemePalette theme, bool engineRunning)
     {
         var hasStatus = provider.Status.Kind != "ok" && !string.IsNullOrEmpty(provider.Status.Message);
         var hasLimits = provider.Limits.Count > 0;
@@ -143,7 +143,7 @@ public sealed record ProviderView
             EmptyText = !hasStatus && !hasLimits ? provider.EmptyText : null,
             OffersSignIn = provider.Status.OffersSignIn,
             OffersSetup = !provider.Status.OffersSignIn && provider.Status.OffersSetup,
-            Resets = provider.Resets is { } resets ? ResetsView.Build(provider.Id, resets, theme) : null,
+            Resets = provider.Resets is { } resets ? ResetsView.Build(provider.Id, resets, theme, engineRunning) : null,
         };
     }
 
@@ -161,6 +161,7 @@ public sealed record ProviderView
 public sealed record ResetsView
 {
     public const string Glyph = Panel.PanelView.ResetGlyph;
+    private const string ClickHelp = ". Click to use it.";
 
     public string ProviderId { get; init; } = "";
     public string? CountText { get; init; }
@@ -174,24 +175,28 @@ public sealed record ResetsView
     public string? FallbackUrl { get; init; }
     public Brush Brush { get; init; } = Brushes.Transparent;
 
-    public static ResetsView Build(string providerId, ResetsState resets, ThemePalette theme)
+    public static ResetsView Build(string providerId, ResetsState resets, ThemePalette theme, bool engineRunning)
     {
         var fallbackUrl = Https(resets.FallbackUrl);
+        var clickable = engineRunning && ResetUse.Offers(resets);
         return new ResetsView
         {
             ProviderId = providerId,
             CountText = string.IsNullOrEmpty(resets.CountText) ? null : resets.CountText,
-            CountHelp = resets.CountHelp,
-            CountClickable = ResetUse.Offers(resets),
+            CountHelp = Help(resets.CountHelp, clickable),
+            CountClickable = clickable,
             RowText = string.IsNullOrEmpty(resets.RowText) ? null : resets.RowText,
             ButtonText = resets.Working ? resets.CheckingText : resets.CanUse ? resets.UseText : null,
-            ButtonEnabled = !resets.Working && resets.CanUse && !string.IsNullOrEmpty(resets.Offer),
+            ButtonEnabled = clickable,
             ResultText = string.IsNullOrEmpty(resets.ResultText) ? null : resets.ResultText,
             FallbackText = fallbackUrl is not null && !string.IsNullOrEmpty(resets.FallbackText) ? resets.FallbackText : null,
             FallbackUrl = fallbackUrl,
             Brush = theme.Green,
         };
     }
+
+    public static string Help(string help, bool clickable) =>
+        !clickable && help.EndsWith(ClickHelp, StringComparison.Ordinal) ? help[..^ClickHelp.Length] : help;
 
     public static string? Https(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps ? uri.AbsoluteUri : null;

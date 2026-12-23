@@ -26,8 +26,14 @@ public class ResetsTests
         Providers = state.Providers.Select(provider => provider.Resets is { } resets ? provider with { Resets = change(resets) } : provider).ToList(),
     };
 
-    private static ProviderView Codex(StateMessage state) =>
-        PopupModel.Build(state, new EngineStatus(EngineStatusKind.Running), false, true, new UiHooks(), ThemePalette.Dark, Now).Providers[1];
+    private static Func<EngineCommand, bool> Into(List<EngineCommand> sent) => command =>
+    {
+        sent.Add(command);
+        return true;
+    };
+
+    private static ProviderView Codex(StateMessage state, bool engineRunning = true) =>
+        PopupModel.Build(state, new EngineStatus(engineRunning ? EngineStatusKind.Running : EngineStatusKind.Restarting), !engineRunning, engineRunning, new UiHooks(), ThemePalette.Dark, Now).Providers[1];
 
     [Fact]
     public void TheResetsDecode()
@@ -240,7 +246,7 @@ public class ResetsTests
         {
             var sent = new List<EngineCommand>();
             var prompts = new List<FakePrompt>();
-            var flow = new ResetUse(sent.Add, resets =>
+            var flow = new ResetUse(Into(sent), resets =>
             {
                 var prompt = new FakePrompt(resets);
                 prompts.Add(prompt);
@@ -342,6 +348,41 @@ public class ResetsTests
     }
 
     [Fact]
+    public void NothingAboutAResetIsClickableWhileTheEngineIsNotRunning()
+    {
+        var state = State("state-resets.json");
+        var view = Codex(state, engineRunning: false).Resets!;
+        Assert.Equal(("Use reset", false, false), (view.ButtonText, view.ButtonEnabled, view.CountClickable));
+        Assert.Equal("1 reset is available", view.CountHelp);
+        var item = PanelModel.Build(state, ThemePalette.Dark, engineRunning: false).Items[1];
+        Assert.Equal((false, "1 reset is available", "1"), (item.ResetsClickable, item.ResetsHelp, item.ResetsText));
+
+        var (countCursor, buttonEnabled, buttonCursor, asked, part, badgeCursor) = TrayTests.RunOnSta(() =>
+        {
+            var popup = new PopupView();
+            var asked = new List<string>();
+            popup.UseResetRequested += asked.Add;
+            var count = PopupCount(popup, state, engineRunning: false);
+            ClickUp(count);
+            var use = Descendants<Button>(popup).Single(candidate => candidate.Content as string == "Use reset");
+            var panel = new PanelView();
+            panel.Show(PanelModel.Build(state, ThemePalette.Dark, engineRunning: false));
+            panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            panel.Arrange(new Rect(panel.DesiredSize));
+            panel.UpdateLayout();
+            var badge = Assert.Single(panel.ResetBadges);
+            var part = panel.PartAt(badge.TranslatePoint(new Point(badge.ActualWidth / 2, badge.ActualHeight / 2), panel));
+            return (count.Cursor, use.IsEnabled, use.Cursor, asked, part, badge.Cursor);
+        });
+        Assert.NotEqual(Cursors.Hand, countCursor);
+        Assert.False(buttonEnabled);
+        Assert.NotEqual(Cursors.Hand, buttonCursor);
+        Assert.Empty(asked);
+        Assert.Equal(PanelPart.Body, part);
+        Assert.NotEqual(Cursors.Hand, badgeCursor);
+    }
+
+    [Fact]
     public void ThePanelAsksOnlyWhileTheStateOffersThatProvidersReset()
     {
         var state = State("state-resets.json");
@@ -373,7 +414,7 @@ public class ResetsTests
     {
         var sent = new List<EngineCommand>();
         var prompts = new List<FakePrompt>();
-        var flow = new ResetUse(sent.Add, resets =>
+        var flow = new ResetUse(Into(sent), resets =>
         {
             var prompt = new FakePrompt(resets);
             prompts.Add(prompt);
@@ -402,7 +443,7 @@ public class ResetsTests
     public void TheDialogOpensOnlyWhenTheStateOffersAReset()
     {
         var prompts = 0;
-        var flow = new ResetUse(_ => { }, resets =>
+        var flow = new ResetUse(_ => true, resets =>
         {
             prompts++;
             return new FakePrompt(resets);
@@ -428,7 +469,7 @@ public class ResetsTests
     {
         var sent = new List<EngineCommand>();
         FakePrompt? prompt = null;
-        var flow = new ResetUse(sent.Add, resets => prompt = new FakePrompt(resets));
+        var flow = new ResetUse(Into(sent), resets => prompt = new FakePrompt(resets));
         var state = State("state-resets.json");
         flow.Request(state, "openai");
         var next = change switch
@@ -450,7 +491,7 @@ public class ResetsTests
     {
         var sent = new List<EngineCommand>();
         var prompts = new List<FakePrompt>();
-        var flow = new ResetUse(sent.Add, resets =>
+        var flow = new ResetUse(Into(sent), resets =>
         {
             var prompt = new FakePrompt(resets);
             prompts.Add(prompt);
@@ -706,7 +747,7 @@ public class ResetsTests
     public void ARequestForTheOfferAlreadyAskedRaisesThatDialog()
     {
         var prompts = new List<FakePrompt>();
-        var flow = new ResetUse(_ => { }, resets =>
+        var flow = new ResetUse(_ => true, resets =>
         {
             var prompt = new FakePrompt(resets);
             prompts.Add(prompt);
@@ -725,7 +766,7 @@ public class ResetsTests
     {
         var running = false;
         var prompts = 0;
-        var flow = new ResetUse(_ => { }, resets =>
+        var flow = new ResetUse(_ => true, resets =>
         {
             prompts++;
             return new FakePrompt(resets);
@@ -744,7 +785,7 @@ public class ResetsTests
         var running = true;
         var sent = new List<EngineCommand>();
         var prompts = new List<FakePrompt>();
-        var flow = new ResetUse(sent.Add, resets =>
+        var flow = new ResetUse(Into(sent), resets =>
         {
             var prompt = new FakePrompt(resets);
             prompts.Add(prompt);
@@ -822,13 +863,13 @@ public class ResetsTests
         return state with { Settings = settings };
     }
 
-    private static FrameworkElement PopupCount(PopupView view, StateMessage state)
+    private static FrameworkElement PopupCount(PopupView view, StateMessage state, bool engineRunning = true)
     {
-        view.Show(PopupModel.Build(state, new EngineStatus(EngineStatusKind.Running), false, true, new UiHooks(), ThemePalette.Dark, Now));
+        view.Show(PopupModel.Build(state, new EngineStatus(EngineStatusKind.Running), false, engineRunning, new UiHooks(), ThemePalette.Dark, Now));
         view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         view.Arrange(new Rect(view.DesiredSize));
         view.UpdateLayout();
-        var help = state.Providers[1].Resets!.CountHelp;
+        var help = ResetsView.Help(state.Providers[1].Resets!.CountHelp, engineRunning && ResetUse.Offers(state.Providers[1].Resets));
         return Descendants<StackPanel>(view).Single(candidate => Shown(candidate) && candidate.ToolTip as string == help);
     }
 
@@ -846,7 +887,7 @@ public class ResetsTests
         return true;
     }
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(root);
         var children = Enumerable.Range(0, count).Select(index => System.Windows.Media.VisualTreeHelper.GetChild(root, index)).ToList();
@@ -857,40 +898,44 @@ public class ResetsTests
             foreach (var inner in Descendants<T>(child)) yield return inner;
         }
     }
+}
 
-    private sealed class FakePrompt(ResetsState resets) : IResetPrompt
+internal sealed class FakePrompt(ResetsState resets) : IResetPrompt
+{
+    public ResetsState Resets { get; } = resets;
+
+    public bool Opened { get; private set; }
+
+    public bool Dismissed { get; private set; }
+
+    public event Action? Confirmed;
+
+    public event Action? Dismissed_;
+
+    event Action? IResetPrompt.Dismissed
     {
-        public ResetsState Resets { get; } = resets;
-
-        public bool Opened { get; private set; }
-
-        public bool Dismissed { get; private set; }
-
-        public event Action? Confirmed;
-
-        public event Action? Dismissed_;
-
-        event Action? IResetPrompt.Dismissed
-        {
-            add => Dismissed_ += value;
-            remove => Dismissed_ -= value;
-        }
-
-        public void Open() => Opened = true;
-
-        public int Raised { get; private set; }
-
-        public void BringToFront() => Raised++;
-
-        public void Dismiss()
-        {
-            if (Dismissed) return;
-            Dismissed = true;
-            Dismissed_?.Invoke();
-        }
-
-        public void Confirm() => Confirmed?.Invoke();
-
-        public void Cancel() => Dismiss();
+        add => Dismissed_ += value;
+        remove => Dismissed_ -= value;
     }
+
+    public void Open() => Opened = true;
+
+    public int Raised { get; private set; }
+
+    public void BringToFront() => Raised++;
+
+    public int Disarmed { get; private set; }
+
+    public void Disarm() => Disarmed++;
+
+    public void Dismiss()
+    {
+        if (Dismissed) return;
+        Dismissed = true;
+        Dismissed_?.Invoke();
+    }
+
+    public void Confirm() => Confirmed?.Invoke();
+
+    public void Cancel() => Dismiss();
 }

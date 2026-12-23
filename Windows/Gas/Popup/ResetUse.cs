@@ -9,22 +9,27 @@ public interface IResetPrompt
 
     void Open();
     void BringToFront();
+    void Disarm();
     void Dismiss();
 }
 
 public sealed class ResetUse
 {
-    private readonly Action<EngineCommand> _send;
+    public const string NotSentText = "Couldn't use the reset from gas.";
+
+    private readonly Func<EngineCommand, bool> _send;
     private readonly Func<ResetsState, IResetPrompt> _makePrompt;
     private readonly Func<bool> _running;
     private Asked? _asked;
 
-    public ResetUse(Action<EngineCommand> send, Func<ResetsState, IResetPrompt> makePrompt, Func<bool>? running = null)
+    public ResetUse(Func<EngineCommand, bool> send, Func<ResetsState, IResetPrompt> makePrompt, Func<bool>? running = null)
     {
         _send = send;
         _makePrompt = makePrompt;
         _running = running ?? (() => true);
     }
+
+    public event Action? NotSent;
 
     public bool Asking => _asked is not null;
 
@@ -49,14 +54,10 @@ public sealed class ResetUse
         prompt.Confirmed += () =>
         {
             if (!ReferenceEquals(_asked, current)) return;
-            if (!_running())
-            {
-                Close();
-                return;
-            }
             _asked = null;
-            _send(new UseResetCommand(current.Provider, current.Offer));
+            var sent = _running() && _send(new UseResetCommand(current.Provider, current.Offer));
             prompt.Dismiss();
+            if (!sent) NotSent?.Invoke();
         };
         prompt.Dismissed += () =>
         {
@@ -72,6 +73,8 @@ public sealed class ResetUse
         if (_running() && Offered(state, asked.Provider) is { } resets && resets.Offer == asked.Offer) return;
         Close();
     }
+
+    public void Disarm() => _asked?.Prompt.Disarm();
 
     public void Close()
     {
