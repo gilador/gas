@@ -114,9 +114,16 @@ public enum StateBuilder {
     }
 
     static func providerHelp(_ provider: ProviderID, platform: EnginePlatform) -> String? {
-        guard provider == .xai else { return nil }
-        let path = platform == .windows ? #"%USERPROFILE%\.grok\auth.json"# : "~/.grok/auth.json"
-        return "Reads the Grok CLI's sign-in from \(path) to show your Grok usage."
+        switch provider {
+        case .xai:
+            let path = platform == .windows ? #"%USERPROFILE%\.grok\auth.json"# : "~/.grok/auth.json"
+            return "Reads the Grok CLI's sign-in from \(path) to show your Grok usage."
+        case .gemini:
+            let path = platform == .windows ? #"%USERPROFILE%\.gemini"# : "~/.gemini"
+            return "Reads the Antigravity (agy) or Gemini CLI sign-in from \(path) to show your Gemini usage."
+        case .claude, .openai:
+            return nil
+        }
     }
 
     static func signInHint(_ provider: ProviderID, platform: EnginePlatform) -> String {
@@ -125,6 +132,7 @@ public enum StateBuilder {
         case .claude: return provider.signInHint
         case .openai: return "Run codex login in PowerShell"
         case .xai: return "Run grok login in PowerShell"
+        case .gemini: return "Run gemini in PowerShell to sign in"
         }
     }
 

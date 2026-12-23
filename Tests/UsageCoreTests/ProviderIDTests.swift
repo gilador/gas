@@ -2,37 +2,43 @@ import XCTest
 @testable import UsageCore
 
 final class ProviderIDTests: XCTestCase {
-    func testDisplayOrderIsClaudeThenOpenAIThenXAI() {
-        XCTAssertEqual(ProviderID.displayOrder, [.claude, .openai, .xai])
+    func testDisplayOrderIsClaudeThenOpenAIThenXAIThenGemini() {
+        XCTAssertEqual(ProviderID.displayOrder, [.claude, .openai, .xai, .gemini])
     }
 
-    func testOnlyXAIIsOffByDefault() {
+    func testOnlyXAIAndGeminiAreOffByDefault() {
         XCTAssertTrue(ProviderID.claude.isEnabledByDefault)
         XCTAssertTrue(ProviderID.openai.isEnabledByDefault)
         XCTAssertFalse(ProviderID.xai.isEnabledByDefault)
+        XCTAssertFalse(ProviderID.gemini.isEnabledByDefault)
     }
 
     func testDisplayNames() {
         XCTAssertEqual(ProviderID.claude.displayName, "Claude")
         XCTAssertEqual(ProviderID.openai.displayName, "OpenAI")
         XCTAssertEqual(ProviderID.xai.displayName, "xAI")
+        XCTAssertEqual(ProviderID.gemini.displayName, "Gemini")
     }
 
     func testGlyphs() {
         XCTAssertEqual(ProviderID.claude.glyph, "◐")
         XCTAssertEqual(ProviderID.openai.glyph, "⬡")
+        XCTAssertEqual(ProviderID.xai.glyph, "✕")
+        XCTAssertEqual(ProviderID.gemini.glyph, "✦")
     }
 
     func testSignInHints() {
         XCTAssertEqual(ProviderID.claude.signInHint, "Run /login in Claude Code")
         XCTAssertEqual(ProviderID.openai.signInHint, "Run codex login in Terminal")
         XCTAssertEqual(ProviderID.xai.signInHint, "Run grok login in Terminal")
+        XCTAssertEqual(ProviderID.gemini.signInHint, "Run gemini in Terminal to sign in")
     }
 
     func testClientNames() {
         XCTAssertEqual(ProviderID.claude.clientName, "Claude Code")
         XCTAssertEqual(ProviderID.openai.clientName, "Codex CLI")
         XCTAssertEqual(ProviderID.xai.clientName, "Grok CLI")
+        XCTAssertEqual(ProviderID.gemini.clientName, "Gemini CLI")
     }
 
     func testEveryCaseHasNonEmptyMetadata() {

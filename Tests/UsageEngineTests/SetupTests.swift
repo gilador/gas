@@ -324,6 +324,75 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.xai"], .bool(false))
     }
 
+    func testGeminiWithoutNpmStaysNotInstalledAndOffersItsInstallPage() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installable: [.claude, .codex])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock, status: .needsSignIn)],
+                                    clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .gemini)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .gemini)?.statusText, SetupRows.geminiNeedsNpm)
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["openInstallPage", "tryAgain", "dontUse"])
+        XCTAssertEqual(row(harness, .gemini)?.installPageUrl, "https://example.com/gemini")
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        XCTAssertFalse(backend.log.contains("install gemini"))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .gemini)?.statusText, SetupRows.geminiNeedsNpm)
+        await harness.send(.setup(provider: .gemini, action: .tryAgain))
+        XCTAssertFalse(backend.log.contains("install gemini"))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "cliMissing")
+    }
+
+    func testGeminiWithNpmInstallsThenOpensItsSignIn() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installable: [.claude, .codex, .gemini], installs: [.claude, .codex, .gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock)],
+                                    clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["setUp", "dontUse"])
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        let sink = harness.sink
+        let waiting = RowBox()
+        backend.onStartLogin = {
+            for _ in 0..<10_000 {
+                if let row = sink.states.compactMap({ $0.setup?.rows.first { $0.provider == "gemini" } })
+                    .last(where: { $0.kind == "waitingForSignIn" }) {
+                    waiting.row = row
+                    return
+                }
+                await Task.yield()
+            }
+        }
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        XCTAssertTrue(backend.log.contains("install gemini"))
+        XCTAssertTrue(backend.log.contains("startLogin gemini"))
+        XCTAssertEqual(waiting.row?.statusText, "Waiting for sign-in in PowerShell and your browser…")
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+    }
+
+    func testGeminiSignInOpensItsConsoleLikeTheOthers() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock, status: .needsSignIn)],
+                                    clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        await harness.send(.signIn(provider: .gemini))
+        XCTAssertTrue(backend.log.contains("openSignIn gemini"))
+        XCTAssertTrue(backend.log.contains("checkLogin gemini"))
+    }
+
     func testGrokSignInOpensItsConsoleLikeTheOthers() async {
         let clock = TestClock()
         let backend = StubSetupBackend(installed: [.grok])
@@ -430,6 +499,45 @@ final class SetupRowsTests: XCTestCase {
         }
     }
 
+    func testGeminiRowsOnWindowsNameNpmAndPowerShell() {
+        let on = ProtocolFixtures.settings(.windows, [SettingKey.providerEnabled(.gemini): .bool(true)])
+        let page = URL(string: "https://github.com/google-gemini/gemini-cli")!
+        func gemini(_ state: SetupState, npm: Bool = true) -> SetupRow {
+            SetupRows.block(SetupInput(rows: [.gemini: state], canInstall: npm ? [.claude, .openai, .gemini] : [.claude, .openai],
+                                       installPages: [.gemini: page]),
+                            settings: on, platform: .windows, now: now, calendar: utcCalendar).rows[2]
+        }
+        XCTAssertEqual(gemini(.cliMissing).provider, "gemini")
+        XCTAssertEqual(gemini(.cliMissing).statusText,
+                       "Antigravity (agy) or Gemini CLI is not installed. Set up installs Gemini CLI with npm and opens the sign-in.")
+        XCTAssertEqual(gemini(.cliMissing).buttons.map(\.id), ["setUp", "dontUse"])
+        XCTAssertNil(gemini(.cliMissing).installPageUrl)
+        let noNpm = gemini(.cliMissing, npm: false)
+        XCTAssertEqual(noNpm.kind, "cliMissing")
+        XCTAssertEqual(noNpm.statusText, SetupRows.geminiNeedsNpm)
+        XCTAssertEqual(noNpm.statusText,
+                       "Gemini CLI needs npm — or install it yourself. Install Node.js, which includes npm, then choose Try again, "
+                       + "or install Gemini CLI from its install page.")
+        XCTAssertEqual(noNpm.buttons.map(\.id), ["openInstallPage", "tryAgain", "dontUse"])
+        XCTAssertEqual(noNpm.installPageUrl, "https://github.com/google-gemini/gemini-cli")
+        XCTAssertEqual(gemini(.notLoggedIn).statusText,
+                       "Not logged in. Sign in opens agy or Gemini CLI in PowerShell so you can sign in with Google.")
+        XCTAssertEqual(gemini(.notLoggedIn).buttons.map(\.label), ["Sign in", "Don't use"])
+        XCTAssertEqual(gemini(.waitingForSignIn).statusText, "Waiting for sign-in in PowerShell and your browser…")
+        XCTAssertEqual(gemini(.installFailed(InstallText.failed)).buttons.map(\.id), ["tryAgain", "openInstallPage", "dontUse"])
+        XCTAssertEqual(gemini(.readError("Open agy to renew its sign-in")).statusText, "Can't read usage: Open agy to renew its sign-in")
+        XCTAssertEqual(gemini(.ready).title, "Gemini — ready")
+        for state: SetupState in [.cliMissing, .notLoggedIn, .waitingForSignIn, .ready, .loginCheckFailed] {
+            XCTAssertFalse(gemini(state).statusText.contains("Terminal"), "\(state)")
+            XCTAssertFalse(gemini(state).statusText.contains("Homebrew"), "\(state)")
+            XCTAssertFalse(gemini(state, npm: false).statusText.contains("Terminal"), "\(state)")
+        }
+    }
+
+    func testGeminiHasNoRowWhileItIsOff() {
+        XCTAssertEqual(rows([.claude: .ready, .openai: .ready, .gemini: .turnedOff]).rows.map(\.provider), ["claude", "openai"])
+    }
+
     func testGrokHasNoRowWhileItIsOff() {
         let block = rows([.claude: .ready, .openai: .ready, .xai: .turnedOff])
         XCTAssertEqual(block.rows.map(\.provider), ["claude", "openai"])
@@ -459,9 +567,12 @@ final class SetupCommandDecodingTests: XCTestCase {
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setup","action":"cancel"}"#), .setup(provider: nil, action: .cancel))
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setupInspect"}"#), .setupInspect)
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"signIn","provider":"claude"}"#), .signIn(provider: .claude))
+        XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setup","provider":"gemini","action":"setUp"}"#),
+                       .setup(provider: .gemini, action: .setUp))
+        XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"signIn","provider":"gemini"}"#), .signIn(provider: .gemini))
         for line in [#"{"type":"setup","action":"setUp"}"#, #"{"type":"setup","provider":"claude"}"#,
                      #"{"type":"setup","provider":"claude","action":"install"}"#,
-                     #"{"type":"setup","provider":"gemini","action":"cancel"}"#,
+                     #"{"type":"setup","provider":"copilot","action":"cancel"}"#,
                      #"{"type":"signIn"}"#, #"{"type":"signIn","provider":"C:\\evil.exe"}"#] {
             XCTAssertNil(MessageCodec.decodeInbound(line), line)
         }

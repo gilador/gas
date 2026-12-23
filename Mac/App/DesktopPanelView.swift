@@ -5,6 +5,7 @@ struct DesktopPanelView: View {
     static let horizontalKey = "panelHorizontal"
     static let extendedKey = "panelExtended"
     static let minimizedKey = "panelMinimized"
+    static let showAccountKey = "panelShowAccount"
     /// The band along the top edge (right edge when horizontal) that holds the handle and flips the layout.
     private static let edgeThickness: CGFloat = 12
     private static let pillLength: CGFloat = 24
@@ -21,6 +22,7 @@ struct DesktopPanelView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @State private var edgeFrame: CGRect = .zero
     @State private var pillFrame: CGRect = .zero
     let onTap: () -> Void
@@ -29,14 +31,14 @@ struct DesktopPanelView: View {
     @State private var dragging = false
 
     var body: some View {
-        let _ = (claudeEnabled, openaiEnabled, xaiEnabled)
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, geminiEnabled)
         let layout = horizontal ? AnyLayout(HStackLayout(spacing: 6)) : AnyLayout(VStackLayout(spacing: 6))
         layout { content }
             .contentShape(Rectangle())
             .onTapGesture(perform: onTap)
             .padding(horizontal ? EdgeInsets(top: 7, leading: 6, bottom: 7, trailing: 16)
                                 : EdgeInsets(top: 10, leading: 4, bottom: 10, trailing: 4))
-            .frame(width: horizontal ? nil : (mode.extended ? 80 : 44), alignment: .topLeading)
+            .frame(width: horizontal ? nil : verticalWidth, alignment: .topLeading)
             .modifier(PanelGlass(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
             // A few points of slack keep a still click a tap that opens the menu.
@@ -55,6 +57,14 @@ struct DesktopPanelView: View {
     }
 
     private var mode: PanelMode { PanelMode(minimized: minimized, doubleBars: extended) }
+
+    private var verticalWidth: CGFloat {
+        guard mode.extended else { return 44 }
+        let hasTwoBars = viewModel.visibleSnapshots.contains {
+            $0.sessionLimit != nil && $0.weeklyLimit != nil
+        }
+        return hasTwoBars ? 80 : 44
+    }
 
     private var controlsVisible: Bool { pointer.location != nil }
 
@@ -128,10 +138,12 @@ struct DesktopPanelView: View {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
                 if index > 0 {
                     Rectangle().fill(.white.opacity(0.15))
-                        .frame(width: horizontal ? 1 : (mode.extended ? 54 : 26), height: horizontal ? 26 : 1)
+                        .frame(width: horizontal ? 1 : (verticalWidth > 44 ? 54 : 26), height: horizontal ? 26 : 1)
                 }
                 let lowFuelTime = viewModel.lowFuelTime(snapshot.provider, now: Date())
-                ProviderStripItem(snapshot: snapshot, alert: alerts.active[snapshot.provider],
+                ProviderStripItem(snapshot: snapshot,
+                                  accountName: viewModel.accountNames[snapshot.provider],
+                                  alert: alerts.active[snapshot.provider],
                                   lowFuel: lowFuelTime != nil,
                                   horizontal: horizontal, extended: mode.extended, minimized: mode.minimized,
                                   lowFuelTime: lowFuelTime)

@@ -1,0 +1,8 @@
+{
+  "access_token": "SECRET-MARKER-1",
+  "refresh_token": "SECRET-MARKER-REFRESH",
+  "token_type": "Bearer",
+  "scope": "https://www.googleapis.com/auth/cloud-platform",
+  "id_token": "eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c2VyLXBsYWNlaG9sZGVyLTEiLCJlbWFpbCI6InVzZXJAZXhhbXBsZS5jb20ifQ.sig",
+  "expiry_date": 1767628550809
+}

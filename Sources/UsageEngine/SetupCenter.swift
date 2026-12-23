@@ -104,6 +104,10 @@ private struct EngineSetupRunner: SetupRunner {
 
     func locate(_ tool: CLITool) async -> URL? { await backend.locate(tool) }
 
+    func prepareInstall(_ tool: CLITool) async -> Bool {
+        backend.canInstall(tool)
+    }
+
     func install(_ tool: CLITool) async -> ProcessOutput {
         guard backend.canInstall(tool) else { return InstallText.output(exitCode: nil, started: false) }
         return await backend.install(tool)

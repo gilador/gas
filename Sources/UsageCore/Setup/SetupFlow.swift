@@ -8,11 +8,17 @@ public protocol SetupRunningLogin {
 @MainActor
 public protocol SetupRunner {
     func locate(_ tool: CLITool) async -> URL?
+    /// False when the tool cannot be installed for the user now; the row then stays "not installed".
+    func prepareInstall(_ tool: CLITool) async -> Bool
     func install(_ tool: CLITool) async -> ProcessOutput
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)?
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus
     func sleepForStatusCheck() async
     func refresh(_ provider: ProviderID) async -> FetchStatus?
+}
+
+public extension SetupRunner {
+    func prepareInstall(_ tool: CLITool) async -> Bool { true }
 }
 
 @MainActor
@@ -73,6 +79,9 @@ public final class SetupFlow {
         var executable = await runner.locate(tool)
         guard !cancelled else { return }
         if executable == nil {
+            let canInstall = await runner.prepareInstall(tool)
+            guard !cancelled else { return }
+            guard canInstall else { state = .cliMissing; return }
             state = .installing
             let result = await runner.install(tool)
             UsageLog.note("setup \(tool.rawValue) install exit=\(result.exitCode.map(String.init) ?? "timeout")")
@@ -124,7 +133,7 @@ public final class SetupFlow {
     public func tryAgain() async {
         guard !busy else { return }
         if case .installFailed = state { await setUp(); return }
-        if state == .binaryNotFound { await setUp(); return }
+        if state == .binaryNotFound || state == .cancelled { await setUp(); return }
         busy = true
         cancelled = false
         defer { busy = false }

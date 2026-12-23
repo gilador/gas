@@ -10,6 +10,7 @@ final class UsageViewModel: ObservableObject {
     static let urgentTick: TimeInterval = 120
 
     @Published var board: UsageBoard
+    @Published private(set) var accountNames: [ProviderID: String] = [:]
     @Published private(set) var nextTick: Date = Date()
     @Published private(set) var history: UsageHistory
 
@@ -34,10 +35,14 @@ final class UsageViewModel: ObservableObject {
             ?? URL(string: "https://api.anthropic.com")!
         let openAIBase = env["CHATGPT_BASE_URL"].flatMap { URL(string: $0) }
             ?? URL(string: "https://chatgpt.com")!
+        let showAccount: @Sendable () -> Bool = {
+            UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey)
+        }
         self.registry = ProviderRegistry.makeDefault(
             tokenReader: SecurityCLITokenReader(),
-            codexAuthReader: FileCodexAuthReader(),
+            codexAuthReader: FileCodexAuthReader(includeAccountEmail: showAccount),
             grokAuthReader: FileGrokAuthReader(),
+            geminiAuthReader: FileGeminiAuthReader(includeAccountEmail: showAccount),
             httpClient: URLSessionHTTPClient(),
             claudeBaseURL: claudeBase,
             openAIBaseURL: openAIBase,
@@ -98,6 +103,9 @@ final class UsageViewModel: ObservableObject {
     func start() {
         Task {
             await refresh()
+            if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey), accountNames.isEmpty {
+                accountDisplaySettingChanged(enabled: true)
+            }
             #if DEBUG
             raiseDebugLowFuel()
             #endif
@@ -195,13 +203,48 @@ final class UsageViewModel: ObservableObject {
         board.snapshots.filter { ProviderSettings.isEnabled($0.provider) }
     }
 
+    func accountDisplaySettingChanged(enabled: Bool) {
+        let providers = registry.providers
+        guard enabled else {
+            accountNames = [:]
+            for provider in providers { provider.clearAccountDisplayName() }
+            return
+        }
+        let enabledProviders = providers.filter { ProviderSettings.isEnabled($0.id) }
+        Task {
+            let resolved = await Task.detached {
+                var names: [ProviderID: String] = [:]
+                for provider in enabledProviders {
+                    if let account = provider.resolveAccountDisplayName() {
+                        names[provider.id] = account
+                    }
+                }
+                return names
+            }.value
+            guard UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey) else { return }
+            accountNames = resolved
+        }
+    }
+
     func refresh(manual: Bool = false) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
-            let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
+            let enabledProviders = registry.providers.filter { ProviderSettings.isEnabled($0.id) }
+            let updated = await UsageRefresher.refresh(board, providers: enabledProviders,
                                                        manual: manual, urgent: activeUrgent)
             board = updated
+            if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey) {
+                var names: [ProviderID: String] = [:]
+                for provider in enabledProviders {
+                    if let account = provider.accountDisplayName() {
+                        names[provider.id] = account
+                    }
+                }
+                accountNames = names
+            } else {
+                accountNames = [:]
+            }
             AnalyticsService.shared.record(updated, since: previous)
             try? store.save(updated)
             let now = Date()

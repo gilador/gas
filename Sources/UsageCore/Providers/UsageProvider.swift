@@ -33,6 +33,14 @@ public protocol UsageProvider: Sendable {
     func fetch() async throws -> FetchOutcome
     /// The account of the current credential, so signing in to another account can end a rate-limit wait; nil when unknown.
     func credentialFingerprint() -> String?
+    /// Called before a user-triggered manual refresh so providers can clear remembered transient blocks.
+    func prepareForManualRefresh()
+    /// In-memory cached account identifier populated by fetch(); nil when unknown or disabled.
+    func accountDisplayName() -> String?
+    /// Resolves the account identifier on demand (e.g. when the user turns on username display in Settings).
+    func resolveAccountDisplayName() -> String?
+    /// Clears any cached in-memory account identifier.
+    func clearAccountDisplayName()
 }
 
 public extension UsageProvider {
@@ -41,4 +49,8 @@ public extension UsageProvider {
     var manualMinimumInterval: TimeInterval { 60 }
     var fastMinimumInterval: TimeInterval? { 110 }
     func credentialFingerprint() -> String? { nil }
+    func prepareForManualRefresh() {}
+    func accountDisplayName() -> String? { nil }
+    func resolveAccountDisplayName() -> String? { accountDisplayName() }
+    func clearAccountDisplayName() {}
 }

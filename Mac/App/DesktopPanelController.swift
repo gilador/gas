@@ -16,6 +16,8 @@ final class DesktopPanelController {
     private var screenObserver: NSObjectProtocol?
     private var defaultsObserver: NSObjectProtocol?
     private var themeObserver: AnyCancellable?
+    private var spaceObserver: NSObjectProtocol?
+    private var appliedScope: PanelSpaceScope?
     private var topRight: NSPoint?
     /// Where the panel sits without the holiday decoration's push; this is what gets saved.
     private var home: NSPoint?
@@ -42,6 +44,12 @@ final class DesktopPanelController {
         guard let panel else { return }
         panel.level = .floating   // re-assert always-on-top each time it's shown
         panel.layoutIfNeeded()
+        if let content = panel.contentView {
+            let fitting = content.fittingSize
+            if fitting.width > 0, fitting.height > 0 {
+                panel.setContentSize(fitting)
+            }
+        }
         positionPanel(panel)
         panel.orderFrontRegardless()
         decoration.attach(to: panel)
@@ -50,6 +58,22 @@ final class DesktopPanelController {
     func hide() {
         if let panel { decoration.detach(from: panel) }
         panel?.orderOut(nil)
+    }
+
+    func applySpaceScope() {
+        let scope = PanelSpaceScope.current()
+        guard let panel, scope != appliedScope else { return }
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
+        if let primary = scopedVisibleFrame, let home {
+            place(panel, home: PanelOverhang.none.fit(home, size: panel.frame.size, in: primary), in: primary)
+        }
+        if panel.isVisible {
+            // Re-ordering makes WindowServer apply the updated space/full-screen behavior immediately.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+            decoration.attach(to: panel)
+        }
     }
 
     func showForAlert() {
@@ -191,7 +215,9 @@ final class DesktopPanelController {
             backing: .buffered,
             defer: false)
         panel.level = .floating   // always on top of normal windows
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        let scope = PanelSpaceScope.current()
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
@@ -205,7 +231,8 @@ final class DesktopPanelController {
                                                                   onDragStart: { [weak self] in self?.beginDrag(after: $0) },
                                                                   onDragMove: { [weak self] in self?.continueDrag() }))
         host.tracker = pointer
-        host.sizingOptions = [.preferredContentSize]
+        // Borderless NSPanel only tracks SwiftUI content size with bounds sizing options.
+        host.sizingOptions = [.minSize, .intrinsicContentSize, .maxSize]
         panel.acceptsMouseMovedEvents = true
         panel.contentView = host
 
@@ -233,7 +260,20 @@ final class DesktopPanelController {
         themeObserver = HolidayClock.shared.$theme
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.decorationChanged() } }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleActiveSpaceChange() }
+        }
         return panel
+    }
+
+    private func handleActiveSpaceChange() {
+        guard let panel, panel.isVisible, PanelSpaceScope.current() == .allScreens else { return }
+        panel.orderFrontRegardless()
+    }
+
+    private var scopedVisibleFrame: NSRect? {
+        PanelSpaceScope.current() == .mainScreenOnly ? NSScreen.screens.first?.visibleFrame : nil
     }
 
     private var decorationTheme: SeasonalTheme? {
@@ -286,7 +326,8 @@ final class DesktopPanelController {
     }
 
     private func visibleFrame(for rect: NSRect) -> NSRect? {
-        (NSScreen.screens.first { $0.visibleFrame.intersects(rect) } ?? NSScreen.main)?.visibleFrame
+        if let primary = scopedVisibleFrame { return primary }
+        return (NSScreen.screens.first { $0.visibleFrame.intersects(rect) } ?? NSScreen.main)?.visibleFrame
     }
 
     /// The drag starts after some movement, so the press point is the pointer minus that movement (screen y points up).
@@ -303,7 +344,9 @@ final class DesktopPanelController {
         var origin = NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
                              y: dragStart.origin.y + mouse.y - dragStart.mouse.y)
         let overhang = overhang(for: panel.frame.size)
-        if overhang != .none,
+        if let primary = scopedVisibleFrame {
+            origin = overhang.fit(origin, size: panel.frame.size, in: primary)
+        } else if overhang != .none,
            let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? panel.screen)?.visibleFrame {
             origin = overhang.fit(origin, size: panel.frame.size, in: visible)
         }
@@ -316,7 +359,7 @@ final class DesktopPanelController {
         guard let panel, let topRight else { return }
         let size = panel.frame.size
         var origin = NSPoint(x: topRight.x - size.width, y: topRight.y - size.height)
-        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+        let visible = scopedVisibleFrame ?? (panel.screen ?? NSScreen.main)?.visibleFrame
         if let visible { origin = PanelOverhang.none.fit(origin, size: size, in: visible) }
         place(panel, home: origin, in: visible)
     }
@@ -337,6 +380,9 @@ final class DesktopPanelController {
     }
 
     private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
+        if let primary = scopedVisibleFrame {
+            return PanelOverhang.none.fit(origin, size: size, in: primary)
+        }
         let rect = NSRect(origin: origin, size: size)
         if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(rect) }) {
             return PanelOverhang.none.fit(origin, size: size, in: screen.visibleFrame)
@@ -345,7 +391,8 @@ final class DesktopPanelController {
     }
 
     private func defaultOrigin(size: NSSize) -> NSPoint {
-        guard let vf = NSScreen.main?.visibleFrame else { return .zero }
+        let targetScreen = PanelSpaceScope.current() == .mainScreenOnly ? NSScreen.screens.first : NSScreen.main
+        guard let vf = (targetScreen ?? NSScreen.main)?.visibleFrame else { return .zero }
         return NSPoint(x: vf.maxX - size.width - 20,
                        y: vf.maxY - size.height - 20)
     }

@@ -16,12 +16,14 @@ final class InboundDecodingTests: XCTestCase {
                        .setProviderEnabled(provider: .openai, enabled: false))
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"networkChanged","connected":true}"#),
                        .networkChanged(connected: true))
+        XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setProviderEnabled","provider":"gemini","enabled":true}"#),
+                       .setProviderEnabled(provider: .gemini, enabled: true))
     }
 
     func testUnknownOrMalformedLinesDecodeToNothing() {
         for line in ["", "garbage", "[]", "42", #"{"type":"launchMissiles"}"#, #"{"kind":"refresh"}"#,
                      #"{"type":"setSetting","key":"warningThreshold"}"#,
-                     #"{"type":"setProviderEnabled","provider":"gemini","enabled":true}"#,
+                     #"{"type":"setProviderEnabled","provider":"copilot","enabled":true}"#,
                      #"{"type":"setProviderEnabled","provider":"claude","enabled":"yes"}"#,
                      #"{"type":"networkChanged"}"#, #"{"type":"refresh""#] {
             XCTAssertNil(MessageCodec.decodeInbound(line), line)
@@ -99,6 +101,10 @@ final class ProtocolFixtureTests: XCTestCase {
     func testSetupStateFixture() throws { try check(.state(ProtocolFixtures.setupState), "state-setup.json") }
     func testSetupBusyStateFixture() throws { try check(.state(ProtocolFixtures.setupBusyState), "state-setup-busy.json") }
     func testGrokStateFixture() throws { try check(.state(ProtocolFixtures.grokState), "state-grok.json") }
+    func testGeminiStateFixtures() throws {
+        try check(.state(ProtocolFixtures.geminiState(npm: true)), "state-gemini.json")
+        try check(.state(ProtocolFixtures.geminiState(npm: false)), "state-gemini-no-npm.json")
+    }
     func testChristmasStateFixture() throws { try check(.state(ProtocolFixtures.christmasState), "state-christmas.json") }
     func testUpdateFixtures() throws {
         try check(.state(ProtocolFixtures.updateAvailableState), "state-update-available.json")
@@ -183,8 +189,8 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["sidebar", "panel", "login", "update"])
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 4)
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["gemini", "sidebar", "panel", "login"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 5)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.setupBusyState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.grokState.whatsNew.unseen, false)
@@ -194,17 +200,35 @@ final class ProtocolFixtureTests: XCTestCase {
     func testOnlyTheChristmasFixtureHasASeason() {
         let christmas = ProtocolFixtures.christmasState
         XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
-        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "sidebar", "panel", "login", "update"])
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "gemini", "sidebar", "panel", "login"])
         XCTAssertEqual(christmas.whatsNew.unseen, true)
         for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
             XCTAssertNil(state.panel.seasonalTheme)
         }
     }
 
+    func testTheGeminiStatesOnWindowsOfferSetUpWithNpmAndTheInstallPageWithout() {
+        let withNpm = ProtocolFixtures.geminiState(npm: true)
+        XCTAssertEqual(withNpm.providers.map(\.id), ["claude", "gemini"])
+        XCTAssertEqual(withNpm.availableProviders.map(\.id), ["claude", "openai", "xai", "gemini"])
+        XCTAssertEqual(withNpm.availableProviders.map(\.enabled), [true, true, false, true])
+        XCTAssertEqual(withNpm.setup?.rows.map(\.provider), ["claude", "openai", "gemini"])
+        XCTAssertEqual(withNpm.setup?.rows[2].buttons.map(\.id), ["setUp", "dontUse"])
+        XCTAssertNil(withNpm.setup?.rows[2].installPageUrl)
+        let noNpm = ProtocolFixtures.geminiState(npm: false)
+        XCTAssertEqual(noNpm.setup?.rows[2].kind, "cliMissing")
+        XCTAssertEqual(noNpm.setup?.rows[2].statusText, SetupRows.geminiNeedsNpm)
+        XCTAssertEqual(noNpm.setup?.rows[2].buttons.map(\.id), ["openInstallPage", "tryAgain", "dontUse"])
+        XCTAssertEqual(noNpm.setup?.rows[2].installPageUrl, "https://github.com/google-gemini/gemini-cli")
+        XCTAssertEqual(noNpm.providers[1].status.kind, .stale)
+        XCTAssertEqual(noNpm.providers[1].status.message, "Open agy to renew its sign-in")
+        XCTAssertEqual(noNpm.providers[1].status.offersSignIn, true)
+    }
+
     func testTheGrokStateOnWindowsHasThreeProvidersAndAnXAISetupRow() {
         let state = ProtocolFixtures.grokState
         XCTAssertEqual(state.providers.map(\.id), ["claude", "openai", "xai"])
-        XCTAssertEqual(state.availableProviders.map(\.enabled), [true, true, true])
+        XCTAssertEqual(state.availableProviders.map(\.enabled), [true, true, true, false])
         XCTAssertEqual(state.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing"])
         XCTAssertEqual(state.setup?.rows[2].buttons.map(\.id), ["setUp", "dontUse"])
         XCTAssertEqual(state.tray.tooltip, "gas\nClaude: 59% left\nOpenAI: 46% left\nxAI: 77% left")
@@ -312,6 +336,29 @@ enum ProtocolFixtures {
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
                                              .openai: CLITool.codex.windowsInstallPageForFixtures,
                                              .xai: URL(string: "https://x.ai/cli")!]),
+            update: idleUpdate))
+    }
+
+    static func geminiState(npm: Bool) -> StateMessage {
+        let claude = UsageSnapshot(provider: .claude, fetchedAt: now.addingTimeInterval(-120), limits: [
+            makeLimit("session", "Session (5h)", 28, resetsAt: now.addingTimeInterval(3 * 3600)),
+            makeLimit("weekly_all", "Weekly", 41, resetsAt: now.addingTimeInterval(5 * 86_400))
+        ], status: .ok)
+        let gemini = UsageSnapshot(provider: .gemini, fetchedAt: now.addingTimeInterval(-60), limits: [
+            makeLimit("session", "Session (5h)", 12, resetsAt: now.addingTimeInterval(2 * 3600)),
+            makeLimit("weekly_all", "Weekly", 35, resetsAt: now.addingTimeInterval(4 * 86_400))
+        ], status: npm ? .ok : .stale(reason: "Open agy to renew its sign-in", fix: .signIn))
+        return StateBuilder.build(StateInput(
+            now: now, board: UsageBoard(snapshots: [claude, gemini]), history: UsageHistory(),
+            settings: settings(.windows, [SettingKey.setupShown: .bool(true), SettingKey.providerEnabled(.gemini): .bool(true)],
+                               whatsNewSeen: WhatsNewNotes.revision),
+            nextRefresh: [.claude: now.addingTimeInterval(180), .gemini: now.addingTimeInterval(240)],
+            calendar: utcCalendar, platform: .windows,
+            setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .gemini: .cliMissing],
+                              canInstall: npm ? [.claude, .openai, .gemini] : [.claude, .openai],
+                              installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .gemini: URL(string: "https://github.com/google-gemini/gemini-cli")!]),
             update: idleUpdate))
     }
 

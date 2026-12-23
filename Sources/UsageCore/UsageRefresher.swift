@@ -4,6 +4,9 @@ public enum UsageRefresher {
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
                                now: Date = Date(), manual: Bool = false,
                                urgent: Set<ProviderID> = []) async -> UsageBoard {
+        if manual {
+            for provider in providers { provider.prepareForManualRefresh() }
+        }
         let dueProviders = providers.filter { provider in
             if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
                 return accountChanged(provider, since: board)

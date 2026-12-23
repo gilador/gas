@@ -18,7 +18,10 @@ final class SetupFlowTests: XCTestCase {
         var refreshCalls = 0
         var sleepCalls = 0
         var onSleep: (() -> Void)?
+        var canInstall = true
         let login = Login()
+
+        func prepareInstall(_ tool: CLITool) async -> Bool { canInstall }
 
         func locate(_ tool: CLITool) async -> URL? { path }
         func install(_ tool: CLITool) async -> ProcessOutput {
@@ -55,6 +58,17 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(runner.sleepCalls, 2)
         XCTAssertEqual(runner.refreshCalls, 1)
         XCTAssertTrue(runner.login.terminated)
+    }
+
+    func testARunnerThatCannotInstallLeavesTheToolMissing() async {
+        let runner = FakeRunner()
+        runner.path = nil
+        runner.canInstall = false
+        let flow = SetupFlow(tool: .gemini, runner: runner)
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .cliMissing)
+        XCTAssertEqual(runner.installCalls, 0)
+        XCTAssertEqual(runner.loginCalls, 0)
     }
 
     func testInstallFailureShowsLastOutputLineAndDoesNotSignIn() async {
@@ -116,5 +130,19 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(flow.state, .notLoggedIn)
         await flow.inspect(enabled: true, fetchStatus: .ok)
         XCTAssertEqual(flow.state, .ready)
+    }
+
+    func testTryAgainAfterCancelRestartsSetup() async {
+        let runner = FakeRunner()
+        runner.checks = [.loggedOut, .loggedOut, .loggedOut, .loggedIn]
+        let flow = SetupFlow(tool: .gemini, runner: runner, pollLimit: 10)
+        runner.onSleep = { flow.cancel() }
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .cancelled)
+
+        runner.onSleep = nil
+        await flow.tryAgain()
+        XCTAssertEqual(flow.state, .ready)
+        XCTAssertEqual(runner.loginCalls, 2)
     }
 }

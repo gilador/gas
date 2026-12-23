@@ -37,6 +37,7 @@ enum LimitPalette {
         switch limit.id {
         case "session": return .green
         case "weekly_all": return .white
+        case let id where id.hasPrefix("daily"): return .green
         default: return perModel(limit.percentUsed)
         }
     }

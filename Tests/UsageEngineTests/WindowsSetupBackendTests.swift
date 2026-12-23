@@ -85,10 +85,12 @@ final class WindowsSetupBackendTests: XCTestCase {
         var environment = ProcessInfo.processInfo.environment.merging(secrets) { _, new in new }
         environment["GROK_BIN_DIR"] = #"C:\Tools\grok"#
         let recorder = EnvironmentRecorder()
-        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment) { _, _, variables, _ in
+        let npm = URL(fileURLWithPath: #"C:\Program Files\nodejs\npm.cmd"#)
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
+                                          runHidden: { _, _, variables, _ in
             recorder.record(variables)
             return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
-        }
+        }, locateNpm: { npm })
         let shell = URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\cmd.exe")
         for tool in CLITool.allCases {
             _ = await backend.install(tool)
@@ -105,6 +107,53 @@ final class WindowsSetupBackendTests: XCTestCase {
             for value in secrets.values { XCTAssertFalse(child.output.contains(value), "\(tool)") }
             XCTAssertFalse(child.output.contains("SECRET-MARKER"), "\(tool)")
         }
+    }
+
+    func testGeminiInstallsWithNpmOnlyWhenNpmIsThere() async {
+        let calls = RunRecorder()
+        let npm = NpmBox()
+        let environment = ["Path": #"C:\Windows\System32"#, "SystemRoot": #"C:\Windows"#, "GEMINI_API_KEY": "SECRET-MARKER-GEMINI"]
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
+                                          runHidden: { executable, arguments, variables, _ in
+            calls.record(executable, arguments, variables)
+            return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
+        }, locateNpm: { npm.url })
+        XCTAssertFalse(backend.canInstall(.gemini))
+        XCTAssertEqual(backend.installPage(.gemini)?.absoluteString, "https://github.com/google-gemini/gemini-cli")
+        let missing = await backend.install(.gemini)
+        XCTAssertEqual(missing.output, InstallText.notStarted)
+        XCTAssertTrue(calls.all.isEmpty)
+        XCTAssertFalse(backend.canInstall(.gemini))
+
+        npm.url = URL(fileURLWithPath: #"C:\Program Files\nodejs\npm.cmd"#)
+        let installed = await backend.install(.gemini)
+        XCTAssertEqual(installed.exitCode, 0)
+        XCTAssertTrue(backend.canInstall(.gemini))
+        let call = calls.all.first
+        XCTAssertEqual(call.map { SignInConsole.windowsPath($0.executable) }, #"C:\Program Files\nodejs\npm.cmd"#)
+        XCTAssertEqual(call?.arguments, ["install", "-g", "@google/gemini-cli"])
+        XCTAssertEqual(call?.variables?["Path"], #"C:\Program Files\nodejs;C:\Windows\System32"#)
+        XCTAssertNil(call?.variables?["GEMINI_API_KEY"])
+    }
+
+    func testGeminiLoginIsReadFromItsSignInFilesWithoutRunningGemini() async throws {
+        let home = temporaryDirectory().appendingPathComponent("gemini home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: ["GEMINI_CLI_HOME": home.path])
+        let absent = await backend.checkLogin(.gemini, executable: URL(fileURLWithPath: #"C:\nowhere\gemini.cmd"#))
+        XCTAssertEqual(absent, .loggedOut)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.path), [])
+    }
+
+    func testTheGeminiSignInScriptRunsAgyLoginOrGemini() throws {
+        let folder = temporaryDirectory().appendingPathComponent("sign-in", isDirectory: true)
+        let agy = try XCTUnwrap(SignInConsole.prepare(.gemini, executable: URL(fileURLWithPath: #"C:\Tools\agy.exe"#), folder: folder))
+        XCTAssertEqual(agy.lastPathComponent, "sign-in-gemini.ps1")
+        XCTAssertTrue(String(decoding: try Data(contentsOf: agy).dropFirst(3), as: UTF8.self).contains(#"& 'C:\Tools\agy.exe' 'login'"#))
+        let gemini = try XCTUnwrap(SignInConsole.prepare(.gemini, executable: URL(fileURLWithPath: #"C:\npm\gemini.cmd"#),
+                                                         folder: folder))
+        let text = String(decoding: try Data(contentsOf: gemini).dropFirst(3), as: UTF8.self)
+        XCTAssertTrue(text.contains("& 'C:\\npm\\gemini.cmd'\r\n"))
     }
 
     func testGrokLoginIsReadFromItsSignInFileWithoutRunningGrok() async throws {
@@ -173,6 +222,33 @@ private final class EnvironmentRecorder: @unchecked Sendable {
 
     func record(_ environment: [String: String]?) { lock.lock(); stored = environment; lock.unlock() }
     var last: [String: String]? { lock.lock(); defer { lock.unlock() }; return stored }
+}
+
+private final class RunRecorder: @unchecked Sendable {
+    struct Call {
+        let executable: URL
+        let arguments: [String]
+        let variables: [String: String]?
+    }
+
+    private let lock = NSLock()
+    private var stored: [Call] = []
+
+    func record(_ executable: URL, _ arguments: [String], _ variables: [String: String]?) {
+        lock.lock(); stored.append(Call(executable: executable, arguments: arguments, variables: variables)); lock.unlock()
+    }
+
+    var all: [Call] { lock.lock(); defer { lock.unlock() }; return stored }
+}
+
+private final class NpmBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var stored: URL?
+
+    var url: URL? {
+        get { lock.lock(); defer { lock.unlock() }; return stored }
+        set { lock.lock(); stored = newValue; lock.unlock() }
+    }
 }
 
 private extension String {

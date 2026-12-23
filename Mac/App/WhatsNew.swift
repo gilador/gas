@@ -8,13 +8,17 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 4
+    static let revision = 5
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
     static var items: [WhatsNewItem] { seasonal(HolidayClock.shared.theme) + releaseItems }
 
     static let releaseItems = [
+        WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
+                     detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers."),
+        WhatsNewItem(symbol: "rectangle.on.rectangle", title: "Floating panel options",
+                     detail: "Opt in to show signed-in usernames and choose whether the panel appears on all screens or the main screen only."),
         WhatsNewItem(symbol: "pc", title: "Now on Windows",
                      detail: "gas now runs on Windows too. Get it from GitHub."),
         WhatsNewItem(symbol: "rectangle.compress.vertical", title: "Minimized panel",

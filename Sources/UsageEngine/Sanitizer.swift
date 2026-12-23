@@ -18,7 +18,13 @@ public enum Sanitizer {
         "Can't read Grok sign-in",
         "Open Grok CLI to renew its sign-in",
         "Grok denied access",
-        "Grok returned no usage"
+        "Grok returned no usage",
+        "Can't read Gemini sign-in",
+        "Gemini requires Google sign-in",
+        "Open Gemini CLI to renew its sign-in",
+        "Open agy to renew its sign-in",
+        "Gemini denied access",
+        "Gemini returned no usage"
     ]
     static let fallbackMessage = "Couldn't read usage data"
     static let maximumLabelLength = 40

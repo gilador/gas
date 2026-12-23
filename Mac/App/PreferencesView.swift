@@ -15,6 +15,8 @@ struct PreferencesView: View {
     @AppStorage("warningThreshold") private var warningThreshold = 65.0
     @AppStorage("criticalThreshold") private var criticalThreshold = 85.0
     @AppStorage("panelTransparency") private var panelTransparency = 0.05
+    @AppStorage(DesktopPanelView.showAccountKey) private var panelShowAccount = false
+    @AppStorage(PanelSpaceScope.key) private var panelSpaceScopeRaw = PanelSpaceScope.allScreens.rawValue
     @AppStorage(DesktopPanelView.extendedKey) private var panelExtended = false
     @AppStorage(DesktopPanelView.minimizedKey) private var panelMinimized = false
     @AppStorage(DesktopPanelView.horizontalKey) private var panelHorizontal = false
@@ -23,6 +25,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @StateObject private var scroller = SettingsScroller()
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var copiedDiagnostics = false
@@ -94,7 +97,7 @@ struct PreferencesView: View {
                         }
                     }
                     .disabled(isOnlyEnabled(provider))
-                    .help(provider == .xai ? "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage." : "")
+                    .help(providerHelp(for: provider))
                 }
                 Toggle("Renew Claude token automatically", isOn: $renewClaudeToken)
                     .disabled(!claudeEnabled)
@@ -129,6 +132,17 @@ struct PreferencesView: View {
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
                 Toggle("Holiday decoration", isOn: $holidayDecoration)
                     .help("A festive hat on the floating panel from December 17 to January 1.")
+                Toggle("Show signed-in username", isOn: $panelShowAccount)
+                    .help("Show the signed-in account name under each provider icon on the floating panel.")
+                    .onChange(of: panelShowAccount) { _, enabled in
+                        viewModel.accountDisplaySettingChanged(enabled: enabled)
+                    }
+                Picker("Show on", selection: $panelSpaceScopeRaw) {
+                    ForEach(PanelSpaceScope.allCases, id: \.rawValue) { scope in
+                        Text(scope.title).tag(scope.rawValue)
+                    }
+                }
+                .help("Choose whether the floating panel appears across all screens and full-screen spaces, or on the main screen only.")
                 VStack(alignment: .leading, spacing: 4) {
                     HStack {
                         Text("Transparency")
@@ -238,11 +252,20 @@ struct PreferencesView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { copiedDiagnostics = false }
     }
 
+    private func providerHelp(for provider: ProviderID) -> String {
+        switch provider {
+        case .xai: return "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage."
+        case .gemini: return "Reads Antigravity (agy) or Gemini CLI sign-in to show your Gemini usage."
+        default: return ""
+        }
+    }
+
     private func binding(for provider: ProviderID) -> Binding<Bool> {
         switch provider {
         case .claude: return Binding(get: { claudeEnabled }, set: { claudeEnabled = $0; providersChanged(to: $0) })
         case .openai: return Binding(get: { openaiEnabled }, set: { openaiEnabled = $0; providersChanged(to: $0) })
         case .xai: return Binding(get: { xaiEnabled }, set: { xaiEnabled = $0; providersChanged(to: $0) })
+        case .gemini: return Binding(get: { geminiEnabled }, set: { geminiEnabled = $0; providersChanged(to: $0) })
         }
     }
 

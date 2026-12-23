@@ -59,6 +59,33 @@ final class CLIToolWindowsTests: XCTestCase {
         XCTAssertEqual(onPath?.path, URL(fileURLWithPath: #"E:\bin\grok.exe"#).path)
     }
 
+    func testGeminiIsFoundAsNpmsGeminiCmdThenAsAgyOrGeminiOnPath() async {
+        XCTAssertEqual(CLITool.gemini.windowsKnownPaths(environment: environment), [#"C:\Users\Jo Ann\AppData\Roaming\npm\gemini.cmd"#])
+        var looked: [String] = []
+        let agy = await CLITool.gemini.locateOnWindows(environment: environment, isExecutable: { $0 == #"E:\agy\agy.exe"# },
+                                                       whereLookup: { name in
+            looked.append(name)
+            return name == "agy" ? "E:\\agy\\agy.exe\r\n" : nil
+        })
+        XCTAssertEqual(looked, ["agy"])
+        XCTAssertEqual(agy?.path, URL(fileURLWithPath: #"E:\agy\agy.exe"#).path)
+        looked = []
+        let gemini = await CLITool.gemini.locateOnWindows(environment: environment, isExecutable: { $0 == #"E:\n\gemini.cmd"# },
+                                                          whereLookup: { name in
+            looked.append(name)
+            return name == "gemini" ? "E:\\n\\gemini\r\nE:\\n\\gemini.cmd\r\n" : nil
+        })
+        XCTAssertEqual(looked, ["agy", "gemini"])
+        XCTAssertEqual(gemini?.path, URL(fileURLWithPath: #"E:\n\gemini.cmd"#).path)
+    }
+
+    func testGeminiInstallsWithNpmNotAScript() {
+        XCTAssertEqual(CLITool.gemini.windowsInstaller, .npm)
+        XCTAssertNil(CLITool.gemini.windowsInstallCommand)
+        XCTAssertNil(CLITool.gemini.windowsInstallArguments())
+        XCTAssertEqual(CLITool.gemini.windowsInstallPage.absoluteString, "https://github.com/google-gemini/gemini-cli")
+    }
+
     func testGrokInstallsWithXAIsPowerShellInstaller() {
         XCTAssertEqual(CLITool.grok.windowsInstaller, .powerShell(URL(string: "https://x.ai/cli/install.ps1")!))
         XCTAssertEqual(CLITool.grok.windowsInstallCommand, "irm https://x.ai/cli/install.ps1 | iex")
