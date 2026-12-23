@@ -190,20 +190,34 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         NSApp.activate(ignoringOtherApps: true)
         // A closed window keeps its view state, and Earlier has to start closed.
         if whatsNewWindow?.isVisible != true {
-            let hosting = NSHostingController(rootView: WhatsNewView(onDone: { [weak self] in
-                self?.whatsNewWindow?.close()
-            }))
-            hosting.sizingOptions = [.preferredContentSize]
+            let onDone: () -> Void = { [weak self] in self?.whatsNewWindow?.close() }
+            // Called from inside a layout pass, so the window changes on the next turn.
+            let hosting = NSHostingController(rootView: WhatsNewView(onSize: { [weak self] size in
+                DispatchQueue.main.async { self?.resizeWhatsNew(to: size) }
+            }, onDone: onDone))
+            // SwiftUI would resize the window inside AppKit's layout pass, and that crashes the app.
+            hosting.sizingOptions = []
             let window = NSWindow(contentViewController: hosting)
             window.title = "What's New"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            // Without `onSize` the view has its natural size; the one in the window takes any size it gets.
+            window.setContentSize(NSHostingController(rootView: WhatsNewView(onDone: onDone))
+                .sizeThatFits(in: NSSize(width: 320, height: CGFloat.greatestFiniteMagnitude)))
             window.center()
             whatsNewWindow = window
         }
         WhatsNewModel.shared.markSeen()
         whatsNewWindow?.makeKeyAndOrderFront(nil)
         whatsNewWindow?.orderFrontRegardless()
+    }
+
+    private func resizeWhatsNew(to size: CGSize) {
+        guard let window = whatsNewWindow else { return }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        guard frame.size != window.frame.size else { return }
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(frame, display: true)
     }
 
     private func makePanel(viewModel: UsageViewModel) -> NSPanel {
