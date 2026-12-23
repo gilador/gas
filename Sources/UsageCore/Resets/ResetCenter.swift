@@ -71,7 +71,7 @@ public final class ResetCenter: @unchecked Sendable {
 
     /// Stays for one opening of the menu.
     private struct Shown<Value> {
-        let value: Value
+        var value: Value
         var seen = false
     }
 
@@ -253,7 +253,7 @@ public final class ResetCenter: @unchecked Sendable {
             let needsRefresh = undecided || (outcome != .failed && outcome != .nothingToReset)
             // Data fetched while the CLI worked can still hold the count from before the reset.
             entry.attempt = needsRefresh ? .ended(at: clock(), account: account, undecided: undecided) : nil
-            entry.result = Shown(value: ResetText.result(outcome, for: provider))
+            entry.result = Shown(value: ResetText.result(outcome, for: provider, awaitingData: needsRefresh))
             return needsRefresh
         }
     }
@@ -269,6 +269,9 @@ public final class ResetCenter: @unchecked Sendable {
         default: break
         }
         entry.attempt = nil
+        if entry.result?.value == ResetText.result(.reset, for: snapshot.provider, awaitingData: true) {
+            entry.result?.value = ResetText.result(.reset, for: snapshot.provider)
+        }
         guard let pending = store.pendingAvailable(snapshot.provider, account: account) else { return }
         let used = resets.available < pending
         if used { store.finish(snapshot.provider, account: account) }

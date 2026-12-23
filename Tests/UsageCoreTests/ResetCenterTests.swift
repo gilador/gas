@@ -201,7 +201,7 @@ final class ResetCenterTests: XCTestCase {
         _ = await first.value
         let third = await center.use(confirmed: clicked, current: clicked)
         XCTAssertNil(third)
-        XCTAssertEqual(center.state(for: clicked).result, ResetText.result(.reset, for: .openai))
+        XCTAssertEqual(center.state(for: clicked).result, ResetText.result(.reset, for: .openai, awaitingData: true))
         XCTAssertEqual(cli.keys.count, 1)
     }
 
@@ -272,7 +272,7 @@ final class ResetCenterTests: XCTestCase {
             let reading = fresh(1)
             _ = await center.use(reading)
             XCTAssertNil(store.pendingAvailable(.openai, account: "a"), "\(outcome)")
-            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai))
+            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai, awaitingData: true))
         }
         XCTAssertEqual(Set(cli.keys).count, 5)
     }
@@ -323,7 +323,7 @@ final class ResetCenterTests: XCTestCase {
             let use = await center.use(reading)
             XCTAssertEqual(use, ResetUse(outcome: outcome, needsRefresh: refresh))
             XCTAssertEqual(button(reading), refresh ? .checking : .ready, "\(outcome)")
-            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai))
+            XCTAssertEqual(center.state(for: reading).result, ResetText.result(outcome, for: .openai, awaitingData: true))
         }
     }
 
@@ -354,6 +354,73 @@ final class ResetCenterTests: XCTestCase {
     func testOutcomesThatUsedAReset() {
         let all: [ResetOutcome] = [.reset, .alreadyRedeemed, .nothingToReset, .noCredit, .unconfirmed, .failed]
         XCTAssertEqual(all.filter(\.usedReset), [.reset, .alreadyRedeemed])
+    }
+
+    // MARK: the result line while new data is awaited
+
+    private var waiting: ResetResult { ResetText.result(.reset, for: .openai, awaitingData: true) }
+    private var done: ResetResult { ResetText.result(.reset, for: .openai) }
+
+    func testASuccessSaysTheNumbersAreComingUntilNewDataArrives() async {
+        for outcome in [ResetOutcome.reset, .alreadyRedeemed] {
+            cli.answer(outcome)
+            cli.hold()
+            let reading = fresh(2)
+            let sent = cli.keys.count
+            let attempt = Task { await center.use(reading) }
+            await cli.waitUntil { cli.keys.count > sent }
+            let during = fresh(2)
+            cli.advance(1)
+            cli.release()
+            _ = await attempt.value
+            XCTAssertEqual(center.state(for: during).result, waiting, "\(outcome)")
+            center.received(during)
+            XCTAssertEqual(center.state(for: during).result, waiting, "\(outcome)")
+            XCTAssertEqual(center.state(for: fresh(1)).result, done, "\(outcome)")
+        }
+    }
+
+    func testAResultOpenedWhileItWaitsLeavesAtTheNextOpening() async {
+        cli.answer(.reset)
+        let reading = fresh(2)
+        _ = await center.use(reading)
+        center.menuOpened()
+        XCTAssertEqual(center.state(for: reading).result, waiting)
+        let after = fresh(1)
+        XCTAssertEqual(center.state(for: after).result, done)
+        center.menuOpened()
+        XCTAssertNil(center.state(for: after).result)
+    }
+
+    func testAResultOpenedAfterTheDataArrivedStaysForThatOpening() async {
+        cli.answer(.reset)
+        _ = await center.use(fresh(2))
+        let after = fresh(1)
+        center.menuOpened()
+        XCTAssertEqual(center.state(for: after).result, done)
+        center.menuOpened()
+        XCTAssertNil(center.state(for: after).result)
+    }
+
+    func testNewDataDoesNotBringBackAResultThatLeft() async {
+        cli.answer(.reset)
+        let reading = fresh(2)
+        _ = await center.use(reading)
+        center.menuOpened()
+        center.menuOpened()
+        XCTAssertNil(center.state(for: fresh(1)).result)
+    }
+
+    func testAnotherAccountsDataEndsTheWaitingText() async {
+        cli.answer(.reset)
+        _ = await center.use(fresh(2))
+        XCTAssertEqual(center.state(for: fresh(1, tag: "b")).result, done)
+    }
+
+    func testNoCreditKeepsItsTextWhenNewDataArrives() async {
+        cli.answer(.noCredit)
+        _ = await center.use(fresh(1))
+        XCTAssertEqual(center.state(for: fresh(0)).result, ResetText.result(.noCredit, for: .openai))
     }
 
     // MARK: an unclear answer

@@ -66,11 +66,12 @@ public enum ResetText {
         "Open \(product(provider))"
     }
 
-    public static func result(_ outcome: ResetOutcome, for provider: ProviderID) -> ResetResult {
+    public static func result(_ outcome: ResetOutcome, for provider: ProviderID, awaitingData: Bool = false) -> ResetResult {
         let name = product(provider)
         switch outcome {
         case .reset, .alreadyRedeemed:
-            return ResetResult(text: "Your \(name) limits were reset.", pageURL: nil)
+            let wait = awaitingData ? " The numbers update in about a minute." : ""
+            return ResetResult(text: "Your \(name) limits were reset." + wait, pageURL: nil)
         case .nothingToReset:
             return ResetResult(text: "Your \(name) limits don't need a reset right now. Your reset is kept.", pageURL: nil)
         case .noCredit:

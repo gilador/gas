@@ -117,7 +117,7 @@ With more than one: "1+ resets available · first expires Dec 26". Without a kno
 
 | Answer | gas says | Then |
 | --- | --- | --- |
-| `reset` | "Your Codex limits were reset." | refresh |
+| `reset` | "Your Codex limits were reset. The numbers update in about a minute." until data fetched after the answer arrives, then "Your Codex limits were reset." | refresh |
 | `alreadyRedeemed` | the same | refresh |
 | `nothingToReset` | "Your Codex limits don't need a reset right now. Your reset is kept." | nothing; the button is free at once |
 | `noCredit` | "No reset is available any more." | refresh |

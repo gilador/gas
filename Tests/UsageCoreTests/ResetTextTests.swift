@@ -46,6 +46,13 @@ final class ResetTextTests: XCTestCase {
         let reset = ResetResult(text: "Your Codex limits were reset.", pageURL: nil)
         XCTAssertEqual(ResetText.result(.reset, for: .openai), reset)
         XCTAssertEqual(ResetText.result(.alreadyRedeemed, for: .openai), reset)
+        let waiting = ResetResult(text: "Your Codex limits were reset. The numbers update in about a minute.", pageURL: nil)
+        XCTAssertEqual(ResetText.result(.reset, for: .openai, awaitingData: true), waiting)
+        XCTAssertEqual(ResetText.result(.alreadyRedeemed, for: .openai, awaitingData: true), waiting)
+        for outcome in [ResetOutcome.nothingToReset, .noCredit, .unconfirmed, .failed] {
+            XCTAssertEqual(ResetText.result(outcome, for: .openai, awaitingData: true),
+                           ResetText.result(outcome, for: .openai), "\(outcome)")
+        }
         XCTAssertEqual(ResetText.result(.nothingToReset, for: .openai),
                        ResetResult(text: "Your Codex limits don't need a reset right now. Your reset is kept.", pageURL: nil))
         XCTAssertEqual(ResetText.result(.noCredit, for: .openai),
