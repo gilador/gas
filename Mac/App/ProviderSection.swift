@@ -31,6 +31,11 @@ struct ProviderSection: View {
                 // The button goes away by itself when the data gets too old for it.
                 TimelineView(.everyMinute) { _ in resetRow(resets()) }
             }
+            if retriesInNotice, !snapshot.status.offersSignIn || onSignIn == nil, let onSetup {
+                Button("Set up…", action: onSetup)
+                    .buttonStyle(.link)
+                    .font(.caption)
+            }
         }
     }
 
@@ -140,11 +145,15 @@ struct ProviderSection: View {
     private var noticeButton: some View {
         if snapshot.status.offersSignIn, let onSignIn {
             Button("Sign in…", action: onSignIn)
+        } else if retriesInNotice, let onRetry {
+            Button("Try again", action: onRetry)
         } else if snapshot.status.needsSetup, let onSetup {
             Button("Set up…", action: onSetup)
-        } else if let onRetry, snapshot.status == .keychainDenied || (snapshot.status == .needsSignIn && onSignIn == nil) {
-            Button("Try again", action: onRetry)
         }
+    }
+
+    private var retriesInNotice: Bool {
+        onRetry != nil && (snapshot.status == .keychainDenied || snapshot.status == .needsSignIn)
     }
 
     private var statusText: String? {
