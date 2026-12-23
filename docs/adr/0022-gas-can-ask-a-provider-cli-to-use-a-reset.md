@@ -1,6 +1,6 @@
 # 0022. gas can ask a provider's CLI to use a limit reset
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-22
 
 ## Context
