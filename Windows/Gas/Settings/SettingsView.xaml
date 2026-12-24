@@ -219,6 +219,13 @@
                             <TextBlock Text="gilador/gas on GitHub" Margin="6,0,0,0" VerticalAlignment="Center" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnHomepage" AutomationProperties.Name="Homepage">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE774;" FontFamily="{StaticResource Gas.IconFont}" FontSize="14" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource Gas.Link}" />
+                            <TextBlock Text="Homepage" Margin="6,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
                     <Button Content="Report a problem" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnReportProblem" />
                     <Button Content="Suggest a feature" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnSuggestFeature" />
                     <Button x:Name="StarButton" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />

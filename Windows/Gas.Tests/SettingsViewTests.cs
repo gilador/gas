@@ -135,7 +135,7 @@ public class SettingsViewTests
             view.LinkRequested += link => log.Add(link.Split('?')[0]);
             view.DoneRequested += () => log.Add("done");
             view.WhatsNewRequested += () => log.Add("whatsNew");
-            foreach (var name in new[] { "Set up providers…", "Copy diagnostics", "gilador/gas on GitHub", "Report a problem", "Suggest a feature", "★ Star on GitHub", "What's new", "Done" })
+            foreach (var name in new[] { "Set up providers…", "Copy diagnostics", "gilador/gas on GitHub", "Homepage", "Report a problem", "Suggest a feature", "★ Star on GitHub", "What's new", "Done" })
             {
                 var button = Named<Button>(view, name);
                 button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent, button));
@@ -144,7 +144,7 @@ public class SettingsViewTests
         });
         Assert.Equal(
         [
-            "setup", "diagnostics", FeedbackLinks.Repo, "https://github.com/gilador/gas/issues/new", "https://github.com/gilador/gas/issues/new",
+            "setup", "diagnostics", FeedbackLinks.Repo, FeedbackLinks.Homepage, "https://github.com/gilador/gas/issues/new", "https://github.com/gilador/gas/issues/new",
             FeedbackLinks.Repo, "whatsNew", "done",
         ], fired);
     }
@@ -228,6 +228,7 @@ public class SettingsViewTests
                 ["Transparency"] = Of("Transparency"),
                 ["Holiday decoration"] = Of("Holiday decoration"),
                 ["gilador/gas on GitHub"] = Of("gilador/gas on GitHub"),
+                ["Homepage"] = Of("Homepage"),
                 ["Report a problem"] = Of("Report a problem"),
                 ["Copy diagnostics"] = Of("Copy diagnostics"),
                 ["What's new"] = Of("What's new"),
@@ -260,6 +261,7 @@ public class SettingsViewTests
             ["Transparency"] = 4,
             ["Holiday decoration"] = 4,
             ["gilador/gas on GitHub"] = 5,
+            ["Homepage"] = 5,
             ["Report a problem"] = 5,
             ["Copy diagnostics"] = 5,
             ["What's new"] = 5,
