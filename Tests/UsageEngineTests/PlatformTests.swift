@@ -51,9 +51,11 @@ final class PlatformTests: XCTestCase {
         #endif
         let environment = ["CLAUDE_CONFIG_DIR": #"c:\users\ava\.claude"#,
                            "CODEX_HOME": #"C:/Users/AVA/.codex/"#,
-                           "GROK_HOME": #"C:\Users\Ava\\.grok\"#]
+                           "GROK_HOME": #"C:\Users\Ava\\.grok\"#,
+                           "GEMINI_CLI_HOME": #"c:/users/AVA/"#]
         let files = ProviderFactory.credentialFiles(environment: environment, platform: .windows, home: #"C:\Users\Ava"#)
-        XCTAssertEqual(files.map(\.path), [#"~\.claude\.credentials.json"#, #"~\.codex\auth.json"#, #"~\.grok\auth.json"#])
+        XCTAssertEqual(files.map(\.path), [#"~\.claude\.credentials.json"#, #"~\.codex\auth.json"#, #"~\.grok\auth.json"#,
+                                           #"~\.gemini\antigravity-cli\antigravity-oauth-token"#, #"~\.gemini\oauth_creds.json"#])
         let slashedHome = ProviderFactory.credentialFiles(environment: ["CLAUDE_CONFIG_DIR": #"C:\Users\Ava\.claude"#],
                                                           platform: .windows, home: "/C:/Users/Ava/")
         XCTAssertEqual(slashedHome[0].path, #"~\.claude\.credentials.json"#)
