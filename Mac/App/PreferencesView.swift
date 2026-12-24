@@ -188,6 +188,13 @@ struct PreferencesView: View {
                         Text("gilador/gas on GitHub")
                     }
                 }
+                Link(destination: FeedbackLinks.homepage) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "globe")
+                            .frame(width: 14, height: 14)
+                        Text("Homepage")
+                    }
+                }
                 Button("Report a problem") { openFeedback(.bug) }
                     .buttonStyle(.link)
                 Button("Suggest a feature") { openFeedback(.feature) }

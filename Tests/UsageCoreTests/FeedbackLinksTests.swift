@@ -28,4 +28,8 @@ final class FeedbackLinksTests: XCTestCase {
     func testRepo() {
         XCTAssertEqual(FeedbackLinks.repo.absoluteString, "https://github.com/gilador/gas")
     }
+
+    func testHomepage() {
+        XCTAssertEqual(FeedbackLinks.homepage.absoluteString, "https://gas.gor84.com/")
+    }
 }

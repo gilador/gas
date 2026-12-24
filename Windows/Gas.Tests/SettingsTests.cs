@@ -214,6 +214,7 @@ public class SettingsTests
     public void FeedbackLinksMatchTheMacApp()
     {
         Assert.Equal("https://github.com/gilador/gas", FeedbackLinks.Repo);
+        Assert.Equal("https://gas.gor84.com/", FeedbackLinks.Homepage);
         Assert.Equal(
             "https://github.com/gilador/gas/issues/new?template=bug_report.yml&version=1.0.37&os=Windows%2010.0.26200",
             FeedbackLinks.Bug("1.0.37", FeedbackLinks.OsText(new Version(10, 0, 26200))));
