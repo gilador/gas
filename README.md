@@ -2,7 +2,7 @@
 
 A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / ChatGPT)** and **Grok** plan you have used: the 5-hour session limit, the weekly limit, and per-model weekly limits.
 
-**Website:** [gilador.github.io/gas](https://gilador.github.io/gas/)
+**Website:** [gas.gor84.com](https://gas.gor84.com/)
 
 <p align="center">
   <img src="docs/images/menu-and-panel.png" alt="The gas menu bar label, its menu, and the floating panel with Claude, OpenAI and Grok" width="439">
@@ -75,7 +75,7 @@ After that gas updates itself, without the warning. To remove it, uninstall gas 
 - Tokens are never logged, shown, or sent anywhere except the provider's own usage endpoint.
 - gas state stays on your Mac, in `~/Library/Application Support/Gas`.
 - Release builds send an anonymous daily check-in (gas version, macOS version, a random install ID) and, only if you opt in, which features you use and which error types you hit. Never your usage numbers, accounts, tokens or anything that identifies you. Turn either off in Settings → Privacy. Every property is listed in [docs/telemetry.md](docs/telemetry.md). Builds from source send nothing.
-- The site has a plain-language [privacy page](https://gilador.github.io/gas/privacy/) and [terms](https://gilador.github.io/gas/terms/).
+- The site has a plain-language [privacy page](https://gas.gor84.com/privacy/) and [terms](https://gas.gor84.com/terms/).
 
 ## Build from source
 
