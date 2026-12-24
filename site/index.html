@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>gas: a fuel gauge for your AI plans</title>
+<meta name="description" content="A menu bar app for Mac and Windows that shows how much of your AI plans you have used">
+<meta name="theme-color" content="#0C0D10">
+<link rel="icon" href="assets/img/favicon.png">
+<link rel="canonical" href="https://gilador.github.io/gas/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://gilador.github.io/gas/">
+<meta property="og:title" content="gas: a fuel gauge for your AI plans">
+<meta property="og:description" content="A menu bar app for Mac and Windows that shows how much of your AI plans you have used">
+<meta property="og:image" content="https://gilador.github.io/gas/assets/img/menu-and-panel.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/site.js" defer></script>
+</head>
+<body>
+
+<header class="header">
+<a class="brand" href="#top">
+<img src="assets/img/icon.png" alt="" width="256" height="256" decoding="async">
+<span class="wordmark">g·a·s</span>
+</a>
+<nav class="nav">
+<a class="nav-link" href="#features">Features</a>
+<a class="nav-link" href="#how">How it works</a>
+<a class="nav-link" href="#privacy">Privacy</a>
+<a class="nav-link" href="https://github.com/gilador/gas">GitHub</a>
+<a class="pill-link" href="#install">Install</a>
+</nav>
+</header>
+
+<section class="hero" id="top">
+<div class="hero-copy">
+<p class="eyebrow">Menu bar app for Mac and Windows</p>
+<h1>A fuel gauge for your AI plans</h1>
+<p class="lead">Install in a minute. Your tokens, your control. Never hit a limit by surprise</p>
+<div class="providers">
+<span class="providers-label">Works with</span>
+<span class="chip">Claude</span>
+<span class="chip">ChatGPT</span>
+<span class="chip">Grok</span>
+<a href="#how">and more on the way</a>
+</div>
+<div class="downloads">
+<a class="btn btn-primary" href="https://github.com/gilador/gas/releases/latest">
+<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
+Download for Mac</a>
+<a class="btn btn-secondary" href="https://github.com/gilador/gas/releases/latest">Download for Windows</a>
+</div>
+<div class="command">
+<span class="prompt" aria-hidden="true">$</span>
+<code>brew install <span class="nowrap">--cask</span> gilador/tap/gas</code>
+<button class="copy" type="button">Copy</button>
+</div>
+<div class="meta">
+<a href="https://github.com/gilador/gas"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Free and open source</a>
+<span>MIT license · macOS 14 or later · Windows 10 or later</span>
+</div>
+</div>
+<div class="hero-shot">
+<img src="assets/img/menu-and-panel.png" alt="The gas menu bar label reading 20%, 58% and 67%, its menu listing each Claude, OpenAI and xAI limit with a bar and a reset time, and the floating panel with one vertical bar per provider" width="878" height="1086" decoding="async">
+</div>
+</section>
+
+<section class="band" id="features">
+<div class="wrap stack">
+<div class="heading">
+<p class="eyebrow">Three places to look</p>
+<h2>One glance, and you know</h2>
+</div>
+<div class="views">
+
+<div class="card view-menu">
+<div class="crop crop-menu fade">
+<img src="assets/img/menu-and-panel.png" alt="The gas menu: Claude and OpenAI limits, each with a bar, the percent left and a reset time" style="width: 152.96%; left: -8.36%; top: -10.03%" width="878" height="1086" loading="lazy" decoding="async">
+</div>
+<div class="caption">
+<h3 class="title-lg">Menu</h3>
+<p class="small">Every limit with its percent and reset time, and the time of the next refresh</p>
+</div>
+</div>
+
+<div class="view-side">
+<div class="card view-label">
+<div class="crop crop-label">
+<img src="assets/img/menu-and-panel.png" alt="The gas label in the Mac menu bar, reading 20%, 58% and 67%" style="width: 186.81%; left: -31.91%; top: -3.23%" width="878" height="1086" loading="lazy" decoding="async">
+</div>
+<div class="caption">
+<h3 class="title-lg">Menu bar label</h3>
+<p class="small">The percent for each provider, always in view. No window to open</p>
+</div>
+</div>
+<div class="card view-panel">
+<div class="panel-thumb">
+<div class="crop crop-panel fade">
+<img src="assets/img/menu-and-panel.png" alt="The gas floating panel: one vertical bar and a percent for each provider" style="width: 776.99%; left: -579.65%; top: -9.09%" width="878" height="1086" loading="lazy" decoding="async">
+</div>
+</div>
+<div class="caption">
+<h3 class="title-lg">Floating panel</h3>
+<p class="small">A small glass strip that stays on top. Drag it anywhere, turn it vertical or horizontal, or minimize it to numbers</p>
+</div>
+</div>
+</div>
+
+</div>
+</div>
+</section>
+
+<section class="band band-alt">
+<div class="wrap forecast">
+<div class="forecast-copy">
+<p class="eyebrow">Pace forecast</p>
+<h2>The low-fuel light, before you stall</h2>
+<p class="muted">A percent tells you where you are. gas also tells you where you are heading. When a limit will run out before it resets, its row shows how long you have at your current pace</p>
+<p class="muted">Under 30 minutes, a fuel pump lights up in the menu bar and on the panel</p>
+</div>
+<div class="glass" role="img" aria-label="The gas menu for Claude. The Session row shows an orange fuel pump next to 22% left, with the hint Empty in 22m at this pace. The Weekly row reads 38% left, empty in 2h 10m">
+<img class="glass-bg" src="assets/img/menu-and-panel.png" alt="" width="878" height="1086" loading="lazy" decoding="async">
+<div class="glass-body">
+<div class="glass-title"><span class="claude-mark"></span><span>Claude</span></div>
+<div class="limit">
+<div class="limit-head"><span>Session (5h)</span><span class="figure"><span class="pump-wrap"><svg class="pump" aria-hidden="true" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 22h12"/><path d="M4 9h10"/><path d="M14 22V4a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v18"/><path d="M14 13h2a2 2 0 0 1 2 2v2a2 2 0 0 0 4 0V9.8a2 2 0 0 0-.6-1.4L18 5"/></svg><span class="hint">Empty in 22m at this pace</span></span>22% left</span></div>
+<div class="bar"><div style="width: 22%; background: #FF9F0A"></div></div>
+<div class="reset"><span>Resets in 3h 40m</span><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></svg></div>
+</div>
+<div class="limit">
+<div class="limit-head"><span>Weekly</span><span class="figure">38% left<span class="pace"> · empty in 2h 10m</span></span></div>
+<div class="bar"><div style="width: 38%; background: #30D158"></div></div>
+<div class="reset"><span>Resets in 5d 21h</span><svg width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><path d="M12 7.5v.5"/></svg></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band">
+<div class="wrap stack">
+<div class="heading">
+<p class="eyebrow">Also in the tank</p>
+<h2>Small things that keep it out of your way</h2>
+</div>
+<div class="extras">
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
+<h3>Alerts at your levels</h3>
+<p class="small">A warning and a critical level, 65% and 85% by default. Change either one</p>
+</div>
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13"/><path d="M14 5l3 3-3 3"/><path d="M20 16H7"/><path d="M10 13l-3 3 3 3"/></svg>
+<h3>Remaining or used</h3>
+<p class="small">Show the percent left or the percent used. Show the time to a reset, or its date</p>
+</div>
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="6" height="14" rx="2"/><rect x="14" y="5" width="6" height="14" rx="2"/></svg>
+<h3>Double bars</h3>
+<p class="small">Split each provider on the panel into a session bar and a weekly bar</p>
+</div>
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"/><path d="M4 20h16"/></svg>
+<h3>One-click setup</h3>
+<p class="small">If Claude Code, Codex CLI or Grok CLI is missing or signed out, gas installs it with the official installer and opens the sign-in page</p>
+</div>
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20 4v5h-5"/></svg>
+<h3>Updates itself</h3>
+<p class="small">gas installs new versions without a trip to a download page, then shows a short What's new list in the menu</p>
+</div>
+<div class="extra">
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#FFA31A" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="4" width="8" height="4" rx="1"/><path d="M8 6H6a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1h-2"/><path d="M9 13h6"/><path d="M9 16h4"/></svg>
+<h3>Copy diagnostics</h3>
+<p class="small">When something is off, copy a report for a bug. It has no tokens in it</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band band-alt" id="how">
+<div class="wrap stack">
+<div class="heading">
+<p class="eyebrow">How it works</p>
+<h2>It reads, it never writes</h2>
+<p class="muted">You already signed in to the tools you use. gas reads that sign-in, asks the provider how much of your plan is used, and shows the answer. It never changes a sign-in, and there is no gas account</p>
+</div>
+<div class="views">
+<div class="card source">
+<h3 class="title-lg">Claude</h3>
+<div class="fact"><span class="fact-label">Reads</span><span class="fact-text">The sign-in Claude Code already saved</span></div>
+<div class="fact"><span class="fact-label">Asks</span><code>api.anthropic.com/api/oauth/usage</code></div>
+</div>
+<div class="card source">
+<h3 class="title-lg">OpenAI</h3>
+<div class="fact"><span class="fact-label">Reads</span><code>~/.codex/auth.json</code></div>
+<div class="fact"><span class="fact-label">Asks</span><code>chatgpt.com/backend-api/wham/usage</code></div>
+</div>
+<div class="card source">
+<h3 class="title-lg">Grok</h3>
+<div class="fact"><span class="fact-label">Reads</span><code>~/.grok/auth.json</code></div>
+<div class="fact"><span class="fact-label">Asks</span><code>cli-chat-proxy.grok.com/v1/billing</code></div>
+</div>
+</div>
+<div class="expanding">
+<div class="expanding-copy">
+<h3 class="title-lg">And the list is expanding</h3>
+<p class="small">gas grows a provider at a time, as people ask for them and build them. Gemini support is in review now, contributed by the community</p>
+</div>
+<div class="expanding-links">
+<a href="https://github.com/gilador/gas/issues/new?template=feature_request.yml">Request a provider</a>
+<a href="https://github.com/gilador/gas/pulls">See what is in review</a>
+</div>
+</div>
+<p class="footnote">gas refreshes every 5 minutes, and every 2 minutes for a Claude or OpenAI limit that is about to run out. After a rate limit it waits for the time the server gives</p>
+</div>
+</section>
+
+<section class="band" id="privacy">
+<div class="wrap privacy">
+<div class="privacy-intro">
+<p class="eyebrow">Privacy</p>
+<h2>Your tokens stay yours</h2>
+<p class="muted">The code is open, so you can check each of these yourself</p>
+<a href="https://github.com/gilador/gas">Read the source on GitHub</a>
+</div>
+<div class="promises">
+<div class="promise">
+<h3>Tokens go to one place</h3>
+<p class="small">A token is never logged, shown, or sent anywhere except the provider's own usage endpoint</p>
+</div>
+<div class="promise">
+<h3>State stays on your computer</h3>
+<p class="small">gas keeps what it knows in its own folder on your machine. Your usage numbers never leave it</p>
+</div>
+<div class="promise">
+<h3>Telemetry you can read and turn off</h3>
+<p class="small">Release builds send an anonymous daily check-in: the gas version, the OS version and a random install ID. Feature use is sent only if you opt in. <a href="https://github.com/gilador/gas/blob/main/docs/telemetry.md">Every property is listed</a>, and builds from source send nothing</p>
+</div>
+</div>
+</div>
+</section>
+
+<section class="band band-alt" id="install">
+<div class="wrap stack install">
+<div class="heading">
+<p class="eyebrow">Install</p>
+<h2>Fill up in a minute</h2>
+</div>
+<div class="switch">
+<button type="button" aria-pressed="true" aria-controls="install-mac" data-os="mac">Mac</button>
+<button type="button" aria-pressed="false" aria-controls="install-windows" data-os="windows">Windows</button>
+</div>
+
+<div id="install-mac" class="card os-panel">
+<div class="method">
+<h3>With Homebrew</h3>
+<div class="command">
+<span class="prompt" aria-hidden="true">$</span>
+<code>brew install <span class="nowrap">--cask</span> gilador/tap/gas</code>
+<button class="copy" type="button">Copy</button>
+</div>
+</div>
+<div class="method">
+<h3>Or by hand</h3>
+<ol class="steps">
+<li>Download the latest <code>gas-&lt;version&gt;.pkg</code> from <a href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it</li>
+<li>gas is not signed with an Apple Developer ID, so macOS blocks it the first time. Click Done, open System Settings → Privacy &amp; Security, and click Open Anyway</li>
+<li>That is all. After that gas updates itself</li>
+</ol>
+</div>
+<p class="requirement">Needs macOS 14 or later. The glass look needs macOS 26</p>
+</div>
+
+<div id="install-windows" class="card os-panel os-windows">
+<ol class="steps">
+<li>Download the latest <code>gas-&lt;version&gt;-windows-x64.exe</code> from <a href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it. It installs for your user only and needs no admin rights</li>
+<li>gas is not signed, so Windows warns the first time: Windows protected your PC. Click More info, then Run anyway</li>
+<li>That is all. After that gas updates itself, without the warning</li>
+</ol>
+<p class="requirement">Needs Windows 10 version 1809 or later on a 64-bit PC</p>
+</div>
+
+<p class="tools">gas shows a provider when its tool is installed and signed in: <a href="https://claude.com/claude-code">Claude Code</a> with a Claude subscription, <a href="https://github.com/openai/codex">Codex CLI</a> with ChatGPT, or the <a href="https://x.ai/cli">Grok CLI</a></p>
+</div>
+</section>
+
+<footer class="footer">
+<div class="footer-inner">
+<div class="footer-about">
+<span class="wordmark">g·a·s</span>
+<p>Unofficial. gas is not affiliated with Anthropic, OpenAI, xAI or any other third party. It reads endpoints that are not documented, so a provider change can stop it until gas is updated</p>
+</div>
+<nav class="footer-nav">
+<a href="privacy/">Privacy</a>
+<a href="terms/">Terms</a>
+<a href="https://github.com/gilador/gas">GitHub</a>
+<a href="https://github.com/gilador/gas/issues/new?template=feature_request.yml">Request a feature</a>
+<a href="https://github.com/gilador/gas/issues/new?template=bug_report.yml">Report a bug</a>
+<a href="https://github.com/gilador/gas/blob/main/LICENSE">MIT license</a>
+</nav>
+</div>
+</footer>
+
+</body>
+</html>
