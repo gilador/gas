@@ -22,6 +22,8 @@ public enum SettingKey {
     public static let notifyNewReset = "notifyNewReset"
 
     public static func providerEnabled(_ provider: ProviderID) -> String { "providerEnabled.\(provider.rawValue)" }
+    /// Set while gas chose the flag itself; kept out of `rules` so that `setSetting` cannot change it.
+    static func providerAutomatic(_ provider: ProviderID) -> String { "providerAutomatic.\(provider.rawValue)" }
 }
 
 public enum UsageDisplay: String, Sendable {
@@ -149,20 +151,43 @@ public struct SettingsStore {
 
     public var enabledProviders: [ProviderID] { providers.filter(isEnabled) }
 
+    /// A provider without a stored flag shows its default.
+    public var storedProviderFlags: [ProviderID: Bool] {
+        var flags: [ProviderID: Bool] = [:]
+        for provider in providers { flags[provider] = stored[SettingKey.providerEnabled(provider)]?.boolValue }
+        return flags
+    }
+
+    public var chosenProviderFlags: [ProviderID: Bool] {
+        ProviderSeed.chosen(stored: storedProviderFlags,
+                            automatic: Set(providers.filter { stored[SettingKey.providerAutomatic($0)] == .bool(true) }))
+    }
+
+    /// Stores what gas chose itself; `set` stores what the user chose.
+    public mutating func storeAutomaticProviderFlags(_ flags: [ProviderID: Bool]) {
+        let before = stored
+        for (provider, enabled) in flags {
+            stored[SettingKey.providerEnabled(provider)] = .bool(enabled)
+            stored[SettingKey.providerAutomatic(provider)] = .bool(true)
+        }
+        if stored != before { save() }
+    }
+
     public enum Change: Equatable { case changed, unchanged, rejected }
 
     /// Writes only valid values of known keys; the last enabled provider cannot be turned off.
     @discardableResult
     public mutating func set(_ key: String, _ newValue: JSONValue) -> Change {
         guard let rule = rules[key], let valid = rule.validate(newValue) else { return .rejected }
-        if let provider = providers.first(where: { SettingKey.providerEnabled($0) == key }),
-           valid == .bool(false), enabledProviders == [provider] {
-            return .rejected
-        }
-        guard value(key) != valid else { return .unchanged }
+        let provider = providers.first { SettingKey.providerEnabled($0) == key }
+        if let provider, valid == .bool(false), enabledProviders == [provider] { return .rejected }
+        let change: Change = value(key) == valid ? .unchanged : .changed
+        // The same value again is still the user's choice, so gas must not change it later.
+        guard change == .changed || provider.map({ chosenProviderFlags[$0] == nil }) == true else { return .unchanged }
         stored[key] = valid
+        if let provider { stored[SettingKey.providerAutomatic(provider)] = nil }
         save()
-        return .changed
+        return change
     }
 
     /// Kept out of `rules` so that `setSetting` cannot change it.

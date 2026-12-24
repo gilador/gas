@@ -23,6 +23,7 @@ public final class SetupBoard: @unchecked Sendable {
 @MainActor
 final class SetupCenter {
     typealias Refresh = @Sendable (ProviderID) async -> FetchStatus?
+    typealias TurnOn = @Sendable (ProviderID) async -> Void
     typealias Changed = @Sendable () -> Void
 
     private let backend: any SetupBackend
@@ -34,7 +35,7 @@ final class SetupCenter {
     private let sleep: @Sendable (TimeInterval) async -> Void
 
     init(tools: [CLITool], backend: any SetupBackend, board: SetupBoard, refresh: @escaping Refresh,
-         changed: @escaping Changed, now: @escaping @Sendable () -> Date,
+         turnOn: @escaping TurnOn, changed: @escaping Changed, now: @escaping @Sendable () -> Date,
          sleep: @escaping @Sendable (TimeInterval) async -> Void, pollLimit: Int = 150,
          traceStore: SetupTraceStore = .shared) {
         self.tools = tools
@@ -43,7 +44,7 @@ final class SetupCenter {
         self.changed = changed
         self.sleep = sleep
         self.signIns = SignInWatcher(now: now, sleep: sleep)
-        let runner = EngineSetupRunner(backend: backend, refreshUsage: refresh, sleep: sleep, now: now, store: traceStore)
+        let runner = EngineSetupRunner(backend: backend, refreshUsage: refresh, turnOnProvider: turnOn, sleep: sleep, now: now, store: traceStore)
         for tool in tools {
             let flow = SetupFlow(tool: tool, runner: runner, pollLimit: pollLimit)
             flow.onChange = { state in
@@ -66,8 +67,13 @@ final class SetupCenter {
         await flows[provider]?.tryAgain()
     }
 
-    func turnOff(_ provider: ProviderID) {
-        flows[provider]?.turnOff()
+    func turnOff(_ provider: ProviderID) async {
+        await flows[provider]?.turnOff()
+    }
+
+    func isInstalled(_ provider: ProviderID) async -> Bool {
+        guard let tool = tools.first(where: { $0.provider == provider }) else { return false }
+        return await backend.locate(tool) != nil
     }
 
     func cancel(_ provider: ProviderID?) {
@@ -101,6 +107,7 @@ final class SetupCenter {
 private struct EngineSetupRunner: SetupRunner {
     let backend: any SetupBackend
     let refreshUsage: SetupCenter.Refresh
+    let turnOnProvider: SetupCenter.TurnOn
     let sleep: @Sendable (TimeInterval) async -> Void
     let now: @Sendable () -> Date
     let store: SetupTraceStore
@@ -120,6 +127,8 @@ private struct EngineSetupRunner: SetupRunner {
             shellVersion: version))
         return output
     }
+
+    func turnOn(_ provider: ProviderID) async { await turnOnProvider(provider) }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {
         await backend.startLogin(tool, executable: executable).map(LoginHandle.init)

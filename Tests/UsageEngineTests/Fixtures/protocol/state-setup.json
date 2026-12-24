@@ -187,6 +187,23 @@
         "statusText" : "Not logged in. Sign in opens the sign-in page in your browser.",
         "title" : "OpenAI",
         "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Set up",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "cliMissing",
+        "name" : "xAI",
+        "needsAttention" : false,
+        "provider" : "xai",
+        "statusText" : "Grok CLI is not installed. Set up downloads xAI's official installer and opens the sign-in page.",
+        "title" : "xAI",
+        "tone" : "normal"
       }
     ],
     "subtitle" : "Connect the tools gas uses to read your usage.",
@@ -210,6 +227,21 @@
   },
   "whatsNew" : {
     "history" : [
+      {
+        "items" : [
+          {
+            "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+            "icon" : "resets",
+            "title" : "Never miss a reset"
+          },
+          {
+            "detail" : "The heart at the bottom of the menu opens About.",
+            "icon" : "heart",
+            "title" : "Show gas some love"
+          }
+        ],
+        "version" : "1.0.43"
+      },
       {
         "items" : [
           {
@@ -248,17 +280,12 @@
     ],
     "items" : [
       {
-        "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
-        "icon" : "resets",
-        "title" : "Never miss a reset"
-      },
-      {
-        "detail" : "The heart at the bottom of the menu opens About.",
-        "icon" : "heart",
-        "title" : "Show gas some love"
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
       }
     ],
-    "revision" : 6,
+    "revision" : 7,
     "title" : "What's new in gas",
     "unseen" : false
   }

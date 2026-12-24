@@ -125,6 +125,37 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(settings.enabledProviders, [.claude])
     }
 
+    func testAProviderFlagIsStoredEvenWhenItEqualsTheDefault() {
+        let folder = temporaryDirectory()
+        var settings = store(folder)
+        XCTAssertEqual(settings.storedProviderFlags, [:])
+        XCTAssertEqual(settings.set("providerEnabled.claude", .bool(true)), .unchanged)
+        XCTAssertEqual(settings.set("providerEnabled.xai", .bool(false)), .unchanged)
+        XCTAssertEqual(store(folder).storedProviderFlags, [.claude: true, .xai: false])
+        settings.storeAutomaticProviderFlags([.openai: false])
+        XCTAssertEqual(store(folder).storedProviderFlags, [.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(store(folder).enabledProviders, [.claude])
+    }
+
+    func testAnAutomaticFlagIsKeptApartFromTheUsersChoice() {
+        let folder = temporaryDirectory()
+        var settings = store(folder)
+        settings.storeAutomaticProviderFlags([.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(store(folder).chosenProviderFlags, [:])
+        XCTAssertEqual(settings.set("providerEnabled.openai", .bool(false)), .unchanged)
+        XCTAssertEqual(settings.set("providerEnabled.xai", .bool(true)), .changed)
+        XCTAssertEqual(store(folder).chosenProviderFlags, [.openai: false, .xai: true])
+        XCTAssertEqual(settings.set("providerAutomatic.xai", .bool(true)), .rejected)
+        XCTAssertNil(settings.values["providerAutomatic.claude"])
+    }
+
+    func testRefusingToTurnOffTheLastProviderIsNoChoice() {
+        var settings = store(temporaryDirectory())
+        settings.storeAutomaticProviderFlags([.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(settings.set("providerEnabled.claude", .bool(false)), .rejected)
+        XCTAssertEqual(settings.chosenProviderFlags, [:])
+    }
+
     func testAlertStateIsSavedAndACorruptFileStartsEmpty() throws {
         let folder = temporaryDirectory()
         let url = folder.appendingPathComponent("alert_state.json")

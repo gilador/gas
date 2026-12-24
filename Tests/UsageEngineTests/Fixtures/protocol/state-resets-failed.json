@@ -221,6 +221,21 @@
       {
         "items" : [
           {
+            "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+            "icon" : "resets",
+            "title" : "Never miss a reset"
+          },
+          {
+            "detail" : "The heart at the bottom of the menu opens About.",
+            "icon" : "heart",
+            "title" : "Show gas some love"
+          }
+        ],
+        "version" : "1.0.43"
+      },
+      {
+        "items" : [
+          {
             "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
             "icon" : "fixes",
             "title" : "Bug fixes"
@@ -256,17 +271,12 @@
     ],
     "items" : [
       {
-        "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
-        "icon" : "resets",
-        "title" : "Never miss a reset"
-      },
-      {
-        "detail" : "The heart at the bottom of the menu opens About.",
-        "icon" : "heart",
-        "title" : "Show gas some love"
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
       }
     ],
-    "revision" : 6,
+    "revision" : 7,
     "title" : "What's new in gas",
     "unseen" : false
   }
