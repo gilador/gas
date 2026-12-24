@@ -71,7 +71,7 @@ Count text: `1` for one, `1+` for more. One icon everywhere, two circular arrows
 
 Hovering the icon and its number reads "1 reset is available", or "More than 1 reset is available". While `Use reset` is offered, the text ends with ". Click to use it.", and a click on the icon or its number, on the panel and in the menu, opens the same confirmation as the button. *(Owner's request, 2026-12-23.)*
 
-Floating panel, vertical layout, above the "4m ago" line of that provider:
+Floating panel, vertical layout, above the "4m ago" line of that provider (since ADR 0028 the panel shows that line once, at its end):
 
 ```
    48%

@@ -61,7 +61,7 @@ public class ProtocolTests
         Assert.Equal("Claude", claude.Name);
         Assert.Equal("ok", claude.Status.Kind);
         Assert.Equal("normal", claude.Status.Tone);
-        Assert.Equal("2m ago", claude.AgeText);
+        Assert.Equal("now", claude.AgeText);
         Assert.Equal("in 3 mins", claude.NextRefreshText);
         Assert.Equal("weekly_all", claude.HeadlineLimitId);
         Assert.Equal("weekly_scoped#Opus", claude.ScopedLimitId);

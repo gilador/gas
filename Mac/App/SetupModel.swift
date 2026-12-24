@@ -56,7 +56,8 @@ final class SetupModel: ObservableObject {
         let changed = ProviderID.displayOrder.filter { before.contains($0) != enabled.contains($0) }
         guard !changed.isEmpty else { return }
         UsageLog.note("providers follow the installed tools: \(enabled.map(\.rawValue).joined(separator: " "))")
-        if changed.contains(where: enabled.contains) { await viewModel.refreshAfterCurrent() }
+        let turnedOn = Set(changed.filter(enabled.contains))
+        if !turnedOn.isEmpty { await viewModel.refreshAfterCurrent(asking: turnedOn) }
         await inspect(changed)
     }
 
@@ -100,7 +101,7 @@ final class SetupModel: ObservableObject {
     func use(_ provider: ProviderID) {
         ProviderSettings.setEnabled(true, for: provider)
         Task {
-            await viewModel.refresh(manual: true)
+            await viewModel.refreshAfterCurrent(asking: [provider])
             await flows[provider]?.inspect(enabled: true,
                                            fetchStatus: viewModel.board.snapshot(for: provider)?.status)
         }
@@ -207,7 +208,7 @@ private struct AppSetupRunner: SetupRunner {
     }
 
     func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await viewModel.refreshAfterCurrent()
+        await viewModel.refreshAfterCurrent(asking: [provider])
         return viewModel.board.snapshot(for: provider)?.status
     }
 }

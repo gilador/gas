@@ -31,7 +31,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 
 - One JSON object per line, UTF-8, ending in `\n`. Every object has a `type`.
 - The first line from the engine is `hello`. The UI checks `protocol`; a different number means the UI must not use this engine.
-- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce applies instead of the request floor (60 s; 270 s for `xai`). Each provider still inside its own debounce is refreshed once when that one ends, without waiting for the others.
+- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce (60 s, counted from the latest request of any enabled provider) applies instead of the request floor. A start inside it refreshes every provider once when it ends (ADR 0028).
 - The engine sends `state` after every change, after every command it understood, and at least once a minute.
 - A line the engine cannot read, or a `type` it does not know, is ignored. Extra fields are ignored.
 - The engine exits when its stdin closes or on `quit`. Close stdin to stop it.
@@ -77,7 +77,7 @@ The whole picture. Draw from the latest `state` only.
 | `loading` | bool | No data yet at all. Show "Loading…". |
 | `providers` | array | Enabled providers that have data, in display order. See below. |
 | `availableProviders` | array | Every provider this PC offers, for Settings: `id`, `name` (Settings label), `enabled`, `canDisable` (false for the last enabled one), `helpText` (string?, a line to show under the label; today only for `xai`). |
-| `footerText` | string? | The popup footer, for example `Updated 3m ago · Next refresh in 2 mins`. |
+| `footerText` | string? | The popup footer, for example `Updated 3m ago · Next refresh in 2 mins`. One counter for all providers: the smallest age and the smallest countdown among those whose status is `ok`, or, when none is, among those that still have limits. Without any limits there is no `Updated` part (ADR 0028). |
 | `tray` | object | The tray icon. See below. |
 | `settings` | object | Every setting with its current value. See Settings. |
 | `refresh` | object | `inFlight` (bool), `manualAllowed` (bool), `manualAllowedAt` (date?, when the Refresh button works again), `manualWaitText` (string?, for example `Try again in 42 seconds`). The engine sends a new `state` when `manualAllowed` changes. |
@@ -101,7 +101,7 @@ The whole picture. Draw from the latest `state` only.
 | `status.offersSetup` | bool | Show "Set up…" (when there is no sign-in link). |
 | `status.until` | date? | End of a rate-limit wait. |
 | `fetchedAt` | date | When the numbers were read. |
-| `ageText` | string | For example `12m ago`. |
+| `ageText` | string | The age of the same counter, for example `12m ago`: equal for every provider, so the floating panel shows it once. Empty when no provider has limits. |
 | `dataFromText` | string? | `Data from Dec 16, 3:04 PM`, under the status when it is not `ok`. |
 | `emptyText` | string? | `Waiting for first data…` when there are no limits and no message. |
 | `placeholderLabels` | [string] | Labels for the empty rows when `limits` is empty. |
@@ -295,7 +295,7 @@ So the UI never runs anything for updates. There is no message that carries a fi
 
 | Message | Fields | Effect |
 |---|---|---|
-| `refresh` | | Manual refresh. The engine keeps its own debounce. |
+| `refresh` | | Manual refresh of every enabled provider, except rate-limited ones. The engine keeps one debounce for all of them, so inside it nothing is fetched (ADR 0028). |
 | `setSetting` | `key` (string), `value` (JSON) | Changes a setting. An invalid value is ignored; the next `state` shows the real value. |
 | `setProviderEnabled` | `provider` (string), `enabled` (bool) | Same as `setSetting` with `providerEnabled.<id>`. Turning one on refreshes it. The last enabled provider cannot be turned off. |
 | `copyDiagnostics` | | The engine answers with `diagnostics`. |

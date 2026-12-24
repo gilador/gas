@@ -65,15 +65,15 @@ struct MenuContentView: View {
                 if index > 0 { Divider() }
                 ProviderSection(snapshot: snapshot,
                                 resets: { resets.state(for: snapshot) },
-                                onRetry: { Task { await viewModel.refresh(manual: true) } },
+                                onRetry: { Task { await viewModel.refreshAfterCurrent(asking: [snapshot.provider]) } },
                                 onSetup: onSetup,
                                 onSignIn: { onSignIn(snapshot.provider) },
                                 onUseReset: { resets.use(snapshot.provider) },
                                 emptyAt: { viewModel.emptyAt(snapshot.provider, $0, now: Date()) })
             }
-            if let updated = viewModel.board.latestFetchedAt {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    Text(footer(updated: updated, now: context.date))
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                if let footer = viewModel.refreshCounter.footerText(now: context.date) {
+                    Text(footer)
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -87,7 +87,7 @@ struct MenuContentView: View {
                         .frame(width: 24, height: 24)
                 }
                 .buttonStyle(.plain)
-                .disabled(waiting)
+                .disabled(waiting || viewModel.isRefreshing)
                 .help(waiting ? "" : "Refresh now")
                 // A disabled button gets no hover, so a clear layer on top reads it while the button can't be clicked anyway.
                 .overlay {
@@ -151,13 +151,6 @@ struct MenuContentView: View {
             Toggle("Floating panel", isOn: $showDesktopPanel)
                 .toggleStyle(.checkbox)
         }
-    }
-
-    /// One shared timer refreshes every provider, so the soonest refresh is the one shown.
-    private func footer(updated: Date, now: Date) -> String {
-        let updatedText = "Updated \(RelativeAge.compact(from: updated, now: now))"
-        guard let next = viewModel.visibleSnapshots.map({ viewModel.nextRefresh(for: $0.provider) }).min() else { return updatedText }
-        return "\(updatedText) · Next refresh \(RefreshCountdown.text(until: next, now: now))"
     }
 
     private func waitText(until end: Date, now: Date) -> String {

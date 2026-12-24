@@ -9,6 +9,7 @@ struct DesktopPanelView: View {
     /// The band along the top edge (right edge when horizontal) that holds the handle and flips the layout.
     private static let edgeThickness: CGFloat = 12
     private static let pillLength: CGFloat = 24
+    private static let rowHeight: CGFloat = 26
 
     @ObservedObject var viewModel: UsageViewModel
     @ObservedObject var alerts: AlertCenter
@@ -151,10 +152,7 @@ struct DesktopPanelView: View {
             Text("…").font(.caption).foregroundStyle(.secondary)
         } else {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
-                if index > 0 {
-                    Rectangle().fill(.white.opacity(0.15))
-                        .frame(width: horizontal ? 1 : (verticalWidth > 44 ? 54 : 26), height: horizontal ? 26 : 1)
-                }
+                if index > 0 { divider }
                 let lowFuelTime = viewModel.lowFuelTime(snapshot.provider, now: Date())
                 ProviderStripItem(snapshot: snapshot,
                                   accountName: viewModel.accountNames[snapshot.provider],
@@ -164,7 +162,27 @@ struct DesktopPanelView: View {
                                   lowFuelTime: lowFuelTime, resets: resets.state(for: snapshot),
                                   onUseReset: { useReset(snapshot) })
             }
+            if viewModel.refreshCounter.updated != nil {
+                if viewModel.visibleSnapshots.count > 1 { divider }
+                age
+            }
         }
+    }
+
+    private var divider: some View {
+        Rectangle().fill(.white.opacity(0.15))
+            .frame(width: horizontal ? 1 : (verticalWidth > 44 ? 54 : 26), height: horizontal ? Self.rowHeight : 1)
+    }
+
+    /// Fixed when horizontal, so the panel does not change size with the text.
+    private var age: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            Text(viewModel.refreshCounter.ageText(now: context.date) ?? "")
+                .font(.system(size: 9)).foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(width: horizontal ? 34 : nil, height: horizontal ? Self.rowHeight : nil)
+        .frame(maxWidth: horizontal ? nil : .infinity)
     }
 }
 

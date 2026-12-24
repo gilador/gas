@@ -69,7 +69,7 @@ Within each tier, if an earlier credential is malformed or locally expired, gas 
 ### Provider & HTTP client
 
 - `GeminiUsageProvider` mirrors `XAIUsageProvider`:
-  - `minimumInterval`: 4.5 minutes (`270s`), `manualMinimumInterval`: 4.5 minutes (`270s`), `fastMinimumInterval`: `nil`.
+  - `minimumInterval`: 4.5 minutes (`270s`), `manualMinimumInterval`: the shared 60 s (ADR 0028), `fastMinimumInterval`: `nil`.
   - Pre-flight local expiry check with 60 s margin; expired or 401 returns `.stale(reason: "Open agy to renew its sign-in", fix: .signIn)` (or `"Open Gemini CLI to renew its sign-in"` for Gemini CLI) so last-good values stay visible.
   - 403 returns `.error(message: "Gemini denied access")` with `failure: .http(403)`.
   - 429 honors `Retry-After` (seconds or HTTP-date), capped by `RateLimitBackoff`.

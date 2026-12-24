@@ -1,19 +1,21 @@
 import Foundation
 
 public enum UsageRefresher {
-    /// `retrying` names the providers whose launch retry is due: manual for them, automatic for the others.
+    /// Inside the shared wait a manual refresh fetches nothing, unless `asking` names a provider the user just acted on.
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
                                now: Date = Date(), manual: Bool = false,
-                               urgent: Set<ProviderID> = [], retrying: Set<ProviderID> = []) async -> UsageBoard {
-        if manual {
-            for provider in providers { provider.prepareForManualRefresh() }
-        }
+                               urgent: Set<ProviderID> = [], asking: Set<ProviderID> = []) async -> UsageBoard {
+        let waiting = manual && manualWaitEnd(board, providers: providers, now: now) != nil
         let dueProviders = providers.filter { provider in
+            if waiting, asking.isEmpty { return false }
             if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
                 return accountChanged(provider, since: board)
             }
-            return nextRequestDate(board, provider: provider, now: now, manual: manual || retrying.contains(provider.id),
-                                   urgent: urgent) <= now
+            return nextRequestDate(board, provider: provider, now: now, manual: manual, urgent: urgent) <= now
+        }
+        // Clearing a remembered Keychain denial can bring its prompt back, so only for a provider the user asked for.
+        for provider in dueProviders where manual && (!waiting || asking.contains(provider.id)) {
+            provider.prepareForManualRefresh()
         }
 
         let fetched = await withTaskGroup(of: FetchOutcome.self, returning: [FetchOutcome].self) { group in
@@ -83,18 +85,17 @@ public enum UsageRefresher {
     public static func nextRefreshDate(_ board: UsageBoard, providers: [any UsageProvider],
                                        now: Date = Date(), manual: Bool = false,
                                        urgent: Set<ProviderID> = []) -> Date? {
-        providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual, urgent: urgent) }.min()
+        let soonest = providers.map { nextRequestDate(board, provider: $0, now: now, manual: manual, urgent: urgent) }.min()
+        guard manual, let soonest, let end = manualWaitEnd(board, providers: providers, now: now) else { return soonest }
+        return max(soonest, end)
     }
 
-    /// A start refreshes at once as a manual refresh; this is when to do it again for each provider still inside that floor.
-    public static func launchRetries(_ board: UsageBoard, providers: [any UsageProvider], now: Date = Date()) -> [ProviderID: Date] {
-        var retries: [ProviderID: Date] = [:]
-        for provider in providers {
-            let next = nextRequestDate(board, provider: provider, now: now, manual: true)
-            // A longer wait is a rate limit, which the regular ticks handle.
-            if next > now, next <= now.addingTimeInterval(provider.manualMinimumInterval) { retries[provider.id] = next }
-        }
-        return retries
+    /// When the wait between two manual refreshes ends, counted from the latest request of any provider; nil when it is over.
+    public static func manualWaitEnd(_ board: UsageBoard, providers: [any UsageProvider], now: Date = Date()) -> Date? {
+        providers.compactMap { provider in
+            // A clock set back leaves a request in the future.
+            board.lastRequest(for: provider.id).flatMap { $0 > now ? nil : $0.addingTimeInterval(provider.manualMinimumInterval) }
+        }.max().flatMap { $0 > now ? $0 : nil }
     }
 
     private static func accountChanged(_ provider: any UsageProvider, since board: UsageBoard) -> Bool {

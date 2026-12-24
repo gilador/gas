@@ -285,6 +285,11 @@
         "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
         "icon" : "fixes",
         "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
       }
     ],
     "revision" : 7,

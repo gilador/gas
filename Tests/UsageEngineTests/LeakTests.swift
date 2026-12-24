@@ -113,6 +113,7 @@ final class EngineLeakTests: XCTestCase {
             $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
         }
         await harness.start()
+        await harness.advance(60)
         await harness.send(.refresh)
         await harness.send(.setup(provider: .gemini, action: .tryAgain))
         await harness.send(.signIn(provider: .gemini))
@@ -146,6 +147,7 @@ final class EngineLeakTests: XCTestCase {
             $0.set(SettingKey.providerEnabled(.xai), .bool(true))
         }
         await harness.start()
+        await harness.advance(60)
         await harness.send(.refresh)
         await harness.send(.setup(provider: .xai, action: .tryAgain))
         await harness.send(.signIn(provider: .xai))

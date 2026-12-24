@@ -54,8 +54,6 @@ struct ProviderStripItem: View {
             }
             .help(helpText)
             resetBadge
-            age
-                .help(helpText)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 6)
@@ -69,9 +67,8 @@ struct ProviderStripItem: View {
                     if let shortAccount {
                         accountLabel(shortAccount)
                     }
-                    age
                 }
-                .frame(width: shortAccount == nil ? 34 : 40)
+                .frame(width: shortAccount == nil ? 24 : 40)
                 if minimized {
                     minimizedNumber
                         .fixedSize()
@@ -152,14 +149,6 @@ struct ProviderStripItem: View {
 
     private func limitPercent(_ limit: UsageLimit?) -> String {
         limit.map { "\(mode.percent(for: $0))%" } ?? "—"
-    }
-
-    private var age: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            Text(RelativeAge.compact(from: snapshot.fetchedAt, now: context.date))
-                .font(.system(size: 9)).foregroundStyle(.secondary)
-                .lineLimit(1).minimumScaleFactor(0.7)
-        }
     }
 
     private func usageHelp(_ limit: UsageLimit) -> String {

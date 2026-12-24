@@ -74,7 +74,7 @@ public enum StateBuilder {
 
     public static func build(_ input: StateInput) -> StateMessage {
         let settings = input.settings
-        let visible = input.board.snapshots.filter { settings.providers.contains($0.provider) && settings.isEnabled($0.provider) }
+        let visible = visible(input)
         let providers = visible.map { provider($0, input: input) }
         let enabled = settings.enabledProviders
         let setup = input.setup.map { SetupRows.block($0, settings: settings, platform: input.platform,
@@ -90,7 +90,7 @@ public enum StateBuilder {
                 AvailableProvider(id: id.rawValue, name: settingsName(id), enabled: settings.isEnabled(id),
                                   canDisable: !(enabled == [id]), helpText: providerHelp(id, platform: input.platform))
             },
-            footerText: footer(input: input, visible: visible),
+            footerText: counter(input).footerText(now: input.now),
             tray: tray(input: input, visible: visible, dot: update.dot || whatsNew.unseen),
             settings: settings.values,
             refresh: RefreshState(inFlight: input.inFlight,
@@ -158,7 +158,7 @@ public enum StateBuilder {
             enabled: true,
             status: status(snapshot.status, message: message),
             fetchedAt: snapshot.fetchedAt,
-            ageText: RelativeAge.compact(from: snapshot.fetchedAt, now: now),
+            ageText: counter(input).ageText(now: now) ?? "",
             dataFromText: snapshot.status == .ok ? nil : "Data from \(dataDate(snapshot.fetchedAt, input: input))",
             emptyText: snapshot.limits.isEmpty && message == nil ? "Waiting for first data…" : nil,
             placeholderLabels: snapshot.limits.isEmpty ? ["Session (5h)", "Weekly"] : [],
@@ -351,13 +351,14 @@ public enum StateBuilder {
         return lines.joined(separator: "\n")
     }
 
-    // MARK: footer, tray, refresh
+    // MARK: counter, tray, refresh
 
-    static func footer(input: StateInput, visible: [UsageSnapshot]) -> String? {
-        guard let updated = input.board.latestFetchedAt else { return nil }
-        let updatedText = "Updated \(RelativeAge.compact(from: updated, now: input.now))"
-        guard let next = visible.compactMap({ input.nextRefresh[$0.provider] }).min() else { return updatedText }
-        return "\(updatedText) · Next refresh \(RefreshCountdown.text(until: next, now: input.now))"
+    static func visible(_ input: StateInput) -> [UsageSnapshot] {
+        input.board.snapshots.filter { input.settings.providers.contains($0.provider) && input.settings.isEnabled($0.provider) }
+    }
+
+    static func counter(_ input: StateInput) -> RefreshCounter {
+        RefreshCounter(rows: visible(input), nextRefresh: { input.nextRefresh[$0] })
     }
 
     static func tray(input: StateInput, visible: [UsageSnapshot], dot: Bool) -> TrayState {

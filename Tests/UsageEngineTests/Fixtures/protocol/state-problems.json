@@ -41,7 +41,7 @@
   },
   "providers" : [
     {
-      "ageText" : "30s ago",
+      "ageText" : "now",
       "dataFromText" : "Data from Dec 16, 11:59 AM",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:59:30Z",
@@ -153,7 +153,7 @@
       "weeklyLimitId" : "weekly_all"
     },
     {
-      "ageText" : "1h ago",
+      "ageText" : "now",
       "dataFromText" : "Data from Dec 16, 11:00 AM",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:00:00Z",
@@ -314,6 +314,11 @@
         "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
         "icon" : "fixes",
         "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
       }
     ],
     "revision" : 7,

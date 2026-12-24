@@ -64,7 +64,7 @@ How it was found: the CLI logs "billing: fetched credits config" with this body 
 - **Renewal-needed is a stale state, not `.needsSignIn`.** Today `UsageSnapshot.mergingLastGood` drops the last good limits for `.needsSignIn`, and `UsageRefresher` doesn't record those attempts as requests, so a rejected token would be retried on every tick. An expired token, or a 401 before local expiry (possibly revoked), keeps the last good values marked stale with "Open Grok CLI to renew its sign-in", and still counts as a request for the 5-minute interval. Either add that state or change the merge and request bookkeeping, with tests. `.needsSignIn` stays for "no Grok sign-in at all" (missing file), which leads to setup.
 - 403 is **not** treated as expiry: it can mean access denied or insufficient scope (RFC 6750). It becomes `.error("Grok denied access")`.
 - 429 becomes `.rateLimited` with Retry-After, and any other failure becomes `.error`, keeping the last good values.
-- A 4.5-minute minimum for timer and manual refreshes alike (one 5-minute refresh, with slack for timer drift): billing changes slowly, and the endpoint is undocumented. This is gas's own policy, not a server allowance.
+- A 4.5-minute minimum for timer and manual refreshes alike (one 5-minute refresh, with slack for timer drift): billing changes slowly, and the endpoint is undocumented. This is gas's own policy, not a server allowance. ADR 0028 later gave a manual refresh the shared 60 s wait.
 
 ### HTTP request
 

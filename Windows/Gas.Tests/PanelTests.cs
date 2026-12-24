@@ -237,7 +237,7 @@ public class PanelTests
             item.DoubleBars.Select(bar => bar.PercentText));
         Assert.Equal(["h", "w"], item.DoubleBars.Select(bar => bar.Letter));
         Assert.Null(item.StatusGlyph);
-        Assert.Equal(claude.AgeText, item.AgeText);
+        Assert.Equal("now", model.AgeText);
         Assert.Equal(1 - 0.9 * 0.05, model.ContentOpacity, 6);
     }
 
@@ -410,6 +410,25 @@ public class PanelTests
             if (horizontal && minimized) Assert.InRange(result.Length, 36, 44);
         }
     }
+    [Fact]
+    public void TheAgeIsShownOnceInEveryLayout()
+    {
+        foreach (var (horizontal, extended, minimized) in AllLayouts)
+        {
+            var state = WithSettings(State("state-healthy.json"), (SettingKeys.PanelHorizontal, horizontal), (SettingKeys.PanelExtended, extended),
+                (SettingKeys.PanelMinimized, minimized));
+            var ages = TrayTests.RunOnSta(() =>
+            {
+                var view = new PanelView();
+                view.Show(PanelModel.Build(state, ThemePalette.Dark));
+                view.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                view.Arrange(new Rect(view.DesiredSize));
+                return Descendants(view).OfType<System.Windows.Controls.TextBlock>().Count(text => text.Text == "now");
+            });
+            Assert.Equal(1, ages);
+        }
+    }
+
     [Fact]
     public void TheTimeLeftShrinksToFitTheMinimizedPanel()
     {

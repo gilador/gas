@@ -213,11 +213,11 @@ final class GeminiUsageProviderTests: XCTestCase {
         XCTAssertNil(provider(.failure(GeminiAuthError.notFound), client: SpyHTTPClient()).credentialFingerprint())
     }
 
-    func testIntervalsHoldFiveMinutesForEveryRefresh() {
+    func testIntervalsAreTheSharedOnes() {
         let gemini = provider(.success(auth()), client: SpyHTTPClient())
         XCTAssertEqual(gemini.id, .gemini)
         XCTAssertEqual(gemini.minimumInterval, 270)
-        XCTAssertEqual(gemini.manualMinimumInterval, 270)
+        XCTAssertEqual(gemini.manualMinimumInterval, 60)
         XCTAssertNil(gemini.fastMinimumInterval)
     }
 

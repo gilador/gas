@@ -12,7 +12,7 @@ gas already watches network paths, but a reconnect uses the normal refresh path.
 - A URL loading failure with `URLError.notConnectedToInternet` does not count as a sent request. No usage request could leave the machine. Other transport errors remain conservatively counted, including timeouts and lost connections. A response received before a failed retry still counts, and its rate-limit wait is preserved.
 - A reconnect waits for an active refresh to finish, then retries providers as soon as their existing automatic request floors and rate-limit deadlines allow. Losing connectivity cancels pending recovery waits. Duplicate connected path updates do not start another recovery.
 - Refresh eligibility and recovery scheduling use the same UsageCore policy. A reconnect never clears request timestamps or rate-limit waits. Last good limits stay visible after a failed fetch.
-- The manual refresh button becomes available when any enabled provider is eligible, using that provider's manual interval and rate-limit deadline.
+- The manual refresh button never waits for the longest rate limit. It becomes available when the shared 60 s wait is over and at least one enabled provider is not rate-limited ([ADR 0028](0028-all-providers-refresh-together.md)).
 
 ## Consequences
 

@@ -26,7 +26,7 @@ public protocol UsageProvider: Sendable {
     var id: ProviderID { get }
     /// Seconds that must pass between two requests to this provider, whatever the app's refresh tick is.
     var minimumInterval: TimeInterval { get }
-    /// Debounce for manual (user-triggered) refreshes.
+    /// Debounce for manual (user-triggered) refreshes; the latest request of any provider starts it for all of them.
     var manualMinimumInterval: TimeInterval { get }
     /// The floor while a limit is close to empty; nil when the provider is never sampled faster.
     var fastMinimumInterval: TimeInterval? { get }

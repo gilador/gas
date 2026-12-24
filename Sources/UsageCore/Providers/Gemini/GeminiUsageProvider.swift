@@ -2,7 +2,6 @@ import Foundation
 
 public struct GeminiUsageProvider: UsageProvider {
     public let id: ProviderID = .gemini
-    public let manualMinimumInterval: TimeInterval = 5 * 60 - 30
     public let fastMinimumInterval: TimeInterval? = nil
 
     static let renewReason = "Open Gemini CLI to renew its sign-in"

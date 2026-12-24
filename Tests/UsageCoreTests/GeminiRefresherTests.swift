@@ -93,7 +93,7 @@ final class GeminiRefresherTests: XCTestCase {
         XCTAssertEqual(rejected.lastRequest(for: .gemini), rejectedAt)
 
         _ = await UsageRefresher.refresh(rejected, providers: [gemini], now: rejectedAt.addingTimeInterval(120))
-        _ = await UsageRefresher.refresh(rejected, providers: [gemini], now: rejectedAt.addingTimeInterval(120), manual: true)
+        _ = await UsageRefresher.refresh(rejected, providers: [gemini], now: rejectedAt.addingTimeInterval(30), manual: true)
         XCTAssertEqual(client.authorizations.count, 2)
     }
 
@@ -127,38 +127,73 @@ final class GeminiRefresherTests: XCTestCase {
         XCTAssertEqual(client.authorizations.count, 1)
     }
 
-    func testKeychainDenialIsRememberedAcrossAutoRefreshesAndRetriedOnManualRefresh() async {
-        final class Counter: @unchecked Sendable {
-            private let lock = NSLock()
-            private var value = 0
-            var count: Int { lock.lock(); defer { lock.unlock() }; return value }
-            func increment() { lock.lock(); value += 1; lock.unlock() }
-        }
-        let counter = Counter()
+    private final class Counter: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = 0
+        var count: Int { lock.lock(); defer { lock.unlock() }; return value }
+        func increment() { lock.lock(); value += 1; lock.unlock() }
+    }
+
+    private func deniedByTheKeychain(_ probes: Counter) -> GeminiUsageProvider {
         let reader = FileGeminiAuthReader(fileURL: dir.appendingPathComponent("missing.json"),
                                           retryDelay: 0,
                                           keychainRunner: { _, _ in
-            counter.increment()
+            probes.increment()
             return (128, Data())
         })
-        let gemini = GeminiUsageProvider(authReader: reader, httpClient: SpyHTTPClient(), projectID: nil)
+        return GeminiUsageProvider(authReader: reader, httpClient: SpyHTTPClient(), projectID: nil)
+    }
+
+    func testKeychainDenialIsRememberedAcrossAutoRefreshesAndRetriedOnManualRefresh() async {
+        let probes = Counter()
+        let gemini = deniedByTheKeychain(probes)
         let start = Date()
 
         let first = await UsageRefresher.refresh(UsageBoard(), providers: [gemini], now: start)
         XCTAssertEqual(first.snapshot(for: .gemini)?.status, .keychainDenied)
-        XCTAssertEqual(counter.count, 1)
+        XCTAssertEqual(probes.count, 1)
 
         let second = await UsageRefresher.refresh(first, providers: [gemini], now: start.addingTimeInterval(300))
         XCTAssertEqual(second.snapshot(for: .gemini)?.status, .keychainDenied)
-        XCTAssertEqual(counter.count, 1)
-
-        let retried = await UsageRefresher.refresh(second, providers: [gemini], now: start.addingTimeInterval(450), retrying: [.gemini])
-        XCTAssertEqual(retried.snapshot(for: .gemini)?.status, .keychainDenied)
-        XCTAssertEqual(counter.count, 1)
+        XCTAssertEqual(probes.count, 1)
 
         let manual = await UsageRefresher.refresh(second, providers: [gemini], now: start.addingTimeInterval(600), manual: true)
         XCTAssertEqual(manual.snapshot(for: .gemini)?.status, .keychainDenied)
-        XCTAssertEqual(counter.count, 2)
+        XCTAssertEqual(probes.count, 2)
+    }
+
+    func testAManualRefreshInsideTheSharedWaitDoesNotBringTheKeychainPromptBack() async {
+        for asking: Set<ProviderID> in [[], [.xai]] {
+            let probes = Counter()
+            let gemini = deniedByTheKeychain(probes)
+            let others = [ProviderID.claude, .xai].map {
+                CountingUsageProvider(id: $0, result: .success(UsageSnapshot(provider: $0, fetchedAt: Date(), limits: [], status: .ok)),
+                                      minimumInterval: 270)
+            }
+            let providers: [any UsageProvider] = [others[0], others[1], gemini]
+            let start = Date()
+            let first = await UsageRefresher.refresh(UsageBoard(), providers: [others[0], gemini], now: start)
+            XCTAssertEqual(probes.count, 1)
+
+            let held = await UsageRefresher.refresh(first, providers: providers, now: start.addingTimeInterval(20),
+                                                    manual: true, asking: asking)
+            _ = await UsageRefresher.refresh(held, providers: providers, now: start.addingTimeInterval(300))
+            XCTAssertEqual(probes.count, 1)
+        }
+    }
+
+    func testActingOnADeniedProviderInsideTheSharedWaitAsksTheKeychainAgain() async {
+        let probes = Counter()
+        let gemini = deniedByTheKeychain(probes)
+        var board = UsageBoard()
+        let start = Date()
+        board.markRequested(.claude, at: start)
+        let claude = CountingUsageProvider(id: .claude, result: .failure(URLError(.unknown)))
+        let first = await UsageRefresher.refresh(board, providers: [gemini], now: start)
+        _ = await UsageRefresher.refresh(first, providers: [claude, gemini], now: start.addingTimeInterval(20),
+                                         manual: true, asking: [.gemini])
+        XCTAssertEqual(probes.count, 2)
+        XCTAssertEqual(claude.calls, 0)
     }
 }
 #endif

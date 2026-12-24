@@ -313,7 +313,7 @@ struct PreferencesView: View {
     private func changed(_ provider: ProviderID, to enabled: Bool) {
         ProviderSettings.setEnabled(enabled, for: provider)
         if enabled {
-            Task { await viewModel.refresh(manual: true) }
+            Task { await viewModel.refreshAfterCurrent(asking: [provider]) }
         } else {
             onProviderOff(provider)
         }
