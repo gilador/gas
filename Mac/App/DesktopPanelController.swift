@@ -125,6 +125,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: PreferencesView(viewModel: viewModel,
                                                                        onSetup: { [weak self] in self?.openSetup() },
+                                                                       onProviderOff: { [weak self] in self?.setupModel?.turnedOff($0) },
                                                                        onWhatsNew: { [weak self] in self?.openWhatsNew() },
                                                                        aboutRequest: aboutRequest))
             hosting.sizingOptions = [.minSize]
@@ -156,7 +157,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             window.title = "Set up providers"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
-            window.setContentSize(NSSize(width: 500, height: SetupView.height(rows: SetupView.shownProviders().count)))
+            window.setContentSize(NSSize(width: 500, height: SetupView.height))
             window.center()
             setupCloseObserver = NotificationCenter.default.addObserver(
                 forName: NSWindow.willCloseNotification, object: window, queue: .main) { [weak self, weak setupModel] _ in
@@ -167,7 +168,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             }
             setupWindow = window
         }
-        setupWindow?.setContentSize(NSSize(width: 500, height: SetupView.height(rows: SetupView.shownProviders().count)))
+        setupWindow?.setContentSize(NSSize(width: 500, height: SetupView.height))
         setupWindow?.makeKeyAndOrderFront(nil)
         setupWindow?.orderFrontRegardless()
         Task { await setupModel.inspect() }

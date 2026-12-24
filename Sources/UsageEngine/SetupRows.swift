@@ -29,9 +29,7 @@ public enum SetupRows {
     public static func block(_ setup: SetupInput, settings: SettingsStore, platform: EnginePlatform,
                              now: Date, calendar: Calendar) -> SetupBlock {
         let enabled = settings.enabledProviders
-        // As in the Mac's SetupView, a provider that is off by default has a row only while it is on.
-        let shown = settings.providers.filter { $0.isEnabledByDefault || settings.isEnabled($0) }
-        let rows = shown.map { provider in
+        let rows = settings.providers.map { provider in
             row(provider, state: setup.rows[provider], setup: setup, enabled: settings.isEnabled(provider),
                 canDisable: enabled != [provider], platform: platform, now: now, calendar: calendar)
         }
@@ -53,7 +51,7 @@ public enum SetupRows {
         let page = setup.installPages[provider]
         let busy = isBusy(state)
         var buttons = actions(state, canInstall: canInstall, hasPage: page != nil)
-        if state != .ready && state != .turnedOff && !busy && canDisable {
+        if state != .ready && state != .turnedOff && !busy && enabled && canDisable {
             buttons.append(SetupButton(id: SetupAction.dontUse.rawValue, label: "Don't use", style: .link))
         }
         let offersPage = buttons.contains { $0.id == openInstallPage }

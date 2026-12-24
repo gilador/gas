@@ -260,6 +260,11 @@ final class UsageViewModel: ObservableObject {
             }
         }
         // A refresh that began during the wait may not be a manual one for this provider.
+        await refreshAfterCurrent()
+    }
+
+    /// A refresh already under way can have started before the provider was turned on.
+    func refreshAfterCurrent() async {
         while let inFlight { await inFlight.value }
         await refresh(manual: true)
     }

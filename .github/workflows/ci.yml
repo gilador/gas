@@ -2,8 +2,18 @@ name: ci
 
 on:
   pull_request:
+    paths-ignore:
+      - site/**
+      - docs/**
+      - README.md
+      - .github/workflows/**
   push:
     branches: [main]
+    paths-ignore:
+      - site/**
+      - docs/**
+      - README.md
+      - .github/workflows/**
   workflow_dispatch:
 
 concurrency:

@@ -1,4 +1,4 @@
-# 0024. Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI
+# 0027. Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI
 
 - **Status:** Accepted
 - **Date:** 2026-12-08
@@ -24,10 +24,12 @@ gas reads Gemini usage over HTTPS with the Antigravity or Gemini CLI OAuth acces
 - **Hardened HTTP client.** Requests use a dedicated `GeminiHTTPClient` session: ephemeral, no redirects, no cache/cookies/credential storage, 256 KB body cap, normal TLS validation, and a POST-only allowlist restricted to `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`, `daily-cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota`, `daily-cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`, `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuotaSummary`, `cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota`, and `cloudcode-pa.googleapis.com/v1internal:loadCodeAssist`.
 - **Antigravity client identity (deliberate tradeoff).** Empirical testing against `daily-cloudcode-pa.googleapis.com` shows that an honest `gas/1.0` User-Agent is rejected with HTTP 403 on `retrieveUserQuotaSummary` and causes `loadCodeAssist` to omit `cloudaicompanionProject`, while an unversioned `antigravity` / `antigravity/cli` User-Agent returns 200 but omits the `Gemini Models` quota group. gas therefore sends the minimal accepted User-Agent `antigravity/cli/<version> (gas)` (dropping internal build/CL metadata while identifying `(gas)` in the comment) together with `ideType: ANTIGRAVITY` and `X-Aicode-Account-Track` (`consumer` / `business`). `GeminiUsageProvider.antigravityClientVersion` is bumped in code whenever Google raises the minimum accepted Antigravity CLI version, mirroring how `ClaudeUsageProvider.userAgent` is maintained.
 - **Windows reads files only.** On Windows the same token files are read under `%USERPROFILE%\.gemini` through `SignInFileWindows`, with no Keychain step and never Windows Credential Manager. The HTTP client keeps every rule above; a data delegate enforces the size cap and refuses redirects, because FoundationNetworking cannot stream. Where `agy` and Gemini CLI store sign-in on Windows is not yet verified on a PC. Google's docs say `agy` keeps its sign-in in the system keyring (Apple Keychain, or Windows Credential Manager), and gas on Windows reads token files only.
-- **Opt-in provider.** Gemini is off by default and enabled in Settings → Providers, whose help text states gas reads Antigravity (`agy`) or Gemini CLI sign-in.
+- **Shown when its tool is installed.** Gemini follows ADR 0024 like every other provider: the setup window always lists it, and a flag the user has not chosen turns on when `agy` or `gemini` is found. Before that it is off, as Grok is. The help text in Settings → Providers states gas reads Antigravity (`agy`) or Gemini CLI sign-in.
 
 ## Consequences
 
+- Because Gemini can turn on by itself, macOS may ask for Keychain access when `agy` or Gemini CLI is installed but no token file exists. A denial is remembered until the user retries.
+- Looking for a missing Gemini tool takes two lookups at launch, for `agy` and then `gemini`, where the other tools take one.
 - Routine polling runs no CLI runtime, extensions, or MCP servers, and touches the Keychain only when no token file exists and access has not been denied.
 - Google OAuth access tokens expire after ~1 hour unless `agy` or Gemini CLI renews them, so users who have not run the CLI recently will see stale data until they open it or click Sign in.
 - API-key and Vertex AI auth modes have no Code Assist quota buckets and are reported as unsupported rather than returning fabricated numbers.

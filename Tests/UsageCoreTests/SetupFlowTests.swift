@@ -18,11 +18,23 @@ final class SetupFlowTests: XCTestCase {
         var refreshCalls = 0
         var sleepCalls = 0
         var onSleep: (() -> Void)?
+        var onLocate: (() async -> Void)?
+        var onInstall: (() async -> Void)?
+        var turnedOn: [ProviderID] = []
+        var callsBeforeTurnOn: Int?
         let login = Login()
 
-        func locate(_ tool: CLITool) async -> URL? { path }
+        func locate(_ tool: CLITool) async -> URL? {
+            await onLocate?()
+            return path
+        }
+        func turnOn(_ provider: ProviderID) async {
+            turnedOn.append(provider)
+            callsBeforeTurnOn = loginCalls + refreshCalls
+        }
         func install(_ tool: CLITool) async -> ProcessOutput {
             installCalls += 1
+            await onInstall?()
             if installResult.exitCode == 0 { path = URL(fileURLWithPath: "/opt/test/claude") }
             return installResult
         }
@@ -130,5 +142,89 @@ final class SetupFlowTests: XCTestCase {
         await flow.tryAgain()
         XCTAssertEqual(flow.state, .ready)
         XCTAssertEqual(runner.loginCalls, 2)
+    }
+
+    func testAnOffProviderSaysWhetherItsCLIIsInstalled() async {
+        let runner = FakeRunner()
+        let flow = SetupFlow(tool: .claude, runner: runner)
+        await flow.inspect(enabled: false, fetchStatus: nil)
+        XCTAssertEqual(flow.state, .turnedOff)
+        XCTAssertEqual(runner.checks.count, 1)
+        runner.path = nil
+        await flow.inspect(enabled: false, fetchStatus: .ok)
+        XCTAssertEqual(flow.state, .cliMissing)
+        XCTAssertEqual(runner.turnedOn, [])
+    }
+
+    func testTurningOffEndsAsAnInspectionWould() async {
+        let runner = FakeRunner()
+        let flow = SetupFlow(tool: .claude, runner: runner)
+        await flow.turnOff()
+        XCTAssertEqual(flow.state, .turnedOff)
+        runner.path = nil
+        await flow.turnOff()
+        XCTAssertEqual(flow.state, .cliMissing)
+    }
+
+    func testTurningOffDuringAnInstallStopsItAndDoesNotTurnTheProviderOn() async {
+        let runner = FakeRunner()
+        runner.path = nil
+        let flow = SetupFlow(tool: .claude, runner: runner)
+        runner.onInstall = { await flow.turnOff() }
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .cliMissing)
+        XCTAssertEqual(runner.turnedOn, [])
+        XCTAssertEqual(runner.refreshCalls, 0)
+    }
+
+    func testANewInspectionWinsOverTurningOff() async {
+        let runner = FakeRunner()
+        let flow = SetupFlow(tool: .claude, runner: runner)
+        runner.onLocate = {
+            runner.onLocate = nil
+            await flow.inspect(enabled: true, fetchStatus: .ok)
+        }
+        await flow.turnOff()
+        XCTAssertEqual(flow.state, .ready)
+    }
+
+    func testSettingUpTurnsTheProviderOnBeforeTheSignIn() async {
+        let runner = FakeRunner()
+        runner.path = nil
+        runner.checks = [.loggedOut, .loggedIn]
+        let flow = SetupFlow(tool: .grok, runner: runner)
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .ready)
+        XCTAssertEqual(runner.turnedOn, [.xai])
+        XCTAssertEqual(runner.callsBeforeTurnOn, 0)
+    }
+
+    func testSettingUpAnInstalledToolTurnsItOnToo() async {
+        let runner = FakeRunner()
+        await SetupFlow(tool: .codex, runner: runner).setUp()
+        XCTAssertEqual(runner.installCalls, 0)
+        XCTAssertEqual(runner.turnedOn, [.openai])
+    }
+
+    func testAFailedInstallDoesNotTurnTheProviderOn() async {
+        let runner = FakeRunner()
+        runner.path = nil
+        runner.installResult = ProcessOutput(exitCode: 1, output: "network failed")
+        await SetupFlow(tool: .grok, runner: runner).setUp()
+        XCTAssertEqual(runner.turnedOn, [])
+    }
+
+    func testTryAgainTurnsTheProviderOnOnlyWhenTheCLIIsFound() async {
+        let runner = FakeRunner()
+        runner.path = nil
+        let flow = SetupFlow(tool: .grok, runner: runner)
+        await flow.tryAgain()
+        XCTAssertEqual(flow.state, .cliMissing)
+        XCTAssertEqual(runner.turnedOn, [])
+        runner.path = URL(fileURLWithPath: "/opt/test/grok")
+        await flow.tryAgain()
+        XCTAssertEqual(flow.state, .ready)
+        XCTAssertEqual(runner.turnedOn, [.xai])
+        XCTAssertEqual(runner.callsBeforeTurnOn, 0)
     }
 }

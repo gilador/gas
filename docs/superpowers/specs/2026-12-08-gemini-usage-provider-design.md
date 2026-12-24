@@ -79,7 +79,7 @@ Within each tier, if an earlier credential is malformed or locally expired, gas 
 
 ### UI & Setup
 
-- `ProviderID.gemini` added to `displayOrder` after `.xai`, **off by default** (`isEnabledByDefault == false`), enabled in Settings → Providers.
+- `ProviderID.gemini` added to `displayOrder` after `.xai`, **off by default** (`isEnabledByDefault == false`) until `agy` or `gemini` is found or the user turns it on (ADR 0024). The setup window always lists it.
 - `ProviderIcon` renders the vector `GeminiIcon` asset (`gemini.svg`) optically balanced with `OpenAIIcon` and `ClaudeIcon`.
 - `CLITool.gemini` prefers `agy` and falls back to `gemini`. When neither is there, Set up installs Antigravity CLI on the user's click with Google's official installer (`https://antigravity.google/cli/install.sh`), as for the other tools; Gemini CLI is never installed. Sign-in opens Terminal with `agy login`, or with `gemini` when that is the tool found. Login status comes from `FileGeminiAuthReader` without executing the CLI.
 - Floating panel clips bar fills and the weekly tick to the outer `Capsule()`, draws only the binding fill on Gemini's compact strip to match Codex's clean track, and shows all buckets in the dropdown menu.
@@ -88,7 +88,7 @@ Within each tier, if an earlier credential is malformed or locally expired, gas 
 
 Gemini is in the Windows app too (ADR 0017), through the Swift engine (ADR 0011). The engine does the work; the C# UI only shows what the engine sends.
 
-- **Offered, off by default.** `EnginePlatform.providers` includes `.gemini`, so `availableProviders`, `providerEnabled.gemini`, `setProviderEnabled`, `setup` and `signIn` all accept it, exactly as for xAI. Settings help text: "Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\.gemini to show your Gemini usage."
+- **Offered; on when its tool is installed (ADR 0024).** `EnginePlatform.providers` includes `.gemini`, so `availableProviders`, `providerEnabled.gemini`, `setProviderEnabled`, `setup` and `signIn` all accept it, exactly as for xAI. Settings help text: "Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\.gemini to show your Gemini usage."
 - **Network.** `GeminiHTTPClient` runs on Windows with the same allowlist, POST only, ephemeral session and 256 KB cap. FoundationNetworking has no streaming `bytes(for:)`, so the shared `BoundedReceiver` (also used by `GrokHTTPClient`) refuses redirects and cancels a body that passes the cap while it arrives.
 - **Credentials.** File-based only, read-only, through `SignInFileWindows` (a plain file owned by the user that only the user, SYSTEM and Administrators can open). The paths are the Mac ones under `%USERPROFILE%`: `.gemini\antigravity-cli\antigravity-oauth-token` (or `%ANTIGRAVITY_APP_DATA_DIR%`), then `.gemini\oauth_creds.json` (respecting `GEMINI_CLI_HOME`), with `google_accounts.json` and `settings.json` next to it. There is no Keychain step and gas never reads Windows Credential Manager. `google_accounts.json` and `settings.json` pass the same private-file check; when they do not, gas only loses the fallback account identity and the API-key hint.
 - **Unverified.** Where `agy` and Gemini CLI really keep their sign-in on Windows has not been checked on a PC. Google's docs say `agy` uses Windows Credential Manager; if it writes no token file as well, Gemini shows "Not logged in" on Windows until this is revisited.

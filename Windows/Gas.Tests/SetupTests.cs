@@ -25,7 +25,7 @@ public class SetupTests
         Assert.False(setup.Busy);
         Assert.True(setup.NeedsAttention);
         Assert.Equal(1, setup.OpenRequest);
-        Assert.Equal(["claude", "openai"], setup.Rows.Select(row => row.Provider));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], setup.Rows.Select(row => row.Provider));
 
         var claude = setup.Rows[0];
         Assert.Equal("installFailed", claude.Kind);
@@ -42,6 +42,16 @@ public class SetupTests
         Assert.Null(openai.InstallPageUrl);
         Assert.Equal("Sign in", openai.Buttons[0].Label);
 
+        var xai = setup.Rows[2];
+        Assert.Equal("cliMissing", xai.Kind);
+        Assert.False(xai.NeedsAttention);
+        Assert.Equal(["setUp"], xai.Buttons.Select(button => button.Id));
+
+        var gemini = setup.Rows[3];
+        Assert.Equal("cliMissing", gemini.Kind);
+        Assert.False(gemini.NeedsAttention);
+        Assert.Equal(["setUp"], gemini.Buttons.Select(button => button.Id));
+
         Assert.True(state.FirstRun!.Ready);
         Assert.True(state.FirstRun.OpenSetup);
         Assert.False(state.Settings[SettingKeys.SetupShown].GetBoolean());
@@ -51,7 +61,7 @@ public class SetupTests
     public void GrokSetupRowDecodes()
     {
         var setup = Fixture("state-grok.json").Setup!;
-        Assert.Equal(["claude", "openai", "xai"], setup.Rows.Select(row => row.Provider));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], setup.Rows.Select(row => row.Provider));
         var xai = setup.Rows[2];
         Assert.Equal("cliMissing", xai.Kind);
         Assert.Equal("xAI", xai.Title);
@@ -59,7 +69,6 @@ public class SetupTests
         Assert.Equal(["setUp", "dontUse"], xai.Buttons.Select(button => button.Id));
         Assert.DoesNotContain("Terminal", xai.StatusText);
         Assert.IsType<SetupButtonAction.Send>(SetupButtons.For(xai, "setUp"));
-        Assert.DoesNotContain(Fixture("state-healthy.json").Setup?.Rows ?? [], row => row.Provider == "xai");
     }
 
     [Fact]
@@ -97,6 +106,10 @@ public class SetupTests
         Assert.True(openai.Busy);
         Assert.Equal("installing", openai.Kind);
         Assert.Equal("Installing…", openai.StatusText);
+        var xai = setup.Rows[2];
+        Assert.Equal("muted", xai.Tone);
+        Assert.Equal(["use"], xai.Buttons.Select(button => button.Id));
+        Assert.Equal("turnedOff", setup.Rows[3].Kind);
     }
 
     [Fact]

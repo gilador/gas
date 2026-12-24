@@ -277,9 +277,14 @@
     ],
     "items" : [
       {
-        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
         "icon" : "gemini",
         "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
       }
     ],
     "revision" : 7,

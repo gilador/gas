@@ -40,7 +40,8 @@ public enum WhatsNewNotes {
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
             WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
-                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.")
+                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
+            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.")
         ],
         history: [
             .init(version: "1.0.43", items: [

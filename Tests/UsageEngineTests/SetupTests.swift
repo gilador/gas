@@ -108,20 +108,239 @@ final class SetupEngineTests: XCTestCase {
         harness.sink.lastState?.setup?.rows.first { $0.provider == provider.rawValue }
     }
 
+    private func storedFlags(_ harness: EngineHarness) -> [ProviderID: Bool] {
+        SettingsStore(fileURL: harness.folder.appendingPathComponent("settings.json"), providers: ProviderID.displayOrder)
+            .storedProviderFlags
+    }
+
+    private func allProviders(_ clock: TestClock, ok: Set<ProviderID>) -> [ScriptedProvider] {
+        ProviderID.displayOrder.map { provider($0, clock, status: ok.contains($0) ? .ok : .needsSignIn) }
+    }
+
+    func testAFreshInstallShowsOnlyTheInstalledToolAndOffersTheOthers() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude], loggedIn: [.claude], installable: [.claude, .codex, .grok])
+        let harness = EngineHarness(providers: allProviders(clock, ok: [.claude]), clock: clock, setupBackend: backend)
+        await harness.start()
+        let state = harness.sink.lastState
+        XCTAssertEqual(state?.providers.map(\.id), ["claude"])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
+        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["ready", "cliMissing", "cliMissing", "cliMissing"])
+        XCTAssertEqual(row(harness, .openai)?.buttons.map(\.id), ["setUp"])
+        XCTAssertEqual(row(harness, .xai)?.buttons.map(\.id), ["setUp"])
+        XCTAssertEqual(state?.setup?.needsAttention, false)
+        XCTAssertEqual(state?.firstRun, FirstRunState(ready: true, openSetup: false))
+    }
+
+    func testAFreshInstallWithoutAnyToolKeepsTheDefaultsAndAsksForTheSetupWindow() async {
+        let clock = TestClock()
+        let harness = EngineHarness(providers: allProviders(clock, ok: []), clock: clock, setupBackend: StubSetupBackend())
+        await harness.start()
+        let state = harness.sink.lastState
+        XCTAssertEqual(storedFlags(harness), [:])
+        XCTAssertEqual(state?.providers.map(\.id), ["claude", "openai"])
+        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "cliMissing", "cliMissing"])
+        XCTAssertEqual(state?.setup?.rows.map(\.needsAttention), [true, true, false, false])
+        XCTAssertEqual(state?.firstRun, FirstRunState(ready: true, openSetup: true))
+    }
+
+    func testAnInstalledGrokIsTurnedOnAndRead() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude, .grok], loggedIn: [.claude, .grok])
+        let providers = allProviders(clock, ok: [.claude, .xai])
+        let harness = EngineHarness(providers: providers, clock: clock, setupBackend: backend)
+        await harness.start()
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "xai"])
+        XCTAssertEqual(providers[2].fetches, 1)
+        XCTAssertEqual(row(harness, .xai)?.kind, "ready")
+        XCTAssertEqual(harness.sink.lastState?.firstRun?.openSetup, false)
+    }
+
+    func testAnInstalledGeminiToolIsTurnedOnAndRead() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude, .gemini], loggedIn: [.claude, .gemini])
+        let providers = allProviders(clock, ok: [.claude, .gemini])
+        let harness = EngineHarness(providers: providers, clock: clock, setupBackend: backend)
+        await harness.start()
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "gemini"])
+        XCTAssertEqual(providers[3].fetches, 1)
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: false, .gemini: true])
+        await harness.send(.setProviderEnabled(provider: .gemini, enabled: false))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "turnedOff")
+        XCTAssertEqual(row(harness, .gemini)?.statusText, "Not used")
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["use"])
+    }
+
+    func testALaterLaunchFollowsTheInstalledToolsOnlyForFlagsNobodyChose() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude, .codex, .grok], loggedIn: [.claude, .codex, .grok])
+        let harness = EngineHarness(providers: allProviders(clock, ok: [.claude, .openai, .xai]), clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.openai), .bool(false))
+        }
+        await harness.start()
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true, .gemini: false])
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "xai"])
+        XCTAssertFalse(backend.log.contains("locate codex"))
+    }
+
+    func testAProviderThatWorksStaysOnWhenItsCLIIsNotFound() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.codex])
+        let harness = EngineHarness(providers: allProviders(clock, ok: [.claude]), clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+        }
+        await harness.start()
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false, .gemini: false])
+    }
+
+    func testAStaleOrRateLimitedProviderStaysOnWhenItsCLIIsNotFound() async {
+        let clock = TestClock()
+        let statuses: [FetchStatus] = [.stale(reason: "offline", fix: .signIn),
+                                       .rateLimited(until: clock.now.addingTimeInterval(600), wait: 600)]
+        for status in statuses {
+            let harness = EngineHarness(providers: [provider(.claude, clock, status: status), provider(.openai, clock, status: .needsSignIn)],
+                                        clock: clock, setupBackend: StubSetupBackend(installed: [.grok])) {
+                $0.set(SettingKey.setupShown, .bool(true))
+            }
+            await harness.start()
+            XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true, .gemini: false], "\(status)")
+        }
+    }
+
+    /// One start of gas on the PC whose settings are in `folder`.
+    private func launch(_ folder: URL, installed: Set<CLITool>, ok: Set<ProviderID> = [],
+                        configure: (inout SettingsStore) -> Void = { _ in }) async -> EngineHarness {
+        let backend = StubSetupBackend(installed: installed, loggedIn: installed)
+        let harness = EngineHarness(providers: allProviders(TestClock(), ok: ok), folder: folder, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            configure(&$0)
+        }
+        await harness.start()
+        return harness
+    }
+
+    func testAToolInstalledAfterAnEarlierLaunchTurnsOnAtTheNextStart() async {
+        let folder = temporaryDirectory()
+        let first = await launch(folder, installed: [.claude], ok: [.claude])
+        XCTAssertEqual(storedFlags(first), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        let second = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false, .gemini: false])
+        XCTAssertEqual(second.sink.lastState?.providers.map(\.id), ["claude", "openai"])
+        XCTAssertEqual(second.sink.lastState?.providers.last?.status.kind, .ok)
+        XCTAssertEqual(row(second, .openai)?.kind, "ready")
+    }
+
+    func testARemovedToolTurnsOffAtTheNextStartOnceItNoLongerWorks() async {
+        let folder = temporaryDirectory()
+        _ = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
+        let working = await launch(folder, installed: [.claude], ok: [.claude, .openai])
+        XCTAssertEqual(storedFlags(working)[.openai], true)
+        let gone = await launch(folder, installed: [.claude], ok: [.claude])
+        XCTAssertEqual(storedFlags(gone), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        XCTAssertEqual(gone.sink.lastState?.providers.map(\.id), ["claude"])
+        XCTAssertFalse(gone.sink.lastState?.tray.tooltip.contains("OpenAI") ?? true)
+        XCTAssertEqual(row(gone, .openai)?.kind, "cliMissing")
+        XCTAssertEqual(row(gone, .openai)?.needsAttention, false)
+    }
+
+    func testTheUsersChoicesSurviveAStartInBothDirections() async {
+        let folder = temporaryDirectory()
+        let first = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
+        await first.send(.setup(provider: .openai, action: .dontUse))
+        await first.send(.setProviderEnabled(provider: .xai, enabled: true))
+        let second = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: false, .xai: true, .gemini: false])
+        await second.send(.setup(provider: .openai, action: .use))
+        await second.send(.setProviderEnabled(provider: .xai, enabled: false))
+        let third = await launch(folder, installed: [.claude, .grok], ok: [.claude])
+        XCTAssertEqual(storedFlags(third), [.claude: true, .openai: true, .xai: false, .gemini: false])
+    }
+
+    func testAToolSetUpInGasStaysOnWhenItIsRemovedLater() async {
+        let folder = temporaryDirectory()
+        let first = await launch(folder, installed: [.claude], ok: [.claude])
+        await first.send(.setup(provider: .openai, action: .setUp))
+        let second = await launch(folder, installed: [.claude], ok: [.claude])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false, .gemini: false])
+    }
+
+    func testAFlagFromAnOlderVersionIsTheUsersChoice() async throws {
+        let folder = temporaryDirectory()
+        try Data(#"{"setupShown":true,"providerEnabled.openai":true,"providerEnabled.xai":false}"#.utf8)
+            .write(to: folder.appendingPathComponent("settings.json"))
+        let harness = await launch(folder, installed: [.claude, .grok], ok: [.claude])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false, .gemini: false])
+    }
+
+    func testAStartThatWouldTurnEverythingOffChangesNothing() async {
+        let folder = temporaryDirectory()
+        _ = await launch(folder, installed: [.claude], ok: [.claude])
+        let nothing = await launch(folder, installed: [])
+        XCTAssertEqual(storedFlags(nothing), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        XCTAssertEqual(nothing.sink.lastState?.providers.map(\.id), ["claude"])
+        let later = await launch(folder, installed: [.codex], ok: [.openai])
+        XCTAssertEqual(storedFlags(later), [.claude: false, .openai: true, .xai: false, .gemini: false])
+    }
+
+    func testSettingUpTheFirstToolTurnsTheMissingOnesOff() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(loggedIn: [.grok], installable: [.claude, .codex, .grok], installs: [.grok])
+        let providers = allProviders(clock, ok: [.xai])
+        let harness = EngineHarness(providers: providers, clock: clock, setupBackend: backend)
+        await harness.start()
+        XCTAssertEqual(providers[2].fetches, 0)
+        await harness.send(.setup(provider: .xai, action: .setUp))
+        XCTAssertEqual(row(harness, .xai)?.kind, "ready")
+        XCTAssertGreaterThan(providers[2].fetches, 0)
+        XCTAssertEqual(storedFlags(harness), [.claude: false, .openai: false, .xai: true, .gemini: false])
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["xai"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "ready", "cliMissing"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.needsAttention, false)
+    }
+
+    func testAFailedInstallLeavesTheProviderOff() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude], loggedIn: [.claude], installable: [.grok],
+                                       installOutput: ProcessOutput(exitCode: 1, output: InstallText.failed))
+        let harness = EngineHarness(providers: allProviders(clock, ok: [.claude]), clock: clock, setupBackend: backend)
+        await harness.start()
+        await harness.send(.setup(provider: .xai, action: .setUp))
+        XCTAssertEqual(row(harness, .xai)?.kind, "installFailed")
+        XCTAssertEqual(row(harness, .xai)?.needsAttention, false)
+        XCTAssertEqual(storedFlags(harness)[.xai], false)
+    }
+
+    func testTurningAProviderOffInSettingsUpdatesItsRow() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude, .codex], loggedIn: [.claude, .codex])
+        let harness = EngineHarness(providers: allProviders(clock, ok: [.claude, .openai]), clock: clock, setupBackend: backend)
+        await harness.start()
+        XCTAssertEqual(row(harness, .openai)?.kind, "ready")
+        await harness.send(.setProviderEnabled(provider: .openai, enabled: false))
+        XCTAssertEqual(row(harness, .openai)?.kind, "turnedOff")
+        XCTAssertEqual(row(harness, .openai)?.buttons.map(\.id), ["use"])
+        await harness.send(.setProviderEnabled(provider: .claude, enabled: false))
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude"])
+        XCTAssertEqual(row(harness, .claude)?.kind, "ready")
+    }
+
     func testFirstRunInspectsAfterTheFirstRefreshAndAsksForTheSetupWindow() async {
         let clock = TestClock()
-        let backend = StubSetupBackend(installed: [.codex], loggedIn: [.codex])
+        let backend = StubSetupBackend(installed: [.claude, .codex], loggedIn: [.codex])
         let harness = EngineHarness(providers: [provider(.claude, clock, status: .needsSignIn), provider(.openai, clock)],
                                     clock: clock, setupBackend: backend)
         await harness.start()
         let state = harness.sink.lastState
         XCTAssertEqual(state?.firstRun, FirstRunState(ready: true, openSetup: true))
         XCTAssertEqual(state?.setup?.needsAttention, true)
-        XCTAssertEqual(row(harness, .claude)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .claude)?.kind, "notLoggedIn")
         XCTAssertEqual(row(harness, .claude)?.buttons.map(\.id), ["setUp", "dontUse"])
         XCTAssertEqual(row(harness, .openai)?.kind, "ready")
         XCTAssertEqual(row(harness, .openai)?.title, "OpenAI — ready")
-        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai"])
+        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
         XCTAssertEqual(harness.sink.states.first?.firstRun, FirstRunState(ready: false, openSetup: false))
 
         await harness.send(.setSetting(key: SettingKey.setupShown, value: .bool(true)))
@@ -139,11 +358,14 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.setup?.needsAttention, false)
     }
 
-    func testAfterTheFirstRunNothingIsInspectedUntilTheUIAsks() async {
+    func testOnceEveryProviderIsChosenNothingIsInspectedUntilTheUIAsks() async {
         let clock = TestClock()
         let backend = StubSetupBackend(installed: [.claude, .codex], loggedIn: [.claude, .codex])
         let harness = EngineHarness(providers: [provider(.claude, clock), provider(.openai, clock)], clock: clock,
-                                    setupBackend: backend) { $0.set(SettingKey.setupShown, .bool(true)) }
+                                    setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            for provider in ProviderID.displayOrder { $0.set(SettingKey.providerEnabled(provider), .bool(provider != .xai)) }
+        }
         await harness.start()
         XCTAssertTrue(backend.log.isEmpty)
         XCTAssertNil(harness.sink.lastState?.firstRun)
@@ -152,7 +374,7 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.setup?.busy, true)
 
         await harness.send(.setupInspect)
-        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["ready", "ready"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing", "cliMissing"])
         XCTAssertEqual(harness.sink.lastState?.setup?.busy, false)
     }
 
@@ -288,7 +510,7 @@ final class SetupEngineTests: XCTestCase {
 
     func testDontUseTurnsTheProviderOffAndUseTurnsItBackOn() async {
         let clock = TestClock()
-        let backend = StubSetupBackend(installed: [.codex], loggedIn: [.codex])
+        let backend = StubSetupBackend(installed: [.claude, .codex], loggedIn: [.codex])
         let openai = provider(.openai, clock)
         let harness = EngineHarness(providers: [provider(.claude, clock), openai], clock: clock, setupBackend: backend)
         await harness.start()
@@ -307,7 +529,20 @@ final class SetupEngineTests: XCTestCase {
 
         await harness.send(.setup(provider: .claude, action: .use))
         XCTAssertEqual(harness.sink.lastState?.settings[SettingKey.providerEnabled(.claude)], .bool(true))
-        XCTAssertEqual(row(harness, .claude)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .claude)?.kind, "notLoggedIn")
+    }
+
+    func testDontUseOnAMissingToolLeavesTheRowThatInstallsIt() async {
+        let clock = TestClock()
+        let harness = EngineHarness(providers: allProviders(clock, ok: []), clock: clock, setupBackend: StubSetupBackend())
+        await harness.start()
+        await harness.send(.setup(provider: .openai, action: .dontUse))
+        XCTAssertEqual(storedFlags(harness), [.openai: false])
+        XCTAssertEqual(row(harness, .openai)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .openai)?.buttons.map(\.id), ["setUp"])
+        XCTAssertEqual(row(harness, .openai)?.needsAttention, false)
+        await harness.send(.setup(provider: .claude, action: .dontUse))
+        XCTAssertEqual(harness.sink.lastState?.settings[SettingKey.providerEnabled(.claude)], .bool(true))
     }
 
     func testTheLastEnabledProviderOffersNoDontUse() async {
@@ -318,7 +553,7 @@ final class SetupEngineTests: XCTestCase {
         }
         await harness.start()
         XCTAssertEqual(row(harness, .claude)?.buttons.map(\.id), ["setUp"])
-        XCTAssertEqual(row(harness, .openai)?.kind, "turnedOff")
+        XCTAssertEqual(row(harness, .openai)?.buttons.map(\.id), ["setUp"])
     }
 
     func testCancelStopsTheRows() async {
@@ -328,7 +563,7 @@ final class SetupEngineTests: XCTestCase {
                                     setupBackend: backend)
         await harness.start()
         await harness.send(.setup(provider: nil, action: .cancel))
-        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cancelled", "cancelled"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cancelled", "cancelled", "cancelled", "cancelled"])
         XCTAssertEqual(row(harness, .claude)?.statusText, "Setup stopped")
         XCTAssertEqual(row(harness, .claude)?.buttons.map(\.id), ["tryAgain", "dontUse"])
     }
@@ -379,7 +614,7 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.providers.first?.status.kind, .ok)
     }
 
-    func testGrokStaysOutOfTheSetupWindowUntilItIsTurnedOn() async {
+    func testGrokCanBeSetUpWhileItIsOff() async {
         let clock = TestClock()
         let backend = StubSetupBackend(installable: [.claude, .codex, .grok], installs: [.claude, .codex, .grok])
         let harness = EngineHarness(providers: [provider(.claude, clock), provider(.xai, clock, status: .needsSignIn)],
@@ -388,19 +623,17 @@ final class SetupEngineTests: XCTestCase {
         }
         await harness.start()
         await harness.send(.setupInspect)
-        XCTAssertNil(row(harness, .xai))
-        XCTAssertFalse(backend.log.contains("locate grok"))
-        await harness.send(.setProviderEnabled(provider: .xai, enabled: true))
-        await harness.send(.setupInspect)
         XCTAssertEqual(row(harness, .xai)?.kind, "cliMissing")
         XCTAssertEqual(row(harness, .xai)?.name, "xAI")
-        XCTAssertEqual(row(harness, .xai)?.buttons.map(\.id), ["setUp", "dontUse"])
-        XCTAssertTrue(harness.sink.lastState?.setup?.needsAttention ?? false)
+        XCTAssertEqual(row(harness, .xai)?.buttons.map(\.id), ["setUp"])
+        XCTAssertFalse(harness.sink.lastState?.setup?.rows.last?.needsAttention ?? true)
         await harness.send(.setup(provider: .xai, action: .setUp))
         XCTAssertTrue(backend.log.contains("install grok"))
         XCTAssertTrue(backend.log.contains("startLogin grok"))
+        XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.xai"], .bool(true))
+        XCTAssertTrue(row(harness, .xai)?.buttons.contains { $0.id == "dontUse" } ?? false)
         await harness.send(.setup(provider: .xai, action: .dontUse))
-        XCTAssertNil(row(harness, .xai))
+        XCTAssertEqual(row(harness, .xai)?.kind, "turnedOff")
         XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.xai"], .bool(false))
     }
 
@@ -433,6 +666,26 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertTrue(backend.log.contains("startLogin gemini"))
         XCTAssertEqual(waiting.row?.statusText, "Waiting for sign-in in PowerShell and your browser…")
         XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+    }
+
+    func testGeminiCanBeSetUpWhileItIsOff() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude], installable: [.gemini], installs: [.gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock)], clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .gemini)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .gemini)?.statusText,
+                       "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.")
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["setUp"])
+        XCTAssertEqual(row(harness, .gemini)?.needsAttention, false)
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        XCTAssertTrue(backend.log.contains("install gemini"))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+        XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.gemini"], .bool(true))
     }
 
     func testGeminiSignInOpensItsConsoleLikeTheOthers() async {
@@ -562,7 +815,7 @@ final class SetupRowsTests: XCTestCase {
         func gemini(_ state: SetupState) -> SetupRow {
             SetupRows.block(SetupInput(rows: [.gemini: state], canInstall: [.claude, .openai, .gemini],
                                        installPages: [.gemini: page]),
-                            settings: on, platform: .windows, now: now, calendar: utcCalendar).rows[2]
+                            settings: on, platform: .windows, now: now, calendar: utcCalendar).rows[3]
         }
         XCTAssertEqual(gemini(.cliMissing).provider, "gemini")
         XCTAssertEqual(gemini(.cliMissing).statusText,
@@ -582,15 +835,19 @@ final class SetupRowsTests: XCTestCase {
         }
     }
 
-    func testGeminiHasNoRowWhileItIsOff() {
-        XCTAssertEqual(rows([.claude: .ready, .openai: .ready, .gemini: .turnedOff]).rows.map(\.provider), ["claude", "openai"])
+    func testEveryProviderHasARowWhetherItIsOnOrOff() {
+        let block = rows([.claude: .ready, .openai: .ready, .xai: .turnedOff])
+        XCTAssertEqual(block.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
+        XCTAssertEqual(block.rows[2].buttons.map(\.id), ["use"])
+        let off = ProtocolFixtures.settings(.windows, [SettingKey.providerEnabled(.openai): .bool(false)])
+        XCTAssertEqual(rows([.openai: .turnedOff], settings: off).rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
     }
 
-    func testGrokHasNoRowWhileItIsOff() {
-        let block = rows([.claude: .ready, .openai: .ready, .xai: .turnedOff])
-        XCTAssertEqual(block.rows.map(\.provider), ["claude", "openai"])
-        let off = ProtocolFixtures.settings(.windows, [SettingKey.providerEnabled(.openai): .bool(false)])
-        XCTAssertEqual(rows([.openai: .turnedOff], settings: off).rows.map(\.provider), ["claude", "openai"])
+    func testAnOffProviderWithoutItsToolOffersSetUpAndNeedsNoAttention() {
+        let xai = rows([.claude: .ready, .openai: .ready, .xai: .cliMissing], canInstall: [.xai])
+        XCTAssertEqual(xai.rows[2].buttons.map(\.id), ["setUp"])
+        XCTAssertFalse(xai.needsAttention)
+        XCTAssertEqual(rows([.xai: .cliMissing], canInstall: []).rows[2].buttons.map(\.id), ["tryAgain"])
     }
 
     func testTheBlockNeedsAttentionOnlyForEnabledProviders() {

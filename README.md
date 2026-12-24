@@ -2,6 +2,8 @@
 
 A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / ChatGPT)**, **Grok**, and **Gemini** plan you have used: the 5-hour session limit, the weekly limit, per-model weekly limits, and Gemini's 24-hour model-tier quotas.
 
+**Website:** [gas.gor84.com](https://gas.gor84.com/)
+
 <p align="center">
   <img src="docs/images/menu-and-panel.png" alt="The gas menu bar label, its menu, and the floating panel with Claude, OpenAI and Grok" width="439">
 </p>
@@ -19,7 +21,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Remaining or Used:** show the percent left (the default), or the percent used.
 - **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
-- **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Antigravity CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click. If you already have Gemini CLI, gas uses it for Gemini.
+- **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Antigravity CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click. gas shows only the tools you have installed; the setup window lists all of them. If you already have Gemini CLI, gas uses it for Gemini.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
 - **Copy diagnostics:** Settings → About copies a report with no tokens in it.
 
@@ -28,8 +30,8 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - macOS 14 or later (the glass look needs macOS 26), or Windows 10 version 1809 or later on a 64-bit PC.
 - For Claude: [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription.
 - For OpenAI: [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT.
-- For Grok: the [Grok CLI](https://x.ai/cli), signed in. Grok is off by default; turn it on in Settings → Providers.
-- For Gemini: [Antigravity CLI](https://antigravity.google/download) (`agy`), or [Gemini CLI](https://github.com/google-gemini/gemini-cli), signed in with Google (OAuth). Gemini is off by default; turn it on in Settings → Providers.
+- For Grok: the [Grok CLI](https://x.ai/cli), signed in. gas shows it when the Grok CLI is installed; turn it on or off in Settings → Providers.
+- For Gemini: [Antigravity CLI](https://antigravity.google/download) (`agy`), or [Gemini CLI](https://github.com/google-gemini/gemini-cli), signed in with Google (OAuth). gas shows it when either one is installed; turn it on or off in Settings → Providers.
 
 ## Install
 
@@ -75,6 +77,7 @@ After that gas updates itself, without the warning. To remove it, uninstall gas 
 - Tokens are never logged, shown, or sent anywhere except the provider's own usage endpoint.
 - gas state stays on your Mac, in `~/Library/Application Support/Gas`.
 - Release builds send an anonymous daily check-in (gas version, macOS version, a random install ID) and, only if you opt in, which features you use and which error types you hit. Never your usage numbers, accounts, tokens or anything that identifies you. Turn either off in Settings → Privacy. Every property is listed in [docs/telemetry.md](docs/telemetry.md). Builds from source send nothing.
+- The site has a plain-language [privacy page](https://gas.gor84.com/privacy/) and [terms](https://gas.gor84.com/terms/).
 
 ## Build from source
 

@@ -188,9 +188,9 @@ final class ProtocolFixtureTests: XCTestCase {
     }
 
     func testSetupStatesShowEachKindOfRow() {
-        XCTAssertEqual(ProtocolFixtures.setupState.setup?.rows.map(\.kind), ["installFailed", "notLoggedIn"])
+        XCTAssertEqual(ProtocolFixtures.setupState.setup?.rows.map(\.kind), ["installFailed", "notLoggedIn", "cliMissing", "cliMissing"])
         XCTAssertEqual(ProtocolFixtures.setupState.firstRun, FirstRunState(ready: true, openSetup: true))
-        XCTAssertEqual(ProtocolFixtures.setupBusyState.setup?.rows.map(\.kind), ["ready", "installing"])
+        XCTAssertEqual(ProtocolFixtures.setupBusyState.setup?.rows.map(\.kind), ["ready", "installing", "turnedOff", "turnedOff"])
         XCTAssertNil(ProtocolFixtures.setupBusyState.firstRun)
         XCTAssertNil(ProtocolFixtures.healthyState.setup)
     }
@@ -198,7 +198,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["gemini"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["gemini", "fixes"])
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.history.map(\.version), ["1.0.43", "1.0.42", "1.0.40"])
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 7)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
@@ -210,7 +210,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testOnlyTheChristmasFixtureHasASeason() {
         let christmas = ProtocolFixtures.christmasState
         XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
-        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "gemini"])
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "gemini", "fixes"])
         XCTAssertEqual(christmas.whatsNew.unseen, true)
         for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
             XCTAssertNil(state.panel.seasonalTheme)
@@ -222,16 +222,17 @@ final class ProtocolFixtureTests: XCTestCase {
         XCTAssertEqual(state.providers.map(\.id), ["claude", "gemini"])
         XCTAssertEqual(state.availableProviders.map(\.id), ["claude", "openai", "xai", "gemini"])
         XCTAssertEqual(state.availableProviders.map(\.enabled), [true, true, false, true])
-        XCTAssertEqual(state.setup?.rows.map(\.provider), ["claude", "openai", "gemini"])
-        XCTAssertEqual(state.setup?.rows[2].buttons.map(\.id), ["setUp", "dontUse"])
-        XCTAssertNil(state.setup?.rows[2].installPageUrl)
+        XCTAssertEqual(state.setup?.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
+        XCTAssertEqual(state.setup?.rows.map(\.needsAttention), [false, false, false, true])
+        XCTAssertEqual(state.setup?.rows[3].buttons.map(\.id), ["setUp", "dontUse"])
+        XCTAssertNil(state.setup?.rows[3].installPageUrl)
     }
 
     func testTheGrokStateOnWindowsHasThreeProvidersAndAnXAISetupRow() {
         let state = ProtocolFixtures.grokState
         XCTAssertEqual(state.providers.map(\.id), ["claude", "openai", "xai"])
         XCTAssertEqual(state.availableProviders.map(\.enabled), [true, true, true, false])
-        XCTAssertEqual(state.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing"])
+        XCTAssertEqual(state.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing", "cliMissing"])
         XCTAssertEqual(state.setup?.rows[2].buttons.map(\.id), ["setUp", "dontUse"])
         XCTAssertEqual(state.tray.tooltip, "gas\nClaude: 59% left\nOpenAI: 46% left\nxAI: 77% left")
     }
@@ -294,10 +295,12 @@ enum ProtocolFixtures {
             now: now, board: UsageBoard(snapshots: [claude, openAI]), history: UsageHistory(), settings: settings(.windows),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
             calendar: utcCalendar, platform: .windows, whatsNew: WhatsNewInput(freshInstall: true),
-            setup: SetupInput(rows: [.claude: .installFailed(InstallText.failed), .openai: .notLoggedIn],
-                              canInstall: [.claude, .openai],
+            setup: SetupInput(rows: [.claude: .installFailed(InstallText.failed), .openai: .notLoggedIn, .xai: .cliMissing, .gemini: .cliMissing],
+                              canInstall: [.claude, .openai, .xai, .gemini],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
-                                             .openai: CLITool.codex.windowsInstallPageForFixtures],
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .xai: URL(string: "https://x.ai/cli")!,
+                                             .gemini: URL(string: "https://antigravity.google/download")!],
                               openRequest: 1, firstRunReady: true),
             update: idleUpdate))
     }
@@ -309,9 +312,12 @@ enum ProtocolFixtures {
             settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
             inFlight: true, calendar: utcCalendar, platform: .windows,
-            setup: SetupInput(rows: [.claude: .ready, .openai: .installing], canInstall: [.claude, .openai],
+            setup: SetupInput(rows: [.claude: .ready, .openai: .installing, .xai: .turnedOff, .gemini: .turnedOff],
+                              canInstall: [.claude, .openai, .xai, .gemini],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
-                                             .openai: CLITool.codex.windowsInstallPageForFixtures]),
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .xai: URL(string: "https://x.ai/cli")!,
+                                             .gemini: URL(string: "https://antigravity.google/download")!]),
             update: idleUpdate))
     }
 
@@ -334,10 +340,11 @@ enum ProtocolFixtures {
             nextRefresh: [.claude: now.addingTimeInterval(180), .openai: now.addingTimeInterval(300),
                           .xai: now.addingTimeInterval(240)],
             calendar: utcCalendar, platform: .windows,
-            setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .xai: .cliMissing], canInstall: [.claude, .openai, .xai],
+            setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .xai: .cliMissing, .gemini: .cliMissing], canInstall: [.claude, .openai, .xai, .gemini],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
                                              .openai: CLITool.codex.windowsInstallPageForFixtures,
-                                             .xai: URL(string: "https://x.ai/cli")!]),
+                                             .xai: URL(string: "https://x.ai/cli")!,
+                                             .gemini: URL(string: "https://antigravity.google/download")!]),
             update: idleUpdate))
     }
 
@@ -356,10 +363,11 @@ enum ProtocolFixtures {
                                whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(180), .gemini: now.addingTimeInterval(240)],
             calendar: utcCalendar, platform: .windows,
-            setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .gemini: .cliMissing],
-                              canInstall: [.claude, .openai, .gemini],
+            setup: SetupInput(rows: [.claude: .ready, .openai: .ready, .xai: .cliMissing, .gemini: .cliMissing],
+                              canInstall: [.claude, .openai, .xai, .gemini],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
                                              .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .xai: URL(string: "https://x.ai/cli")!,
                                              .gemini: URL(string: "https://antigravity.google/download")!]),
             update: idleUpdate))
     }

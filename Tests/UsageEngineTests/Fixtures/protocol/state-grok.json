@@ -311,6 +311,23 @@
         "statusText" : "Grok CLI is not installed. Set up downloads xAI's official installer and opens the sign-in page.",
         "title" : "xAI",
         "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Set up",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "cliMissing",
+        "name" : "Gemini",
+        "needsAttention" : false,
+        "provider" : "gemini",
+        "statusText" : "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.",
+        "title" : "Gemini",
+        "tone" : "normal"
       }
     ],
     "subtitle" : "Connect the tools gas uses to read your usage.",
@@ -388,9 +405,14 @@
     ],
     "items" : [
       {
-        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
         "icon" : "gemini",
         "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
       }
     ],
     "revision" : 7,

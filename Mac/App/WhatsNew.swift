@@ -17,9 +17,11 @@ enum WhatsNew {
     static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
             WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
-                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers."),
+                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
             WhatsNewItem(symbol: "rectangle.on.rectangle", title: "Floating panel options",
                          detail: "Opt in to show signed-in usernames and choose whether the panel appears on all screens or the main screen only."),
+            WhatsNewItem(symbol: "checklist", title: "Only the tools you have",
+                         detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
         ],
         history: [
             .init(version: "1.0.43", items: [

@@ -146,6 +146,40 @@
         "statusText" : "Installing…",
         "title" : "OpenAI",
         "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "use",
+            "label" : "Use",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "turnedOff",
+        "name" : "xAI",
+        "needsAttention" : false,
+        "provider" : "xai",
+        "statusText" : "Not used",
+        "title" : "xAI",
+        "tone" : "muted"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "use",
+            "label" : "Use",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "turnedOff",
+        "name" : "Gemini",
+        "needsAttention" : false,
+        "provider" : "gemini",
+        "statusText" : "Not used",
+        "title" : "Gemini",
+        "tone" : "muted"
       }
     ],
     "subtitle" : "Connect the tools gas uses to read your usage.",
@@ -223,9 +257,14 @@
     ],
     "items" : [
       {
-        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
         "icon" : "gemini",
         "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
       }
     ],
     "revision" : 7,

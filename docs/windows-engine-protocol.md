@@ -201,7 +201,7 @@ Draw the Mac setup window from it: the title, the subtitle, one row per provider
 
 | Field | Type | Meaning |
 |---|---|---|
-| `provider`, `name` | string | `claude` / `Claude`, `openai` / `OpenAI`. |
+| `provider`, `name` | string | `claude` / `Claude`, `openai` / `OpenAI`, `xai` / `xAI`, `gemini` / `Gemini`. |
 | `kind` | string | `checking`, `ready`, `cliMissing`, `notLoggedIn`, `rateLimited`, `readError`, `turnedOff`, `installing`, `waitingForSignIn`, `readingUsage`, `installFailed`, `binaryNotFound`, `loginTimedOut`, `loginCheckFailed`, `cancelled`. For icons and tests only; draw from the texts. |
 | `title` | string | The bold line: the name, or `Claude — ready` with a green check when `tone` is `ready`. |
 | `statusText` | string | The line under it (not shown for `ready`). |
@@ -210,6 +210,8 @@ Draw the Mac setup window from it: the title, the subtitle, one row per provider
 | `needsAttention` | bool | This row is a reason for `setup.needsAttention`. |
 | `buttons` | array | `id`, `label`, `style` (`primary`: a button on the right; `link`: the small `Don't use` link under the text). Ids: `setUp`, `tryAgain`, `use`, `dontUse` (send `setup` with that action) and `openInstallPage` (open `installPageUrl` in the browser; nothing is sent). |
 | `installPageUrl` | string? | The vendor's install page, only with an `openInstallPage` button. |
+
+A provider that is off has a row too: `turnedOff` with `Use` when its CLI is installed, `cliMissing` with the usual install buttons when it is not. It has no `dontUse` and never needs attention. When a set-up or `Try again` finds the CLI, the provider is turned on.
 
 Rows read `checking` until the engine has looked at the CLIs: at the first launch, and after `setupInspect`. Send `setupInspect` each time the setup window opens.
 
@@ -287,7 +289,7 @@ So the UI never runs anything for updates. There is no message that carries a fi
 
 #### First run
 
-`firstRun` has `ready` (bool) and `openSetup` (bool). At the first launch (`setupShown` is false) the engine refreshes, checks every CLI, then sets `ready`. When `ready` turns true: if `openSetup` is true, open the setup window; otherwise go on as after any start (the privacy notice comes in phase 7). Then send `setSetting` with `setupShown` true, which removes `firstRun`. This is the Mac order: refresh → inspect → setup window or privacy notice, once.
+`firstRun` has `ready` (bool) and `openSetup` (bool). At the first launch (`setupShown` is false) the engine refreshes, turns the providers on or off to match what is installed (see Settings), checks every CLI, then sets `ready`. When `ready` turns true: if `openSetup` is true, open the setup window; otherwise go on as after any start (the privacy notice comes in phase 7). Then send `setSetting` with `setupShown` true, which removes `firstRun`. This is the Mac order: refresh → inspect → setup window or privacy notice, once.
 
 ## UI → Engine
 
@@ -333,7 +335,7 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `providerEnabled.claude`, `providerEnabled.openai` | bool | true | |
 | `setupShown` | bool | false | The first launch is handled; see First run |
 
-Grok (`xai`) and Gemini (`gemini`) are offered on Windows as on the Mac and are off by default (`providerEnabled.xai` and `providerEnabled.gemini` are `false`). While one is off, the setup window has no row for it. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
+Grok (`xai`) and Gemini (`gemini`) are offered on Windows as on the Mac and are off by default (`providerEnabled.xai` and `providerEnabled.gemini` are `false`). A `providerEnabled` flag the user has not chosen follows the PC: after the first refresh of every start, and after a successful set-up, the engine stores it as on when the CLI is found or the last fetch found a sign-in to use (status ok, stale or rate-limited), and as off otherwise. It changes nothing when that would leave every provider off (ADR 0024). Beside each flag it stores this way, the engine stores `providerAutomatic.<id>`: `true` in `settings.json`. A flag without that mark is the user's choice, also one from an older version, and the engine never changes it. `setSetting` or `setProviderEnabled` with a `providerEnabled` value, also the value it already has, and the setup actions `use`, `dontUse`, `setUp` and `tryAgain` (once the CLI is found) make the flag a choice and remove the mark. The mark is not in `state.settings`, and `setSetting` cannot change it. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
 
 ## Setup on Windows
 

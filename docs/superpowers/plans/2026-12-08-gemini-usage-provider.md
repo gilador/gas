@@ -1,7 +1,7 @@
 # Gemini Usage Provider — Implementation Plan
 
 1. **ADR & Docs**
-   - Record ADR 0024 (`docs/adr/0024-gemini-usage-over-http-not-the-cli.md`) and link it in `docs/adr/index.md`.
+   - Record ADR 0027 (`docs/adr/0027-gemini-usage-over-http-not-the-cli.md`) and link it in `docs/adr/index.md`.
    - Document Gemini in `README.md` and read-only credentials in `AGENTS.md`.
 2. **Core models & HTTP client (`UsageCore`)**
    - Add `ProviderID.gemini` (`displayOrder`, `isEnabledByDefault`, `displayName`, `glyph`, `signInHint`, `clientName`).
