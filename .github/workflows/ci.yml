@@ -2,6 +2,12 @@ name: ci
 
 on:
   pull_request:
+    paths-ignore:
+      - site/**
+      - docs/**
+      - README.md
+      - .github/workflows/**
+  # no paths-ignore here: a release needs these checks on the latest commit of main
   push:
     branches: [main]
   workflow_dispatch:
