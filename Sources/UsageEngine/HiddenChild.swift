@@ -14,6 +14,8 @@ struct HiddenRunResult: Equatable {
 final class HiddenChild: @unchecked Sendable {
     static let outputLimit = 1_000_000
     static let readGrace: TimeInterval = 2
+    // Larger than a whole conversation, so a write to a stuck child does not block.
+    private static let inputBuffer: DWORD = 65536
 
     private static let killOnJobClose: DWORD = 0x2000
     private static let handleListAttribute: DWORD_PTR = 0x0002_0002
@@ -26,11 +28,13 @@ final class HiddenChild: @unchecked Sendable {
     private var process: HANDLE?
     private var job: HANDLE?
     private var output: HANDLE?
+    private var input: HANDLE?
 
-    private init(process: HANDLE, job: HANDLE?, output: HANDLE?) {
+    private init(process: HANDLE, job: HANDLE?, output: HANDLE?, input: HANDLE?) {
         self.process = process
         self.job = job
         self.output = output
+        self.input = input
     }
 
     deinit { close() }
@@ -69,16 +73,32 @@ final class HiddenChild: @unchecked Sendable {
                                output: String(decoding: collected.data, as: UTF8.self), timedOut: !exited)
     }
 
+    /// With `pipeInput` the child's stdin stays open until `closeInput`, and what it writes to stderr is dropped.
     static func start(executable: URL, arguments: [String], environment: [String: String]?,
-                      captureOutput: Bool) -> HiddenChild? {
+                      captureOutput: Bool, pipeInput: Bool = false) -> HiddenChild? {
         guard let command = commandLine(executable: windowsPath(executable), arguments: arguments,
                                         systemDirectory: systemDirectory()) else { return nil }
         var inheritable = SECURITY_ATTRIBUTES(nLength: DWORD(MemoryLayout<SECURITY_ATTRIBUTES>.size),
                                               lpSecurityDescriptor: nil, bInheritHandle: true)
-        guard let input = openNul(genericRead, &inheritable) else { return nil }
-        defer { CloseHandle(input) }
+        var started = false
+        var input: HANDLE?
+        var inputEnd: HANDLE?
         var readEnd: HANDLE?
         var writeEnd: HANDLE?
+        var errors: HANDLE?
+        defer {
+            for handle in [input, writeEnd, errors] { if let handle { CloseHandle(handle) } }
+            if !started { for handle in [inputEnd, readEnd] { if let handle { CloseHandle(handle) } } }
+        }
+        if pipeInput {
+            guard CreatePipe(&input, &inputEnd, &inheritable, inputBuffer), inputEnd != nil else { return nil }
+            SetHandleInformation(inputEnd, DWORD(HANDLE_FLAG_INHERIT), 0)
+            errors = openNul(genericWrite, &inheritable)
+            guard errors != nil else { return nil }
+        } else {
+            input = openNul(genericRead, &inheritable)
+        }
+        guard let childInput = input else { return nil }
         if captureOutput {
             guard CreatePipe(&readEnd, &writeEnd, &inheritable, 0), readEnd != nil, writeEnd != nil else { return nil }
             SetHandleInformation(readEnd, DWORD(HANDLE_FLAG_INHERIT), 0)
@@ -86,10 +106,8 @@ final class HiddenChild: @unchecked Sendable {
             writeEnd = openNul(genericWrite, &inheritable)
             guard writeEnd != nil else { return nil }
         }
-        defer { CloseHandle(writeEnd) }
         let job = makeJob()
-        guard let process = createSuspended(command, input: input, output: writeEnd!, environment: environment) else {
-            if let readEnd { CloseHandle(readEnd) }
+        guard let process = createSuspended(command, input: childInput, output: writeEnd!, errors: errors, environment: environment) else {
             if let job { CloseHandle(job) }
             return nil
         }
@@ -99,7 +117,8 @@ final class HiddenChild: @unchecked Sendable {
             CloseHandle(job)
             assigned = nil
         }
-        let child = HiddenChild(process: process.process, job: assigned, output: readEnd)
+        let child = HiddenChild(process: process.process, job: assigned, output: readEnd, input: inputEnd)
+        started = true
         ResumeThread(process.thread)
         CloseHandle(process.thread)
         return child
@@ -151,9 +170,33 @@ final class HiddenChild: @unchecked Sendable {
         if let job { CloseHandle(job) }
         if let process { CloseHandle(process) }
         if let output { CloseHandle(output) }
+        if let input { CloseHandle(input) }
         job = nil
         process = nil
         output = nil
+        input = nil
+    }
+
+    /// False when the child no longer reads.
+    func write(_ data: Data) -> Bool {
+        lock.lock()
+        let handle = input
+        lock.unlock()
+        guard let handle else { return false }
+        var rest = [UInt8](data)
+        while !rest.isEmpty {
+            var count: DWORD = 0
+            let ok = rest.withUnsafeBytes { WriteFile(handle, $0.baseAddress, DWORD($0.count), &count, nil) }
+            guard ok, count > 0 else { return false }
+            rest.removeFirst(Int(count))
+        }
+        return true
+    }
+
+    func closeInput() {
+        lock.lock(); defer { lock.unlock() }
+        if let input { CloseHandle(input) }
+        input = nil
     }
 
     private var currentProcess: HANDLE? {
@@ -162,19 +205,26 @@ final class HiddenChild: @unchecked Sendable {
     }
 
     private func readToEnd() -> Data {
+        var data = Data()
+        readOutput { chunk in
+            if data.count < Self.outputLimit { data.append(chunk.prefix(Self.outputLimit - data.count)) }
+        }
+        return data
+    }
+
+    /// Blocks until everything that holds the output has ended.
+    func readOutput(_ receive: (Data) -> Void) {
         lock.lock()
         let handle = output
         lock.unlock()
-        guard let handle else { return Data() }
-        var data = Data()
+        guard let handle else { return }
         var buffer = [UInt8](repeating: 0, count: 65536)
         while true {
             var count: DWORD = 0
             let ok = buffer.withUnsafeMutableBytes { ReadFile(handle, $0.baseAddress, DWORD($0.count), &count, nil) }
-            guard ok, count > 0 else { break }
-            if data.count < Self.outputLimit { data.append(contentsOf: buffer.prefix(min(Int(count), Self.outputLimit - data.count))) }
+            guard ok, count > 0 else { return }
+            receive(Data(buffer.prefix(Int(count))))
         }
-        return data
     }
 
     private static func makeJob() -> HANDLE? {
@@ -197,7 +247,7 @@ final class HiddenChild: @unchecked Sendable {
         return handle
     }
 
-    private static func createSuspended(_ command: (application: String, line: String), input: HANDLE, output: HANDLE,
+    private static func createSuspended(_ command: (application: String, line: String), input: HANDLE, output: HANDLE, errors: HANDLE?,
                                         environment: [String: String]?) -> (process: HANDLE, thread: HANDLE)? {
         var size: SIZE_T = 0
         _ = InitializeProcThreadAttributeList(nil, 1, 0, &size)
@@ -208,18 +258,19 @@ final class HiddenChild: @unchecked Sendable {
         guard InitializeProcThreadAttributeList(attributes, 1, 0, &size) else { return nil }
         defer { DeleteProcThreadAttributeList(attributes) }
         // Only these handles reach the child, never the engine's own stdin and stdout.
-        let inherited = UnsafeMutablePointer<HANDLE?>.allocate(capacity: 2)
+        let inherited = UnsafeMutablePointer<HANDLE?>.allocate(capacity: 3)
         defer { inherited.deallocate() }
         inherited[0] = input
         inherited[1] = output
+        inherited[2] = errors
         guard UpdateProcThreadAttribute(attributes, 0, handleListAttribute, inherited,
-                                        SIZE_T(2 * MemoryLayout<HANDLE?>.size), nil, nil) else { return nil }
+                                        SIZE_T((errors == nil ? 2 : 3) * MemoryLayout<HANDLE?>.size), nil, nil) else { return nil }
         var startup = STARTUPINFOEXW()
         startup.StartupInfo.cb = DWORD(MemoryLayout<STARTUPINFOEXW>.size)
         startup.StartupInfo.dwFlags = DWORD(STARTF_USESTDHANDLES)
         startup.StartupInfo.hStdInput = input
         startup.StartupInfo.hStdOutput = output
-        startup.StartupInfo.hStdError = output
+        startup.StartupInfo.hStdError = errors ?? output
         startup.lpAttributeList = attributes
         var info = PROCESS_INFORMATION()
         var line = Array(command.line.utf16) + [0]

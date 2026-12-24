@@ -31,7 +31,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Run /login in Claude Code"
         case .openai: return "Run codex login in Terminal"
         case .xai: return "Run grok login in Terminal"
-        case .gemini: return "Run gemini in Terminal to sign in"
+        case .gemini: return "Run agy login (or gemini) in Terminal"
         }
     }
 
@@ -40,7 +40,7 @@ public enum ProviderID: String, Codable, Sendable, CaseIterable {
         case .claude: return "Claude Code"
         case .openai: return "Codex CLI"
         case .xai: return "Grok CLI"
-        case .gemini: return "Gemini CLI"
+        case .gemini: return "Antigravity CLI"
         }
     }
 }

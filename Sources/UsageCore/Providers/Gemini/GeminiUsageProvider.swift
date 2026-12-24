@@ -10,7 +10,7 @@ public struct GeminiUsageProvider: UsageProvider {
     static let expiryMargin: TimeInterval = GeminiAuth.expiryMargin
 
     static let antigravityClientVersion = "1.5.30"
-    // daily-cloudcode-pa returns 403 for a plain gas UA and omits Gemini Models without a versioned prefix (see ADR 0021).
+    // daily-cloudcode-pa returns 403 for a plain gas UA and omits Gemini Models without a versioned prefix (see ADR 0024).
     static let antigravityUserAgent = "antigravity/cli/\(antigravityClientVersion) (gas)"
 
     private struct QuotaRequest: Encodable {

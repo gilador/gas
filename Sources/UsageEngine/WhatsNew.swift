@@ -7,11 +7,17 @@ public struct WhatsNewItem: Codable, Equatable, Sendable {
     public var detail: String
 }
 
+public struct WhatsNewRelease: Codable, Equatable, Sendable {
+    public var version: String
+    public var items: [WhatsNewItem]
+}
+
 public struct WhatsNewState: Codable, Equatable, Sendable {
     public var unseen: Bool
     public var title: String
     public var revision: Int
     public var items: [WhatsNewItem]
+    public var history: [WhatsNewRelease]
 }
 
 /// What decides `whatsNew.unseen` besides the stored revision.
@@ -27,32 +33,46 @@ public struct WhatsNewInput: Equatable, Sendable {
 
 /// The Windows notes; the Mac app keeps its own list.
 public enum WhatsNewNotes {
-    public static let revision = 5
+    public static let revision = 7
     public static let seenKey = "whatsNewSeenRevision"
     public static let title = "What's new in gas"
 
-    public static let releaseItems = [
-        WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
-                     detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers."),
-        WhatsNewItem(icon: "sidebar", title: "Settings sidebar", detail: "Jump to any section from the list on the left."),
-        WhatsNewItem(icon: "panel", title: "Minimized panel", detail: "Click the pill at the top of the floating panel to hide the bars."),
-        WhatsNewItem(icon: "login", title: "Launch at login", detail: "gas now starts with Windows. Turn it off in Settings → General.")
-    ]
+    public static let notes = ReleaseNotes<WhatsNewItem>(
+        latest: [
+            WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
+                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.")
+        ],
+        history: [
+            .init(version: "1.0.43", items: [
+                WhatsNewItem(icon: "resets", title: "Never miss a reset", detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
+                WhatsNewItem(icon: "heart", title: "Show gas some love", detail: "The heart at the bottom of the menu opens About.")
+            ]),
+            .init(version: "1.0.42", items: [
+                WhatsNewItem(icon: "fixes", title: "Bug fixes", detail: "Copy diagnostics in Settings now shows why setting up a tool failed.")
+            ]),
+            .init(version: "1.0.40", items: [
+                WhatsNewItem(icon: "sidebar", title: "Settings sidebar", detail: "Jump to any section from the list on the left."),
+                WhatsNewItem(icon: "panel", title: "Minimized panel", detail: "Click the pill at the top of the floating panel to hide the bars."),
+                WhatsNewItem(icon: "login", title: "Launch at login", detail: "gas now starts with Windows. Turn it off in Settings → General."),
+                WhatsNewItem(icon: "update", title: "Updates", detail: "gas tells you when a new version is out and installs it for you.")
+            ])
+        ])
 
     /// The greeting follows the date only, not the decoration switch, as on the Mac.
     public static func items(_ season: SeasonalTheme?) -> [WhatsNewItem] {
         let detail = "A festive hat sits on the floating panel. Turn it off in Settings → Floating panel."
         switch season {
-        case .christmas: return [WhatsNewItem(icon: "holiday-christmas", title: "Merry Christmas 🎄", detail: detail)] + releaseItems
-        case .newYear: return [WhatsNewItem(icon: "holiday-newyear", title: "Happy New Year 🎉", detail: detail)] + releaseItems
-        case nil: return releaseItems
+        case .christmas: return [WhatsNewItem(icon: "holiday-christmas", title: "Merry Christmas 🎄", detail: detail)] + notes.latest
+        case .newYear: return [WhatsNewItem(icon: "holiday-newyear", title: "Happy New Year 🎉", detail: detail)] + notes.latest
+        case nil: return notes.latest
         }
     }
 
     public static func state(settings: SettingsStore, input: WhatsNewInput, season: SeasonalTheme?) -> WhatsNewState {
         let unseen = input.forcedUnseen || WhatsNewDecision.shouldShow(lastSeen: settings.whatsNewSeenRevision, latest: revision,
                                                                        freshInstall: input.freshInstall)
-        return WhatsNewState(unseen: unseen, title: title, revision: revision, items: items(season))
+        return WhatsNewState(unseen: unseen, title: title, revision: revision, items: items(season),
+                             history: notes.history.map { WhatsNewRelease(version: $0.version, items: $0.items) })
     }
 
     public static func forcedUnseen(environment: [String: String], isDebug: Bool = ServiceEndpoints.isDebugBuild) -> Bool {

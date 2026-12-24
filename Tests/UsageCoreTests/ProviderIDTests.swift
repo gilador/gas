@@ -31,14 +31,14 @@ final class ProviderIDTests: XCTestCase {
         XCTAssertEqual(ProviderID.claude.signInHint, "Run /login in Claude Code")
         XCTAssertEqual(ProviderID.openai.signInHint, "Run codex login in Terminal")
         XCTAssertEqual(ProviderID.xai.signInHint, "Run grok login in Terminal")
-        XCTAssertEqual(ProviderID.gemini.signInHint, "Run gemini in Terminal to sign in")
+        XCTAssertEqual(ProviderID.gemini.signInHint, "Run agy login (or gemini) in Terminal")
     }
 
     func testClientNames() {
         XCTAssertEqual(ProviderID.claude.clientName, "Claude Code")
         XCTAssertEqual(ProviderID.openai.clientName, "Codex CLI")
         XCTAssertEqual(ProviderID.xai.clientName, "Grok CLI")
-        XCTAssertEqual(ProviderID.gemini.clientName, "Gemini CLI")
+        XCTAssertEqual(ProviderID.gemini.clientName, "Antigravity CLI")
     }
 
     func testEveryCaseHasNonEmptyMetadata() {

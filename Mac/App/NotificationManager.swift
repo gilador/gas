@@ -103,6 +103,21 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
         }
     }
 
+    func post(_ notice: ResetNotice) {
+        guard let center else { return }
+        let content = UNMutableNotificationContent()
+        content.title = notice.title
+        content.body = notice.body
+        content.sound = .default
+        content.threadIdentifier = notice.provider.rawValue
+        let request = UNNotificationRequest(identifier: "\(notice.provider.rawValue)#reset", content: content, trigger: nil)
+        center.add(request) { [weak self] error in
+            if let error {
+                self?.log.error("post failed: \(error.localizedDescription, privacy: .public)")
+            }
+        }
+    }
+
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification) async
         -> UNNotificationPresentationOptions {

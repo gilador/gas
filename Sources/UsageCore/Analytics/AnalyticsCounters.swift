@@ -3,6 +3,8 @@ import Foundation
 public struct AnalyticsCounters: Codable, Equatable {
     public var menuOpens = 0
     public var lowFuelWarnings = 0
+    public var resetNotifications = 0
+    public var resetsUsed = 0
     public var feedbackBugClicks = 0
     public var feedbackFeatureClicks = 0
     public var starClicks = 0
@@ -16,13 +18,16 @@ public struct AnalyticsCounters: Codable, Equatable {
     public init() {}
 
     private enum CodingKeys: String, CodingKey {
-        case menuOpens, lowFuelWarnings, feedbackBugClicks, feedbackFeatureClicks, starClicks, signedOutCounts, errors
+        case menuOpens, lowFuelWarnings, resetNotifications, resetsUsed, feedbackBugClicks, feedbackFeatureClicks, starClicks
+        case signedOutCounts, errors
     }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         menuOpens = try c.decodeIfPresent(Int.self, forKey: .menuOpens) ?? 0
         lowFuelWarnings = try c.decodeIfPresent(Int.self, forKey: .lowFuelWarnings) ?? 0
+        resetNotifications = try c.decodeIfPresent(Int.self, forKey: .resetNotifications) ?? 0
+        resetsUsed = try c.decodeIfPresent(Int.self, forKey: .resetsUsed) ?? 0
         feedbackBugClicks = try c.decodeIfPresent(Int.self, forKey: .feedbackBugClicks) ?? 0
         feedbackFeatureClicks = try c.decodeIfPresent(Int.self, forKey: .feedbackFeatureClicks) ?? 0
         starClicks = try c.decodeIfPresent(Int.self, forKey: .starClicks) ?? 0
@@ -40,6 +45,8 @@ public struct AnalyticsCounters: Codable, Equatable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(menuOpens, forKey: .menuOpens)
         try c.encode(lowFuelWarnings, forKey: .lowFuelWarnings)
+        try c.encode(resetNotifications, forKey: .resetNotifications)
+        try c.encode(resetsUsed, forKey: .resetsUsed)
         try c.encode(feedbackBugClicks, forKey: .feedbackBugClicks)
         try c.encode(feedbackFeatureClicks, forKey: .feedbackFeatureClicks)
         try c.encode(starClicks, forKey: .starClicks)
@@ -94,6 +101,8 @@ public struct AnalyticsCounters: Codable, Equatable {
         var rest = self
         rest.menuOpens = max(0, menuOpens - sent.menuOpens)
         rest.lowFuelWarnings = max(0, lowFuelWarnings - sent.lowFuelWarnings)
+        rest.resetNotifications = max(0, resetNotifications - sent.resetNotifications)
+        rest.resetsUsed = max(0, resetsUsed - sent.resetsUsed)
         rest.feedbackBugClicks = max(0, feedbackBugClicks - sent.feedbackBugClicks)
         rest.feedbackFeatureClicks = max(0, feedbackFeatureClicks - sent.feedbackFeatureClicks)
         rest.starClicks = max(0, starClicks - sent.starClicks)

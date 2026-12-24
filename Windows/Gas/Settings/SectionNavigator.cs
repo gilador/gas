@@ -23,6 +23,7 @@ public sealed class SectionNavigator
     private int? _clicked;
     private bool _byHand;
     private bool _animating;
+    private Action? _arrived;
     private double _from;
     private double _to;
 
@@ -46,7 +47,9 @@ public sealed class SectionNavigator
 
     public SettingsPlace Place => new(_animating ? _to : _scroll.VerticalOffset, _clicked, _byHand);
 
-    public void Go(int index)
+    public void Go(int index) => Go(index, null);
+
+    public void Go(int index, Action? arrived)
     {
         var sections = _view.Sections;
         if (index < 0 || index >= sections.Count) return;
@@ -59,10 +62,12 @@ public sealed class SectionNavigator
         {
             Stop();
             ScrollOwn(target);
+            arrived?.Invoke();
             return;
         }
         _from = from;
         _to = target;
+        _arrived = arrived;
         _clock.Restart();
         if (_animating) return;
         _animating = true;
@@ -79,6 +84,7 @@ public sealed class SectionNavigator
 
     public void Stop()
     {
+        _arrived = null;
         if (!_animating) return;
         _animating = false;
         _clock.Stop();
@@ -90,7 +96,10 @@ public sealed class SectionNavigator
         var progress = Math.Min(1, _clock.Elapsed / Duration);
         var eased = 1 - Math.Pow(1 - progress, 3);
         ScrollOwn(_from + (_to - _from) * eased);
-        if (progress >= 1) Stop();
+        if (progress < 1) return;
+        var arrived = _arrived;
+        Stop();
+        arrived?.Invoke();
     }
 
     private void ScrollOwn(double offset)

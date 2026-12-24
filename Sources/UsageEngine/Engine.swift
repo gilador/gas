@@ -18,11 +18,13 @@ public struct EngineDependencies {
     public var calendar: Calendar
     public var credentialFiles: @Sendable () -> [CredentialFileSummary]
     public var setupBackend: any SetupBackend
+    public var setupTraceStore: SetupTraceStore
     public var setupSleep: @Sendable (TimeInterval) async -> Void
     public var fileWriter: FileWriter
     public var whatsNewForced: Bool
     public var updates: UpdateServices
     public var seasonOverride: SeasonOverride?
+    public var resets: ResetServices
 
     public init(providers: [any UsageProvider], store: SnapshotStore?, settings: SettingsStore,
                 alertStore: AlertStateStore?, clock: @escaping @Sendable () -> Date = { Date() },
@@ -31,11 +33,13 @@ public struct EngineDependencies {
                 calendar: Calendar = .current,
                 credentialFiles: @escaping @Sendable () -> [CredentialFileSummary] = { [] },
                 setupBackend: any SetupBackend = UnsupportedSetupBackend(),
+                setupTraceStore: SetupTraceStore = .shared,
                 setupSleep: @escaping @Sendable (TimeInterval) async -> Void = { seconds in
                     try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
                 },
                 fileWriter: FileWriter = FileWriter(), whatsNewForced: Bool = false,
-                updates: UpdateServices = .disabled, seasonOverride: SeasonOverride? = nil) {
+                updates: UpdateServices = .disabled, seasonOverride: SeasonOverride? = nil,
+                resets: ResetServices = .disabled) {
         self.providers = providers
         self.store = store
         self.settings = settings
@@ -48,11 +52,13 @@ public struct EngineDependencies {
         self.calendar = calendar
         self.credentialFiles = credentialFiles
         self.setupBackend = setupBackend
+        self.setupTraceStore = setupTraceStore
         self.setupSleep = setupSleep
         self.fileWriter = fileWriter
         self.whatsNewForced = whatsNewForced
         self.updates = updates
         self.seasonOverride = seasonOverride
+        self.resets = resets
     }
 
     public static var currentOSVersion: String {
@@ -80,6 +86,7 @@ public actor Engine {
     private var wasConnected = true
     private var recoveryPending: [ProviderID]?
     private var recovering: Set<ProviderID> = []
+    private var launchRetries: [ProviderID: Date] = [:]
     private var alerts: [ProviderID: ActiveAlert] = [:]
     private var alertsEndAt: Date?
     private var lastStateAt: Date?
@@ -104,6 +111,10 @@ public actor Engine {
     private var updateInstall: Task<Void, Never>?
     private var installingSince: Date?
     private var nextSeasonChange: Date
+    private let resets: EngineResets
+    private var resetTasks: [UUID: Task<Void, Never>] = [:]
+    private var resetRefreshes: Set<ProviderID> = []
+    private var emittedResets: [ProviderID: OfferedResets] = [:]
 
     public init(_ dependencies: EngineDependencies) {
         self.dependencies = dependencies
@@ -122,6 +133,7 @@ public actor Engine {
         self.updateSchedule = UpdateSchedule(start: start)
         if case .installing = dependencies.updates.initialPhase { installingSince = start }
         self.nextSeasonChange = SeasonalTheme.nextChange(after: start, calendar: dependencies.calendar)
+        self.resets = EngineResets(dependencies.resets, clock: dependencies.clock, writer: dependencies.fileWriter)
     }
 
     static func updatesFolder(_ settings: SettingsStore) -> URL {
@@ -145,12 +157,22 @@ public actor Engine {
     // MARK: lifecycle
 
     public func start() {
+        resets.center.onChange = { [weak self] in
+            Task { await self?.resetsChanged() }
+        }
         send(.hello(HelloMessage(engineVersion: dependencies.appVersion, platform: dependencies.platform.rawValue)))
         UpdateFolder.empty(Self.updatesFolder(settings))
         scheduleTimer()
         emitState()
-        let first = startRefresh(manual: false)
+        launchRetries = UsageRefresher.launchRetries(board, providers: enabledProviders, now: now)
+        let first = startRefresh(manual: true)
         if !settings.bool(SettingKey.setupShown) { launch(.firstRun(first)) }
+        if resets.demo != nil {
+            followResets {
+                await first.value
+                await self.announceDemoReset()
+            }
+        }
     }
 
     /// Returns false when the engine should stop.
@@ -190,12 +212,18 @@ public actor Engine {
             settings.markWhatsNewSeen(WhatsNewNotes.revision)
         case .update(let action):
             update(action)
+        case .useReset(let provider, let confirmed, let offer):
+            if confirmed, let offer, ResetCenter.providers.contains(provider) {
+                followResets { await self.useReset(provider, offer: offer) }
+            }
+        case .resetsSeen:
+            resets.center.menuOpened()
         }
         emitState()
         return true
     }
 
-    /// Runs whatever is due: the refresh tick, network recovery, alert expiry and the once-a-minute state.
+    /// Runs whatever is due: the refresh tick, the refresh after a reset, network recovery, alert expiry and the once-a-minute state.
     public func poll() {
         let now = self.now
         var changed = false
@@ -204,6 +232,8 @@ public actor Engine {
             alertsEndAt = nil
             changed = true
         }
+        resetRefreshStep(now: now)
+        launchRetryStep(now: now)
         if now >= nextTick {
             nextTick = now.addingTimeInterval(tickInterval)
             startRefresh(manual: false)
@@ -227,7 +257,7 @@ public actor Engine {
         while true {
             if let task = inFlight {
                 await task.value
-            } else if let task = setupTasks.values.first {
+            } else if let task = setupTasks.values.first ?? resetTasks.values.first {
                 await task.value
             } else if let task = updateCheck ?? updateInstall {
                 await task.value
@@ -236,22 +266,24 @@ public actor Engine {
             }
         }
         setupChanged()
+        resetsChanged()
     }
 
     // MARK: refresh
 
     @discardableResult
-    private func startRefresh(manual: Bool) -> Task<Void, Never> {
+    private func startRefresh(manual: Bool, retrying: Set<ProviderID> = []) -> Task<Void, Never> {
         if let inFlight { return inFlight }
-        let task = Task { await self.performRefresh(manual: manual) }
+        let task = Task { await self.performRefresh(manual: manual, retrying: retrying) }
         inFlight = task
         emitState()
         return task
     }
 
-    private func performRefresh(manual: Bool) async {
+    private func performRefresh(manual: Bool, retrying: Set<ProviderID>) async {
+        let previous = board
         let updated = await UsageRefresher.refresh(board, providers: enabledProviders, now: now,
-                                                   manual: manual, urgent: activeUrgent)
+                                                   manual: manual, urgent: activeUrgent, retrying: retrying)
         board = updated
         saveBoard()
         let now = self.now
@@ -265,9 +297,10 @@ public actor Engine {
         let lowFuel = lowFuelWarnings(in: updated, history: recorded, now: now)
         for message in NotificationTexts.messages(for: lowFuel, now: now) { send(.notify(message)) }
         raise(lowFuel: lowFuel, at: now)
+        receiveResets(updated.freshSnapshots(since: previous))
         let wasUrgent = !urgent.isEmpty
         updateUrgent(now: now)
-        if manual || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+        if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
         inFlight = nil
         emitState()
     }
@@ -310,6 +343,13 @@ public actor Engine {
         guard let next = UsageRefresher.nextRefreshDate(board, providers: enabledProviders, now: now, manual: true),
               next > now else { return nil }
         return next
+    }
+
+    private func launchRetryStep(now: Date) {
+        let due = Set(launchRetries.filter { $0.value <= now }.keys)
+        guard !due.isEmpty, inFlight == nil else { return }
+        launchRetries = launchRetries.filter { !due.contains($0.key) }
+        startRefresh(manual: false, retrying: due)
     }
 
     // MARK: network recovery
@@ -406,6 +446,67 @@ public actor Engine {
 
     private func isVisible(_ provider: ProviderID) -> Bool {
         settings.providers.contains(provider) && settings.isEnabled(provider)
+    }
+
+    // MARK: resets
+
+    private func receiveResets(_ fresh: [UsageSnapshot]) {
+        var state = alertState
+        for snapshot in fresh where snapshot.resets != nil || resets.demo != nil {
+            let arrival = resets.received(snapshot, alertState: &state)
+            followResets { await self.tell(arrival, in: snapshot) }
+        }
+        saveAlertState(state)
+    }
+
+    /// Reads the expiry date from the CLI, which can take seconds, so no refresh waits for it.
+    private func tell(_ arrival: ResetArrival?, in snapshot: UsageSnapshot) async {
+        guard let arrival, settings.tellsAboutNewResets else { return await resets.readDetails(for: snapshot) }
+        if let message = await resets.announce(arrival, in: snapshot) { send(.notify(message)) }
+    }
+
+    private func announceDemoReset() async {
+        guard let snapshot = board.snapshot(for: .openai) else { return }
+        _ = await resets.announce(ResetDemo.arrival(for: .openai), in: snapshot)
+    }
+
+    private func useReset(_ provider: ProviderID, offer: String) async {
+        guard isVisible(provider), let snapshot = board.snapshot(for: provider),
+              await resets.use(snapshot, offer: offer) else { return }
+        resetRefreshes.insert(provider)
+        resetRefreshStep(now: now)
+    }
+
+    /// A refresh already under way can hold the count from before the reset, and one inside the request floor fetches nothing.
+    private func resetRefreshStep(now: Date) {
+        resetRefreshes = resetRefreshes.filter(settings.isEnabled)
+        guard !resetRefreshes.isEmpty, inFlight == nil else { return }
+        let due = enabledProviders.filter {
+            resetRefreshes.contains($0.id) && UsageRefresher.nextRequestDate(board, provider: $0, now: now, manual: true) <= now
+        }
+        guard !due.isEmpty else { return }
+        resetRefreshes.subtract(due.map(\.id))
+        startRefresh(manual: true)
+    }
+
+    /// The engine keeps each task so tests can wait for it.
+    private func followResets(_ work: @escaping @Sendable () async -> Void) {
+        let id = UUID()
+        resetTasks[id] = Task {
+            await work()
+            self.resetTasks[id] = nil
+            self.resetsChanged()
+        }
+    }
+
+    private func resetStates() -> [ProviderID: OfferedResets] {
+        var states: [ProviderID: OfferedResets] = [:]
+        for snapshot in board.snapshots where isVisible(snapshot.provider) { states[snapshot.provider] = resets.state(for: snapshot) }
+        return states
+    }
+
+    private func resetsChanged() {
+        if resetStates() != emittedResets { emitState() }
     }
 
     // MARK: saving
@@ -659,6 +760,7 @@ public actor Engine {
         if let task = setupCenterTask { return task }
         let tools = settings.providers.compactMap(CLITool.forProvider)
         let backend = dependencies.setupBackend
+        let traceStore = dependencies.setupTraceStore
         let board = setupBoard
         let clock = dependencies.clock
         let sleep = dependencies.setupSleep
@@ -668,7 +770,7 @@ public actor Engine {
         }
         let task = Task { @MainActor in
             SetupCenter(tools: tools, backend: backend, board: board, refresh: refresh, changed: changed,
-                        now: clock, sleep: sleep)
+                        now: clock, sleep: sleep, traceStore: traceStore)
         }
         setupCenterTask = task
         return task
@@ -711,11 +813,12 @@ public actor Engine {
                                              whatsNew: WhatsNewInput(freshInstall: freshInstall, forcedUnseen: whatsNewForced),
                                              setup: setupInput,
                                              update: UpdateInput(phase: updatePhase, installedVersion: dependencies.appVersion),
-                                             seasonOverride: dependencies.seasonOverride))
+                                             seasonOverride: dependencies.seasonOverride, resets: resetStates()))
     }
 
     private func emitState() {
         emittedSetupVersion = setupBoard.version
+        emittedResets = resetStates()
         let state = currentState()
         lastStateAt = state.generatedAt
         lastManualAllowed = state.refresh.manualAllowed
@@ -726,7 +829,15 @@ public actor Engine {
         DiagnosticsReport.render(appVersion: dependencies.appVersion, system: dependencies.platform.systemName,
                                  osVersion: dependencies.osVersion, now: now,
                                  credentialFiles: dependencies.credentialFiles(),
-                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines())
+                                 board: Sanitizer.board(board), recentLog: UsageLog.recentLines(), setup: setupReportLines())
+    }
+
+    private func setupReportLines() -> [String] {
+        let tools = CLITool.allCases.filter { dependencies.platform.providers.contains($0.provider) }
+        let store = dependencies.setupTraceStore
+        return DiagnosticsReport.setupSection(tools: tools, lookups: store.lookups, installs: store.installs,
+                                              home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                              windows: dependencies.platform == .windows)
     }
 
     private func send(_ message: OutboundMessage) {

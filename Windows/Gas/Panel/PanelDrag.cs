@@ -17,6 +17,7 @@ public enum PanelPart
     Body,
     Edge,
     Pill,
+    Resets,
 }
 
 public sealed class PanelDrag

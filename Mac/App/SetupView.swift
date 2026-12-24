@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 import UsageCore
 
@@ -79,14 +78,7 @@ struct SetupView: View {
     private func action(for state: SetupState, provider: ProviderID) -> some View {
         switch state {
         case .cliMissing:
-            if let installPage = CLITool.allCases.first(where: { $0.provider == provider })?.installPageURL {
-                HStack(spacing: 8) {
-                    Button("Install guide") { NSWorkspace.shared.open(installPage) }
-                    Button("Set up") { model.setUp(provider) }
-                }
-            } else {
-                Button("Set up") { model.setUp(provider) }
-            }
+            Button("Set up") { model.setUp(provider) }
         case .notLoggedIn, .loginTimedOut:
             Button("Sign in") { model.setUp(provider) }
         case .readError, .installFailed, .binaryNotFound, .loginCheckFailed, .cancelled:
@@ -116,9 +108,6 @@ struct SetupView: View {
         case .ready: return "Ready"
         case .cliMissing:
             let tool = CLITool.allCases.first { $0.provider == provider }?.displayName ?? provider.clientName
-            if provider == .gemini {
-                return "Antigravity (agy) or \(tool) is not installed. Set up installs \(tool) with Homebrew or npm and opens the sign-in."
-            }
             return "\(tool) is not installed. Set up downloads \(installerSource(provider)) official installer and opens the sign-in page."
         case .notLoggedIn:
             if provider == .gemini {

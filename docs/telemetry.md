@@ -26,6 +26,8 @@ At most one send a day, at launch or at an hourly check. Nothing is sent until y
 | `provider_error_categories` | counts of gas's own error categories per provider, for example `{"claude": {"rate_limited": 2}}` |
 | `menu_opens` | how often the menu was opened |
 | `low_fuel_warnings` | how many low-fuel warnings gas showed |
+| `reset_notifications` | how many times gas told you about a new limit reset |
+| `resets_used` | how many times the answer to `Use reset` was `reset` or `alreadyRedeemed`; an unclear attempt that later proved successful is not counted |
 | `feedback_bug_clicks` | clicks on the report-a-bug button |
 | `feedback_feature_clicks` | clicks on the suggest-a-feature button |
 | `star_clicks` | clicks on the star button |

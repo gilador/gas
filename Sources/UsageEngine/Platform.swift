@@ -131,7 +131,7 @@ public enum ProviderFactory {
             (.openai, ProviderID.openai.clientName, FileCodexAuthReader.defaultURL(environment: environment)),
             (.xai, ProviderID.xai.clientName, FileGrokAuthReader.defaultURL(environment: environment)),
             (.gemini, "Antigravity (agy)", FileGeminiAuthReader.defaultAntigravityURL(environment: environment)),
-            (.gemini, ProviderID.gemini.clientName, FileGeminiAuthReader.defaultURL(environment: environment))
+            (.gemini, "Gemini CLI", FileGeminiAuthReader.defaultURL(environment: environment))
         ].filter { platform.providers.contains($0.0) }
         return files.map { _, client, url in
             CredentialFileSummary(client: client, path: displayPath(url.path, home: home, platform: platform),

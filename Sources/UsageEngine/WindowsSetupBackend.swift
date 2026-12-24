@@ -11,13 +11,10 @@ public struct WindowsSetupBackend: SetupBackend {
 
     typealias HiddenRun = @Sendable (_ executable: URL, _ arguments: [String], _ environment: [String: String]?,
                                      _ timeout: TimeInterval) async -> HiddenRunResult
-    typealias LocateNpm = @Sendable () async -> URL?
 
     private let signInFolder: URL
     private let environment: [String: String]
     private let runHidden: HiddenRun
-    private let locateNpm: LocateNpm
-    private let npm = FoundNpm()
 
     public init(stateDirectory: URL, environment: [String: String]) {
         self.init(stateDirectory: stateDirectory, environment: environment) { executable, arguments, environment, timeout in
@@ -25,27 +22,18 @@ public struct WindowsSetupBackend: SetupBackend {
         }
     }
 
-    init(stateDirectory: URL, environment: [String: String], runHidden: @escaping HiddenRun,
-         locateNpm: @escaping LocateNpm = { await GeminiWindowsInstall.locateNpm() }) {
+    init(stateDirectory: URL, environment: [String: String], runHidden: @escaping HiddenRun) {
         self.signInFolder = stateDirectory.appendingPathComponent("sign-in", isDirectory: true)
         self.environment = environment
         self.runHidden = runHidden
-        self.locateNpm = locateNpm
     }
 
-    /// A missing Gemini CLI also looks for npm, so the row can say whether Set up can install it.
     public func locate(_ tool: CLITool) async -> URL? {
-        let found = await tool.locateOnWindows()
-        if found == nil, tool.windowsInstaller == .npm { npm.set(await locateNpm()) }
-        return found
+        await tool.locateOnWindows()
     }
 
     public func canInstall(_ tool: CLITool) -> Bool {
-        switch tool.windowsInstaller {
-        case .powerShell: return true
-        case .npm: return npm.found
-        case .page: return false
-        }
+        tool.windowsInstallArguments() != nil
     }
 
     public func installPage(_ tool: CLITool) -> URL? {
@@ -53,7 +41,6 @@ public struct WindowsSetupBackend: SetupBackend {
     }
 
     public func install(_ tool: CLITool) async -> ProcessOutput {
-        if tool.windowsInstaller == .npm { return await installWithNpm() }
         guard let arguments = tool.windowsInstallArguments() else { return InstallText.output(exitCode: nil, started: false) }
         let variables = tool.windowsInstallEnvironment(from: environment)
         let result = await runHidden(CLITool.windowsPowerShell(environment: environment), arguments, variables,
@@ -61,18 +48,9 @@ public struct WindowsSetupBackend: SetupBackend {
         return InstallText.output(exitCode: result.exitCode, started: result.started)
     }
 
-    private func installWithNpm() async -> ProcessOutput {
-        let found = await locateNpm()
-        npm.set(found)
-        guard let found else { return InstallText.output(exitCode: nil, started: false) }
-        let variables = GeminiWindowsInstall.environment(npm: SignInConsole.windowsPath(found), from: environment)
-        let result = await runHidden(found, GeminiWindowsInstall.arguments, variables, Self.installTimeout)
-        return InstallText.output(exitCode: result.exitCode, started: result.started)
-    }
-
     public func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupLoginProcess)? {
         if tool == .gemini {
-            // Gemini CLI signs in inside its interactive session, so it needs a visible console, as on the Mac.
+            // agy and Gemini CLI talk to the user while signing in, so they need a visible console, as on the Mac.
             return await openSignIn(tool, executable: executable).map { _ in ConsoleLogin() }
         }
         return HiddenChild.start(executable: executable, arguments: tool.loginArguments, environment: nil, captureOutput: false)
@@ -98,6 +76,13 @@ public struct WindowsSetupBackend: SetupBackend {
         return tool.parseLoginStatus(output: result.output, exitCode: result.exitCode)
     }
 
+    public func shellVersion() async -> String? {
+        let result = await HiddenChild.run(executable: CLITool.windowsPowerShell(environment: environment),
+                                           arguments: ["-NoProfile", "-NonInteractive", "-Command", "$PSVersionTable.PSVersion.ToString()"],
+                                           timeout: Self.statusTimeout, captureOutput: true)
+        return ShellVersion.parse(result.output)
+    }
+
     public func openSignIn(_ tool: CLITool, executable: URL) async -> URL? {
         SignInConsole.open(tool, executable: executable, folder: signInFolder,
                            powerShell: CLITool.windowsPowerShell(environment: environment))
@@ -106,16 +91,6 @@ public struct WindowsSetupBackend: SetupBackend {
     public static let renewRunner: ClaudeCodeRenewer.Runner = { executable, arguments in
         await HiddenChild.run(executable: executable, arguments: arguments, timeout: 90).exitCode
     }
-}
-
-/// Whether npm was there at the last look; `canInstall` is synchronous, so it reads this.
-private final class FoundNpm: @unchecked Sendable {
-    private let lock = NSLock()
-    private var url: URL?
-
-    var found: Bool { lock.lock(); defer { lock.unlock() }; return url != nil }
-
-    func set(_ value: URL?) { lock.lock(); url = value; lock.unlock() }
 }
 
 /// The sign-in console outlives the engine, so there is nothing to end.

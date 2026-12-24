@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using Gas.Theme;
@@ -23,6 +24,7 @@ public partial class PopupView : UserControl
 
     public event Action? RefreshRequested;
     public event Action? SettingsRequested;
+    public event Action? AboutRequested;
     public event Action? QuitRequested;
     public event Action<string>? SignInRequested;
     public event Action<string>? SetUpRequested;
@@ -32,6 +34,8 @@ public partial class PopupView : UserControl
     public event Action? StarRequested;
     public event Action<string>? UpdateRequested;
     public event Action? ReleasePageRequested;
+    public event Action<string>? UseResetRequested;
+    public event Action<string>? LinkRequested;
 
     public void ApplyTheme(ThemePalette theme)
     {
@@ -47,7 +51,6 @@ public partial class PopupView : UserControl
         Resources["Gas.Pressed"] = theme.Pressed;
         Resources["Gas.Link"] = theme.Link;
         Resources["Gas.Track"] = theme.Track;
-        Resources["Gas.Overlay"] = theme.Overlay;
         Resources["Gas.Accent"] = theme.Accent;
         Resources["Gas.Warning"] = theme.OrangeText;
         Shadow.Color = theme.ShadowColor;
@@ -60,6 +63,7 @@ public partial class PopupView : UserControl
     public void Show(PopupModel model)
     {
         WhatsNewButton.Visibility = model.WhatsNewRow ? Visibility.Visible : Visibility.Collapsed;
+        if (model.WhatsNew is not null && WhatsNewSection.Visibility != Visibility.Visible) WhatsNewSection.CloseEarlier();
         WhatsNewSection.Visibility = model.WhatsNew is null ? Visibility.Collapsed : Visibility.Visible;
         if (model.WhatsNew is { } whatsNew) WhatsNewSection.Show(whatsNew);
         UsagePart.Visibility = model.WhatsNew is null ? Visibility.Visible : Visibility.Collapsed;
@@ -73,6 +77,7 @@ public partial class PopupView : UserControl
         RefreshButton.IsEnabled = model.RefreshEnabled;
         RefreshButton.ToolTip = model.RefreshTip;
         SettingsHolder.Visibility = model.SettingsAvailable ? Visibility.Visible : Visibility.Collapsed;
+        HeartButton.Visibility = SettingsHolder.Visibility;
         SettingsDot.Visibility = model.SettingsDot ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.Visibility = model.PanelToggleAvailable ? Visibility.Visible : Visibility.Collapsed;
         PanelToggle.IsChecked = model.PanelToggleOn;
@@ -124,20 +129,45 @@ public partial class PopupView : UserControl
 
     private void OnSettings(object sender, RoutedEventArgs e) => SettingsRequested?.Invoke();
 
+    private void OnHeart(object sender, RoutedEventArgs e) => AboutRequested?.Invoke();
+
     private void OnQuit(object sender, RoutedEventArgs e) => QuitRequested?.Invoke();
 
     private void OnPanelToggle(object sender, RoutedEventArgs e) => PanelToggled?.Invoke(PanelToggle.IsChecked == true);
 
     private void OnWhatsNew(object sender, RoutedEventArgs e) => WhatsNewRequested?.Invoke();
 
-    private void OnSignIn(object sender, RoutedEventArgs e)
+    private void OnNoticeAction(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { Tag: string id }) SignInRequested?.Invoke(id);
+        if (sender is not FrameworkElement { DataContext: ProviderView provider }) return;
+        switch (provider.NoticeAction)
+        {
+            case NoticeAction.SignIn: SignInRequested?.Invoke(provider.Id); break;
+            case NoticeAction.TryAgain: RefreshRequested?.Invoke(); break;
+            case NoticeAction.SetUp: SetUpRequested?.Invoke(provider.Id); break;
+        }
     }
 
     private void OnSetUp(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string id }) SetUpRequested?.Invoke(id);
+    }
+
+    private void OnUseReset(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string id }) UseResetRequested?.Invoke(id);
+    }
+
+    private void OnResetCount(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: ProviderView { Resets.CountClickable: true } provider }) return;
+        e.Handled = true;
+        UseResetRequested?.Invoke(provider.Id);
+    }
+
+    private void OnResetFallback(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { Tag: string url } && ResetsView.Https(url) is { } safe) LinkRequested?.Invoke(safe);
     }
 }
 

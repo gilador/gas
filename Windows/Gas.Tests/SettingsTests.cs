@@ -189,7 +189,7 @@ public class SettingsTests
         var harness = new Harness();
         harness.Model.Accept(State("state-healthy.json"));
         var providers = harness.Model.Providers;
-        Assert.Equal(["claude", "openai", "xai"], providers.Select(provider => provider.Id));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], providers.Select(provider => provider.Id));
         var xai = providers[2];
         Assert.Equal("xAI (Grok)", xai.Name);
         Assert.False(xai.Enabled);
@@ -207,7 +207,29 @@ public class SettingsTests
         Assert.Equal([@"{""type"":""setProviderEnabled"",""provider"":""xai"",""enabled"":true}"], harness.Lines);
         Assert.True(harness.Model.Providers.Single(provider => provider.Id == "xai").Enabled);
         harness.Model.Accept(State("state-grok.json"));
-        Assert.Equal([true, true, true], harness.Model.Providers.Select(provider => provider.Enabled));
+        Assert.Equal([true, true, true, false], harness.Model.Providers.Select(provider => provider.Enabled));
+    }
+
+    [Fact]
+    public void GeminiIsListedWithItsHelpText()
+    {
+        var harness = new Harness();
+        harness.Model.Accept(State("state-gemini.json"));
+        var gemini = harness.Model.Providers.Single(provider => provider.Id == "gemini");
+        Assert.Equal("Gemini", gemini.Name);
+        Assert.True(gemini.CanDisable);
+        Assert.Equal(@"Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\.gemini to show your Gemini usage.", gemini.HelpText);
+    }
+
+    [Fact]
+    public void TurningGeminiOnAsksTheEngine()
+    {
+        var harness = new Harness();
+        harness.Model.Accept(State("state-healthy.json"));
+        Assert.False(harness.Model.Providers.Single(provider => provider.Id == "gemini").Enabled);
+        harness.Model.SetProviderEnabled("gemini", true);
+        Assert.Equal([@"{""type"":""setProviderEnabled"",""provider"":""gemini"",""enabled"":true}"], harness.Lines);
+        Assert.True(harness.Model.Providers.Single(provider => provider.Id == "gemini").Enabled);
     }
 
     [Fact]

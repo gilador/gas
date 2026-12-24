@@ -3,9 +3,12 @@ import UsageCore
 
 struct MenuContentView: View {
     @ObservedObject var viewModel: UsageViewModel
+    @ObservedObject var resets: ResetActions
     let onSettings: () -> Void
+    let onAbout: () -> Void
     let onSetup: () -> Void
     let onSignIn: (ProviderID) -> Void
+    let onQuit: () -> Void
     @ObservedObject private var updates = UpdateModel.shared
     @ObservedObject private var whatsNew = WhatsNewModel.shared
     @State private var hoversRefresh = false
@@ -45,6 +48,7 @@ struct MenuContentView: View {
         }
         .padding(12)
         .frame(width: 280)
+        .onAppear { resets.menuOpened() }
     }
 
     @ViewBuilder
@@ -60,9 +64,11 @@ struct MenuContentView: View {
             ForEach(Array(viewModel.visibleSnapshots.enumerated()), id: \.element.provider) { index, snapshot in
                 if index > 0 { Divider() }
                 ProviderSection(snapshot: snapshot,
+                                resets: { resets.state(for: snapshot) },
                                 onRetry: { Task { await viewModel.refresh(manual: true) } },
                                 onSetup: onSetup,
                                 onSignIn: { onSignIn(snapshot.provider) },
+                                onUseReset: { resets.use(snapshot.provider) },
                                 emptyAt: { viewModel.emptyAt(snapshot.provider, $0, now: Date()) })
             }
             if let updated = viewModel.board.latestFetchedAt {
@@ -112,11 +118,33 @@ struct MenuContentView: View {
             .buttonStyle(.plain)
             .help("Preferences")
 
-            Button(action: confirmQuit) {
+            Button(action: onAbout) {
+                Image(systemName: "heart")
+            }
+            .buttonStyle(.plain)
+            .help("About gas")
+            .accessibilityLabel("About gas")
+
+            Button(action: onQuit) {
                 Image(systemName: "power")
             }
             .buttonStyle(.plain)
             .help("Quit")
+
+            #if DEBUG
+            if ResetActions.isDemo {
+                Button { resets.addDemoReset() } label: {
+                    Image(systemName: "plus.circle")
+                }
+                .buttonStyle(.plain)
+                .help("Demo: add a reset")
+                Button { NotificationCenter.default.post(name: .debugCriticalNotice, object: nil) } label: {
+                    Image(systemName: "exclamationmark.triangle")
+                }
+                .buttonStyle(.plain)
+                .help("Demo: critical limit dialog")
+            }
+            #endif
 
             Spacer()
 
@@ -135,19 +163,6 @@ struct MenuContentView: View {
     private func waitText(until end: Date, now: Date) -> String {
         let seconds = max(1, Int(end.timeIntervalSince(now).rounded(.up)))
         return "Try again in \(seconds) second\(seconds == 1 ? "" : "s")"
-    }
-
-    private func confirmQuit() {
-        let alert = NSAlert()
-        alert.messageText = "Quit gas?"
-        alert.informativeText = "The menu bar item and desktop panel will stop updating until you reopen the app."
-        alert.addButton(withTitle: "Quit")
-        let cancel = alert.addButton(withTitle: "Cancel")
-        cancel.keyEquivalent = "\u{1b}"   // Escape cancels
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn {
-            NSApplication.shared.terminate(nil)
-        }
     }
 }
 

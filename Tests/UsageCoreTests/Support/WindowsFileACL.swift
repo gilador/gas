@@ -22,6 +22,7 @@ enum WindowsFileACL {
     }
 
     static func restrictToCurrentUser(_ url: URL, also others: [String] = []) throws {
+        try icacls([url.path, "/setowner", "*\(currentUserSID)"])
         var arguments = [url.path, "/inheritance:r", "/grant:r", "*\(currentUserSID):F"]
         for sid in others { arguments += ["/grant", "*\(sid):F"] }
         try icacls(arguments)

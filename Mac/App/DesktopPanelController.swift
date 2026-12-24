@@ -4,26 +4,29 @@ import SwiftUI
 import UsageCore
 
 @MainActor
-final class DesktopPanelController {
+final class DesktopPanelController: NSObject, NSPopoverDelegate {
     var viewModel: UsageViewModel?
     var setupModel: SetupModel?
+    var onQuit: () -> Void = {}
+    var onMenuClose: () -> Void = {}
 
     private var panel: NSPanel?
     // Lazy: a hosting view made before the app finishes launching stops the panel from sizing to its content.
     private lazy var decoration = HolidayDecorationWindow()
     private var moveObserver: NSObjectProtocol?
-    private var resizeObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var defaultsObserver: NSObjectProtocol?
     private var themeObserver: AnyCancellable?
     private var spaceObserver: NSObjectProtocol?
     private var appliedScope: PanelSpaceScope?
+    private var reportedSize: NSSize?
     private var topRight: NSPoint?
     /// Where the panel sits without the holiday decoration's push; this is what gets saved.
     private var home: NSPoint?
     private var placed: NSPoint?
     private var shownTheme: SeasonalTheme?
     private var settingsWindow: NSWindow?
+    private let aboutRequest = AboutRequest()
     private var setupWindow: NSWindow?
     private var whatsNewWindow: NSWindow?
     private var privacyWindow: NSWindow?
@@ -43,14 +46,12 @@ final class DesktopPanelController {
         if panel == nil { panel = makePanel(viewModel: viewModel) }
         guard let panel else { return }
         panel.level = .floating   // re-assert always-on-top each time it's shown
+        // The layout reports the content's size, so the panel has it before it is on the screen.
         panel.layoutIfNeeded()
-        if let content = panel.contentView {
-            let fitting = content.fittingSize
-            if fitting.width > 0, fitting.height > 0 {
-                panel.setContentSize(fitting)
-            }
-        }
-        positionPanel(panel)
+        if topRight != nil { applyReportedSize() }
+        let size = reportedSize ?? panel.frame.size
+        reportedSize = nil
+        positionPanel(panel, size: size)
         panel.orderFrontRegardless()
         decoration.attach(to: panel)
     }
@@ -66,7 +67,7 @@ final class DesktopPanelController {
         appliedScope = scope
         panel.collectionBehavior = scope.collectionBehavior
         if let primary = scopedVisibleFrame, let home {
-            place(panel, home: PanelOverhang.none.fit(home, size: panel.frame.size, in: primary), in: primary)
+            place(panel, home: PanelOverhang.none.fit(home, size: panel.frame.size, in: primary), size: panel.frame.size)
         }
         if panel.isVisible {
             // Re-ordering makes WindowServer apply the updated space/full-screen behavior immediately.
@@ -90,12 +91,15 @@ final class DesktopPanelController {
         if let menuPopover, menuPopover.isShown { menuPopover.close(); return }
         let popover = NSPopover()
         popover.behavior = .transient
+        popover.delegate = self
         popover.appearance = NSAppearance(named: .darkAqua)
         popover.contentViewController = NSHostingController(
-            rootView: MenuContentView(viewModel: viewModel,
+            rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets,
                                       onSettings: { [weak self] in self?.openSettings() },
+                                      onAbout: { [weak self] in self?.openAbout() },
                                       onSetup: { [weak self] in self?.openSetup() },
-                                      onSignIn: { [weak self] in self?.signIn($0) }))
+                                      onSignIn: { [weak self] in self?.signIn($0) },
+                                      onQuit: onQuit))
         NSApp.activate()
         let horizontal = UserDefaults.standard.bool(forKey: DesktopPanelView.horizontalKey)
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: horizontal ? .minY : .minX)
@@ -106,13 +110,23 @@ final class DesktopPanelController {
         menuPopover = popover
     }
 
+    // Both: a click can reach the card while the menu fades out, and just after.
+    func popoverWillClose(_ notification: Notification) { onMenuClose() }
+    func popoverDidClose(_ notification: Notification) { onMenuClose() }
+
+    func openAbout() {
+        aboutRequest.ask()
+        openSettings()
+    }
+
     func openSettings() {
         guard let viewModel else { return }
         NSApp.activate(ignoringOtherApps: true)
         if settingsWindow == nil {
             let hosting = NSHostingController(rootView: PreferencesView(viewModel: viewModel,
                                                                        onSetup: { [weak self] in self?.openSetup() },
-                                                                       onWhatsNew: { [weak self] in self?.openWhatsNew() }))
+                                                                       onWhatsNew: { [weak self] in self?.openWhatsNew() },
+                                                                       aboutRequest: aboutRequest))
             hosting.sizingOptions = [.minSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "Settings"
@@ -192,20 +206,36 @@ final class DesktopPanelController {
 
     func openWhatsNew() {
         NSApp.activate(ignoringOtherApps: true)
-        if whatsNewWindow == nil {
-            let hosting = NSHostingController(rootView: WhatsNewView(onDone: { [weak self] in
-                self?.whatsNewWindow?.close()
-            }))
+        // A closed window keeps its view state, and Earlier has to start closed.
+        if whatsNewWindow?.isVisible != true {
+            let onDone: () -> Void = { [weak self] in self?.whatsNewWindow?.close() }
+            // Called from inside a layout pass, so the window changes on the next turn.
+            let hosting = NSHostingController(rootView: WhatsNewView(onSize: { [weak self] size in
+                DispatchQueue.main.async { self?.resizeWhatsNew(to: size) }
+            }, onDone: onDone))
+            // SwiftUI would resize the window inside AppKit's layout pass, and that crashes the app.
+            hosting.sizingOptions = []
             let window = NSWindow(contentViewController: hosting)
             window.title = "What's New"
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
+            // Without `onSize` the view has its natural size; the one in the window takes any size it gets.
+            window.setContentSize(NSHostingController(rootView: WhatsNewView(onDone: onDone))
+                .sizeThatFits(in: NSSize(width: 320, height: CGFloat.greatestFiniteMagnitude)))
             window.center()
             whatsNewWindow = window
         }
         WhatsNewModel.shared.markSeen()
         whatsNewWindow?.makeKeyAndOrderFront(nil)
         whatsNewWindow?.orderFrontRegardless()
+    }
+
+    private func resizeWhatsNew(to size: CGSize) {
+        guard let window = whatsNewWindow else { return }
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: size))
+        guard frame.size != window.frame.size else { return }
+        frame.origin = NSPoint(x: window.frame.minX, y: window.frame.maxY - frame.height)
+        window.setFrame(frame, display: true)
     }
 
     private func makePanel(viewModel: UsageViewModel) -> NSPanel {
@@ -226,13 +256,15 @@ final class DesktopPanelController {
         panel.isFloatingPanel = false
 
         let pointer = PointerTracker()
-        let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts, pointer: pointer,
+        let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,
+                                                                  resets: viewModel.resets, pointer: pointer,
                                                                   onTap: { [weak self] in self?.toggleMenu() },
                                                                   onDragStart: { [weak self] in self?.beginDrag(after: $0) },
-                                                                  onDragMove: { [weak self] in self?.continueDrag() }))
+                                                                  onDragMove: { [weak self] in self?.continueDrag() },
+                                                                  onSize: { [weak self] in self?.sizeReported($0) }))
         host.tracker = pointer
-        // Borderless NSPanel only tracks SwiftUI content size with bounds sizing options.
-        host.sizingOptions = [.minSize, .intrinsicContentSize, .maxSize]
+        // SwiftUI would resize the window inside AppKit's layout pass, and a size that keeps changing there crashes the app.
+        host.sizingOptions = []
         panel.acceptsMouseMovedEvents = true
         panel.contentView = host
 
@@ -240,13 +272,6 @@ final class DesktopPanelController {
             forName: NSWindow.didMoveNotification, object: panel, queue: .main) { [weak self] note in
             guard let moved = note.object as? NSWindow else { return }
             MainActor.assumeIsolated { self?.panelMoved(moved) }
-        }
-        resizeObserver = NotificationCenter.default.addObserver(
-            forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated {
-                self?.keepTopRight()
-                if let panel = self?.panel { self?.decoration.follow(panel) }
-            }
         }
         // Async: macOS moves windows of its own after a display change, and the fit has to come after that.
         screenObserver = NotificationCenter.default.addObserver(
@@ -287,18 +312,24 @@ final class DesktopPanelController {
         return PanelOverhang(decoration: HolidayDecorationView.drawnBounds(theme).integral, panelSize: size)
     }
 
-    private func place(_ panel: NSWindow, home: NSPoint, in visible: NSRect?) {
-        let size = panel.frame.size
-        self.home = home
-        topRight = NSPoint(x: home.x + size.width, y: home.y + size.height)
+    private func place(_ panel: NSWindow, home: NSPoint, size: NSSize) {
+        place(panel, at: PanelPlacement(home: home, size: size, overhang: overhang(for: size),
+                                        in: visibleFrame(for: NSRect(origin: home, size: size))))
+    }
+
+    private func place(_ panel: NSWindow, at placement: PanelPlacement) {
+        home = placement.home
+        topRight = placement.topRight
+        // Set before the window moves, so `panelMoved` does not take the change for a move by someone else.
+        placed = placement.frame.origin
         shownTheme = decorationTheme
-        UserDefaults.standard.set(Double(home.x), forKey: Self.originXKey)
-        UserDefaults.standard.set(Double(home.y), forKey: Self.originYKey)
-        let overhang = overhang(for: size)
-        var origin = home
-        if overhang != .none, let visible { origin = overhang.fit(home, size: size, in: visible) }
-        placed = origin
-        if panel.frame.origin != origin { panel.setFrameOrigin(origin) }
+        UserDefaults.standard.set(Double(placement.home.x), forKey: Self.originXKey)
+        UserDefaults.standard.set(Double(placement.home.y), forKey: Self.originYKey)
+        if panel.frame.size != placement.frame.size {
+            panel.setFrame(placement.frame, display: true)
+        } else if panel.frame.origin != placement.frame.origin {
+            panel.setFrameOrigin(placement.frame.origin)
+        }
         decoration.follow(panel)
     }
 
@@ -322,7 +353,7 @@ final class DesktopPanelController {
 
     private func refit() {
         guard let panel, panel.isVisible, let home else { return }
-        place(panel, home: home, in: visibleFrame(for: NSRect(origin: home, size: panel.frame.size)))
+        place(panel, home: home, size: panel.frame.size)
     }
 
     private func visibleFrame(for rect: NSRect) -> NSRect? {
@@ -343,29 +374,34 @@ final class DesktopPanelController {
         let mouse = NSEvent.mouseLocation
         var origin = NSPoint(x: dragStart.origin.x + mouse.x - dragStart.mouse.x,
                              y: dragStart.origin.y + mouse.y - dragStart.mouse.y)
-        let overhang = overhang(for: panel.frame.size)
+        let size = panel.frame.size
+        let overhang = overhang(for: size)
         if let primary = scopedVisibleFrame {
-            origin = overhang.fit(origin, size: panel.frame.size, in: primary)
+            origin = overhang.fit(origin, size: size, in: primary)
         } else if overhang != .none,
            let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? panel.screen)?.visibleFrame {
-            origin = overhang.fit(origin, size: panel.frame.size, in: visible)
+            origin = overhang.fit(origin, size: size, in: visible)
         }
-        place(panel, home: origin, in: nil)
+        place(panel, at: PanelPlacement(home: origin, size: size, overhang: overhang, in: nil))
     }
 
-    /// AppKit keeps the bottom-left corner when the content changes size; a layout flip keeps the top-right one,
-    /// where the top and right edge bands meet, so the panel stays under the pointer.
-    private func keepTopRight() {
-        guard let panel, let topRight else { return }
-        let size = panel.frame.size
-        var origin = NSPoint(x: topRight.x - size.width, y: topRight.y - size.height)
+    /// Called from inside a layout pass, so the window changes on the next turn, once, with the latest size.
+    private func sizeReported(_ size: CGSize) {
+        let scheduled = reportedSize != nil
+        reportedSize = NSSize(width: size.width.rounded(), height: size.height.rounded())
+        guard !scheduled else { return }
+        DispatchQueue.main.async { [weak self] in self?.applyReportedSize() }
+    }
+
+    private func applyReportedSize() {
+        guard let size = reportedSize else { return }
+        reportedSize = nil
+        guard let panel, let topRight, size != panel.frame.size else { return }
         let visible = scopedVisibleFrame ?? (panel.screen ?? NSScreen.main)?.visibleFrame
-        if let visible { origin = PanelOverhang.none.fit(origin, size: size, in: visible) }
-        place(panel, home: origin, in: visible)
+        place(panel, at: PanelPlacement(topRight: topRight, size: size, overhang: overhang(for: size), in: visible))
     }
 
-    private func positionPanel(_ panel: NSPanel) {
-        let size = panel.frame.size
+    private func positionPanel(_ panel: NSPanel, size: NSSize) {
         let defaults = UserDefaults.standard
         let home: NSPoint
         if defaults.object(forKey: Self.originXKey) != nil,
@@ -376,7 +412,7 @@ final class DesktopPanelController {
         } else {
             home = defaultOrigin(size: size)
         }
-        place(panel, home: home, in: visibleFrame(for: NSRect(origin: home, size: size)))
+        place(panel, home: home, size: size)
     }
 
     private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
@@ -400,7 +436,7 @@ final class DesktopPanelController {
 
 /// Liquid Glass freezes its backdrop in windows that are not key; this display-only panel
 /// reports itself key and main so the glass keeps sampling what is behind it.
-final class GlassPanel: NSPanel {
+class GlassPanel: NSPanel {
     override var isKeyWindow: Bool { true }
     override var isMainWindow: Bool { true }
 }

@@ -4,10 +4,9 @@ import Foundation
 public enum PowerShellSignInScript {
     public static func text(for tool: CLITool, executable: String, marker: String) -> String {
         let command = (["& " + quoted(executable)] + tool.loginArguments(for: executable).map(quoted)).joined(separator: " ")
-        let label = tool == .gemini && CLITool.isAntigravity(executable) ? "Antigravity CLI" : tool.displayName
         return [
             "Clear-Host",
-            "Write-Host \(quoted("Signing in to \(label)…"))",
+            "Write-Host \(quoted("Signing in to \(tool.displayName(for: executable))…"))",
             command,
             "if ($LASTEXITCODE -eq 0) { [System.IO.File]::WriteAllText(\(quoted(marker)), '') }",
             "Write-Host \(quoted("You can close this window."))",

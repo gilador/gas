@@ -51,22 +51,32 @@ final class SetupStateTests: XCTestCase {
     func testGrokToolIsTheGrokCLIForXAI() {
         XCTAssertEqual(CLITool.grok.provider, .xai)
         XCTAssertEqual(CLITool.grok.displayName, "Grok CLI")
-        XCTAssertEqual(CLITool.grok.installerURL?.absoluteString, "https://x.ai/cli/install.sh")
+        XCTAssertEqual(CLITool.grok.installerURL.absoluteString, "https://x.ai/cli/install.sh")
         XCTAssertEqual(CLITool.grok.installerShell, "/bin/bash")
         XCTAssertEqual(CLITool.grok.loginArguments, ["login"])
     }
 
-    func testGeminiToolIsTheGeminiCLIForGemini() {
+    func testGeminiToolInstallsAntigravityCLIWithGooglesInstaller() {
         XCTAssertEqual(CLITool.gemini.provider, .gemini)
-        XCTAssertEqual(CLITool.gemini.displayName, "Gemini CLI")
-        XCTAssertNil(CLITool.gemini.installerURL)
-        XCTAssertNil(CLITool.gemini.installCommand)
-        XCTAssertTrue(CLITool.gemini.installsWithPackageManager)
-        XCTAssertFalse(CLITool.grok.installsWithPackageManager)
-        XCTAssertEqual(CLITool.gemini.installPageURL?.absoluteString, "https://github.com/google-gemini/gemini-cli")
+        XCTAssertEqual(CLITool.gemini.displayName, "Antigravity CLI")
+        XCTAssertEqual(CLITool.gemini.installerURL.absoluteString, "https://antigravity.google/cli/install.sh")
+        XCTAssertEqual(CLITool.gemini.installerShell, "/bin/bash")
         XCTAssertEqual(CLITool.gemini.loginArguments, [])
         XCTAssertEqual(CLITool.gemini.loginArguments(for: "/opt/homebrew/bin/agy"), ["login"])
         XCTAssertEqual(CLITool.gemini.loginArguments(for: "/opt/homebrew/bin/gemini"), [])
+    }
+
+    func testTheNameFollowsTheExecutableThatWasFound() {
+        XCTAssertEqual(CLITool.gemini.displayName(for: "/Users/me/.local/bin/agy"), "Antigravity CLI")
+        XCTAssertEqual(CLITool.gemini.displayName(for: "/opt/homebrew/bin/gemini"), "Gemini CLI")
+        XCTAssertEqual(CLITool.gemini.displayName(for: #"C:\Users\me\AppData\Roaming\npm\gemini.cmd"#), "Gemini CLI")
+        XCTAssertEqual(CLITool.grok.displayName(for: "/Users/me/.grok/bin/grok"), "Grok CLI")
+    }
+
+    func testEveryInstallerIsAFixedVendorURL() {
+        XCTAssertEqual(CLITool.allCases.map(\.installerURL.absoluteString),
+                       ["https://claude.ai/install.sh", "https://chatgpt.com/codex/install.sh",
+                        "https://x.ai/cli/install.sh", "https://antigravity.google/cli/install.sh"])
     }
 
     func testAgyOnWindowsAlsoSignsInWithLogin() {
@@ -85,11 +95,20 @@ final class SetupStateTests: XCTestCase {
         XCTAssertEqual(CLITool.gemini.loginCheck, .geminiSignIn)
     }
 
+    func testOnlyAbsoluteWindowsPathsCount() {
+        for path in [#"C:\x"#, "c:/x", #"\\server\share\x"#] {
+            XCTAssertTrue(CLITool.isAbsoluteWindowsPath(path), path)
+        }
+        for path in ["", "C:", "C:x", "relative\\x", "/usr/bin/agy", "1:\\x", "é:\\x"] {
+            XCTAssertFalse(CLITool.isAbsoluteWindowsPath(path), path)
+        }
+    }
+
     func testGrokLocatesItsOwnBinary() async {
         let expected = "/tmp/home/.grok/bin/grok"
         let found = await CLITool.grok.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(found?.path, expected)
     }
@@ -98,7 +117,17 @@ final class SetupStateTests: XCTestCase {
         let expected = "/opt/homebrew/bin/gemini"
         let found = await CLITool.gemini.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
+        })
+        XCTAssertEqual(found?.path, expected)
+    }
+
+    func testAgyIsFoundWhereGooglesInstallerPutsIt() async {
+        let expected = "/tmp/home/.local/bin/agy"
+        let found = await CLITool.gemini.locate(home: "/tmp/home",
+                                                isExecutable: { $0 == expected || $0 == "/opt/homebrew/bin/gemini" }, shellLookup: { _ in
+            XCTFail("Known path should avoid shell lookup")
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(found?.path, expected)
     }
@@ -110,7 +139,7 @@ final class SetupStateTests: XCTestCase {
                                                 isExecutable: { $0 == agy || $0 == gemini },
                                                 shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(found?.path, agy)
     }
@@ -121,7 +150,7 @@ final class SetupStateTests: XCTestCase {
                                                 isExecutable: { $0 == "/custom/bin/gemini" },
                                                 shellLookup: { name in
             queried.append(name)
-            return name == "gemini" ? "/custom/bin/gemini\n" : nil
+            return name == "gemini" ? ProcessOutput(exitCode: 0, output: "/custom/bin/gemini\n") : ProcessOutput(exitCode: 1, output: "")
         })
         XCTAssertEqual(queried, ["agy", "gemini"])
         XCTAssertEqual(found?.path, "/custom/bin/gemini")
@@ -169,18 +198,18 @@ final class SetupStateTests: XCTestCase {
         let expected = "/tmp/home/.local/bin/claude"
         let known = await CLITool.claude.locate(home: "/tmp/home", isExecutable: { $0 == expected }, shellLookup: { _ in
             XCTFail("Known path should avoid shell lookup")
-            return nil
+            return ProcessOutput(exitCode: nil, output: "")
         })
         XCTAssertEqual(known?.path, expected)
 
         let fallback = await CLITool.codex.locate(home: "/tmp/home", isExecutable: { $0 == "/opt/test/codex" },
                                                    shellLookup: { name in
             XCTAssertEqual(name, "codex")
-            return "/opt/test/codex\n"
+            return ProcessOutput(exitCode: 0, output: "/opt/test/codex\n")
         })
         XCTAssertEqual(fallback?.path, "/opt/test/codex")
         let bad = await CLITool.codex.locate(home: "/tmp/home", isExecutable: { _ in false },
-                                              shellLookup: { _ in "not a path" })
+                                              shellLookup: { _ in ProcessOutput(exitCode: 0, output: "not a path") })
         XCTAssertNil(bad)
     }
 

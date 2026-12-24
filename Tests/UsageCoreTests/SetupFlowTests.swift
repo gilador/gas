@@ -18,10 +18,7 @@ final class SetupFlowTests: XCTestCase {
         var refreshCalls = 0
         var sleepCalls = 0
         var onSleep: (() -> Void)?
-        var canInstall = true
         let login = Login()
-
-        func prepareInstall(_ tool: CLITool) async -> Bool { canInstall }
 
         func locate(_ tool: CLITool) async -> URL? { path }
         func install(_ tool: CLITool) async -> ProcessOutput {
@@ -58,17 +55,6 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(runner.sleepCalls, 2)
         XCTAssertEqual(runner.refreshCalls, 1)
         XCTAssertTrue(runner.login.terminated)
-    }
-
-    func testARunnerThatCannotInstallLeavesTheToolMissing() async {
-        let runner = FakeRunner()
-        runner.path = nil
-        runner.canInstall = false
-        let flow = SetupFlow(tool: .gemini, runner: runner)
-        await flow.setUp()
-        XCTAssertEqual(flow.state, .cliMissing)
-        XCTAssertEqual(runner.installCalls, 0)
-        XCTAssertEqual(runner.loginCalls, 0)
     }
 
     func testInstallFailureShowsLastOutputLineAndDoesNotSignIn() async {

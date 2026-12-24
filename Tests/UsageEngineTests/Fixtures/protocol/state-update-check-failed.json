@@ -121,6 +121,7 @@
     "desktopPanelOriginY" : null,
     "holidayDecoration" : true,
     "launchAtLogin" : true,
+    "notifyNewReset" : true,
     "panelExtended" : false,
     "panelHorizontal" : false,
     "panelMinimized" : false,
@@ -155,29 +156,66 @@
     "statusText" : "Couldn't check: GitHub answered HTTP 403"
   },
   "whatsNew" : {
+    "history" : [
+      {
+        "items" : [
+          {
+            "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+            "icon" : "resets",
+            "title" : "Never miss a reset"
+          },
+          {
+            "detail" : "The heart at the bottom of the menu opens About.",
+            "icon" : "heart",
+            "title" : "Show gas some love"
+          }
+        ],
+        "version" : "1.0.43"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+            "icon" : "fixes",
+            "title" : "Bug fixes"
+          }
+        ],
+        "version" : "1.0.42"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Jump to any section from the list on the left.",
+            "icon" : "sidebar",
+            "title" : "Settings sidebar"
+          },
+          {
+            "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+            "icon" : "panel",
+            "title" : "Minimized panel"
+          },
+          {
+            "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+            "icon" : "login",
+            "title" : "Launch at login"
+          },
+          {
+            "detail" : "gas tells you when a new version is out and installs it for you.",
+            "icon" : "update",
+            "title" : "Updates"
+          }
+        ],
+        "version" : "1.0.40"
+      }
+    ],
     "items" : [
       {
         "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. Turn it on in Settings → Providers.",
         "icon" : "gemini",
         "title" : "Gemini & Antigravity support"
-      },
-      {
-        "detail" : "Jump to any section from the list on the left.",
-        "icon" : "sidebar",
-        "title" : "Settings sidebar"
-      },
-      {
-        "detail" : "Click the pill at the top of the floating panel to hide the bars.",
-        "icon" : "panel",
-        "title" : "Minimized panel"
-      },
-      {
-        "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
-        "icon" : "login",
-        "title" : "Launch at login"
       }
     ],
-    "revision" : 5,
+    "revision" : 7,
     "title" : "What's new in gas",
     "unseen" : false
   }

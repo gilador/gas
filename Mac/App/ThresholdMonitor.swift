@@ -44,6 +44,14 @@ final class ThresholdMonitor {
         return warnings
     }
 
+    /// Runs with the setting off too, so turning it on later does not report an old reset.
+    func resetArrivals(in fresh: [UsageSnapshot]) -> [ResetArrival] {
+        var state = loadState()
+        let arrivals = fresh.compactMap { ResetArrivalEvaluator.evaluate($0, state: &state) }
+        saveState(state)
+        return arrivals
+    }
+
     private func loadState() -> NotificationState {
         guard let data = defaults.data(forKey: stateKey),
               let state = try? JSONDecoder().decode(NotificationState.self, from: data) else {

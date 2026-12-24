@@ -71,6 +71,7 @@ public static class InstallPages
         ("code.claude.com", "/"),
         ("github.com", "/openai/codex"),
         ("x.ai", "/cli"),
+        ("antigravity.google", "/download"),
     ];
 
     public static string? Allowed(string? text)

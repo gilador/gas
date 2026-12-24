@@ -305,6 +305,22 @@ public class PanelTests
     }
 
     [Fact]
+    public void ThePanelShowsGeminiWithItsMark()
+    {
+        var state = State("state-gemini.json");
+        var model = PanelModel.Build(state, ThemePalette.Dark);
+        Assert.Equal(state.Providers.Select(provider => provider.Id), model.Items.Select(item => item.Id));
+        var gemini = model.Items.Single(item => item.Id == "gemini");
+        var mask = Assert.IsType<System.Windows.Media.DrawingImage>(gemini.IconMask);
+        Assert.Equal((24d, 24d), (mask.Width, mask.Height));
+        Assert.True(mask.IsFrozen);
+        Assert.Null(gemini.IconGlyph);
+        Assert.Equal("✦", ProviderIcons.Glyph(gemini.Id, "Gemini"));
+        Assert.Same(ThemePalette.Dark.PanelText, gemini.IconBrush);
+        Assert.Equal(1, gemini.IconScale);
+    }
+
+    [Fact]
     public void TheMinimizedTextComesFromTheEngine()
     {
         var model = PanelModel.Build(State("state-problems.json"), ThemePalette.Dark);

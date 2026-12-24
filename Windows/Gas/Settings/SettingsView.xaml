@@ -134,6 +134,13 @@
                         <Slider x:Name="CriticalSlider" Style="{StaticResource Gas.Slider}" Minimum="15" Maximum="100"
                                 TickFrequency="1" SmallChange="1" LargeChange="5" AutomationProperties.Name="Critical %" />
                     </StackPanel>
+                    <Border Style="{StaticResource Gas.RowDivider}" />
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                        <TextBlock Text="Tell me when I get a reset" Style="{StaticResource Gas.RowLabel}" />
+                        <CheckBox x:Name="NotifyNewReset" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="notifyNewReset"
+                                  Click="OnToggle" AutomationProperties.Name="Tell me when I get a reset" />
+                    </Grid>
                 </StackPanel>
             </Border>
         </StackPanel>
@@ -202,7 +209,7 @@
                 <StackPanel Margin="16,12,16,12">
                     <TextBlock Text="gas is free and open source, made for the community 🫶" Style="{StaticResource Gas.RowHelp}" Margin="0"
                                FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Emoji" />
-                    <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI or xAI. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
+                    <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI, xAI or Google. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
                                Style="{StaticResource Gas.RowHelp}" Margin="0,6,0,0" />
                     <Button Style="{StaticResource Gas.LinkButton}" Margin="0,10,0,0" Click="OnRepo" AutomationProperties.Name="gilador/gas on GitHub">
                         <StackPanel Orientation="Horizontal">
@@ -214,7 +221,7 @@
                     </Button>
                     <Button Content="Report a problem" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnReportProblem" />
                     <Button Content="Suggest a feature" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnSuggestFeature" />
-                    <Button Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
+                    <Button x:Name="StarButton" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnStar" />
                     <Button Content="What's new" Style="{StaticResource Gas.LinkButton}" Margin="0,4,0,0" Click="OnWhatsNew" />
                     <Button x:Name="DiagnosticsButton" Content="Copy diagnostics" Style="{StaticResource Gas.Button}" Margin="0,12,0,0"
                             Click="OnCopyDiagnostics" />

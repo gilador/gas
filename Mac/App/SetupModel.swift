@@ -14,11 +14,16 @@ final class SetupModel: ObservableObject {
 
     init(viewModel: UsageViewModel) {
         self.viewModel = viewModel
+        let runner = makeRunner()
         for tool in CLITool.allCases {
-            let flow = SetupFlow(tool: tool, runner: AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader))
+            let flow = SetupFlow(tool: tool, runner: runner)
             flow.onChange = { [weak self] state in self?.rows[tool.provider] = state }
             flows[tool.provider] = flow
         }
+    }
+
+    private func makeRunner() -> AppSetupRunner {
+        AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
     }
 
     var needsAttention: Bool {
@@ -78,7 +83,7 @@ final class SetupModel: ObservableObject {
     func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
         guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
         if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
-        let runner = AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
+        let runner = makeRunner()
         Task {
             guard let executable = await runner.locate(tool) else {
                 UsageLog.note("signin \(tool.rawValue) cli missing")
@@ -125,36 +130,19 @@ private struct AppSetupRunner: SetupRunner {
 
     func locate(_ tool: CLITool) async -> URL? { await tool.locate() }
 
-    func prepareInstall(_ tool: CLITool) async -> Bool {
-        guard tool.installsWithPackageManager, await GeminiInstallPlan.find() == .manual else { return true }
-        let alert = NSAlert()
-        alert.messageText = "Gemini CLI needs Homebrew or npm"
-        alert.informativeText = "gas installs Gemini CLI with Homebrew or npm, and neither is on this Mac. "
-            + "Install one of them, or install Gemini CLI yourself from its install page, then click Set up again."
-        alert.addButton(withTitle: "Open Install Page")
-        alert.addButton(withTitle: "Cancel")
-        NSApp.activate(ignoringOtherApps: true)
-        if alert.runModal() == .alertFirstButtonReturn, let page = tool.installPageURL {
-            NSWorkspace.shared.open(page)
-        }
-        return false
-    }
-
     func install(_ tool: CLITool) async -> ProcessOutput {
-        if tool.installsWithPackageManager {
-            let plan = await GeminiInstallPlan.find()
-            guard let executable = plan.executable, let arguments = plan.arguments else {
-                return ProcessOutput(exitCode: 1, output: "Homebrew or npm not found")
-            }
-            UsageLog.note("setup \(tool.rawValue) install via \(executable.lastPathComponent)")
-            return await ProcessRunner.run(executable: executable, arguments: arguments, timeout: 300, captureOutput: true,
-                                           environment: plan.environment(base: ProcessInfo.processInfo.environment))
-        }
-        guard let command = tool.installCommand else {
-            return ProcessOutput(exitCode: 1, output: "Install from the official page")
-        }
-        return await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                       arguments: ["-c", command], timeout: 300, captureOutput: true)
+        let command = "set -o pipefail; /usr/bin/curl -fsSL \(tool.installerURL.absoluteString) | \(tool.installerShell)"
+        let startedAt = Date()
+        let output = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
+                                             arguments: ["-c", command], timeout: 300, captureOutput: true)
+        let seconds = max(0, Int(Date().timeIntervalSince(startedAt)))
+        SetupTraceStore.shared.recordInstall(tool, InstallRecord(
+            method: "curl | \(tool.installerShell == "/bin/sh" ? "sh" : "bash")", startedAt: startedAt, seconds: seconds,
+            exitCode: output.exitCode,
+            outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: 300,
+                           cancelled: Task.isCancelled),
+            shellVersion: nil))
+        return output
     }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {

@@ -63,6 +63,25 @@ public class SetupTests
     }
 
     [Fact]
+    public void GeminiSetupRowDecodes()
+    {
+        var gemini = Fixture("state-gemini.json").Setup!.Rows.Single(row => row.Provider == "gemini");
+        Assert.Equal("cliMissing", gemini.Kind);
+        Assert.Equal("Gemini", gemini.Title);
+        Assert.Equal("Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.", gemini.StatusText);
+        Assert.Equal(["setUp", "dontUse"], gemini.Buttons.Select(button => button.Id));
+        Assert.IsType<SetupButtonAction.Send>(SetupButtons.For(gemini, "setUp"));
+    }
+
+    [Fact]
+    public void AFailedAntigravityInstallOffersGooglesDownloadPage()
+    {
+        var row = new SetupRow { Provider = "gemini", InstallPageUrl = "https://antigravity.google/download" };
+        var page = Assert.IsType<SetupButtonAction.OpenPage>(SetupButtons.For(row, "openInstallPage"));
+        Assert.Equal("https://antigravity.google/download", page.Url);
+    }
+
+    [Fact]
     public void BusySetupStateDecodes()
     {
         var state = Fixture("state-setup-busy.json");
@@ -227,6 +246,7 @@ public class SetupTests
     [InlineData("https://github.com/openai/codex")]
     [InlineData("https://github.com/openai/codex/blob/main/README.md")]
     [InlineData("https://x.ai/cli")]
+    [InlineData("https://antigravity.google/download")]
     public void AllowedInstallPages(string url)
     {
         Assert.NotNull(InstallPages.Allowed(url));
@@ -256,6 +276,10 @@ public class SetupTests
     [InlineData("https://github.com/openai/codex-evil")]
     [InlineData("https://github.com/")]
     [InlineData("https://x.ai/other")]
+    [InlineData("https://github.com/google-gemini/gemini-cli")]
+    [InlineData("https://antigravity.google/")]
+    [InlineData("https://antigravity.google/download-evil")]
+    [InlineData("https://antigravity.google.evil.example/download")]
     [InlineData("https://code.claude.com/docs en/setup")]
     [InlineData("https://code.claude.com/\ndocs")]
     [InlineData("https://xn--cde-0na.claude.com/")]

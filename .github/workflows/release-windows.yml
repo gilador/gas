@@ -1,0 +1,137 @@
+name: release-windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, for example v1.0.41
+        type: string
+        required: true
+      upload:
+        description: Upload the files to the draft release
+        type: boolean
+        default: false
+
+env:
+  SWIFT_VERSION: "6.4.4"
+  TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check the tag
+        shell: pwsh
+        run: |
+          if ($env:TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            [Console]::Error.WriteLine("the tag must look like v1.2.3")
+            exit 1
+          }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Set build root
+        shell: pwsh
+        run: '"GAS_BUILD_ROOT=$env:USERPROFILE\gas-build" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8'
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Build
+        shell: pwsh
+        run: pwsh -File scripts/windows/build.ps1 -BuildRoot $env:GAS_BUILD_ROOT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-files
+          path: ${{ env.GAS_BUILD_ROOT }}\dist\gas-*-windows-x64.exe*
+          if-no-files-found: error
+          retention-days: 1
+
+  upload:
+    needs: windows
+    if: github.event_name == 'push' || inputs.upload
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check the actor is an admin
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! [[ "$ACTOR" =~ ^[A-Za-z0-9-]+$ ]]; then
+            echo "the actor is not a user name" >&2
+            exit 1
+          fi
+          permission="$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)" || {
+            echo "cannot read the permission of $ACTOR" >&2
+            exit 1
+          }
+          if [ "$permission" != admin ]; then
+            echo "$ACTOR is not an admin, only admins release" >&2
+            exit 1
+          fi
+      - name: Check the tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "the tag must look like v1.2.3" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: windows-files
+          path: files
+      - name: Check the files
+        run: scripts/check-release-files.sh --only windows files "${TAG#v}"
+      - name: Wait for the draft release
+        run: |
+          for i in $(seq 1 31); do
+            if out="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>&1)"; then
+              if [ "$out" = "true" ]; then
+                echo "the draft release $TAG is there"
+                exit 0
+              fi
+              echo "the release $TAG is already published" >&2
+              exit 1
+            fi
+            case "$out" in
+              *"release not found"*) echo "waiting for the draft release $TAG ($i)" ;;
+              *) echo "reading the release failed: $out" >&2; exit 1 ;;
+            esac
+            [ "$i" -lt 31 ] && sleep 60
+          done
+          echo "the draft release $TAG did not appear within 30 minutes" >&2
+          exit 1
+      - name: Upload the files
+        run: |
+          version="${TAG#v}"
+          gh release upload "$TAG" "files/gas-$version-windows-x64.exe" "files/gas-$version-windows-x64.exe.sha256" --repo "$GITHUB_REPOSITORY"
+      - name: Compare the sizes
+        run: |
+          version="${TAG#v}"
+          remote="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | "\(.name) \(.size)"')"
+          for name in "gas-$version-windows-x64.exe" "gas-$version-windows-x64.exe.sha256"; do
+            local_size="$(wc -c < "files/$name" | tr -d ' ')"
+            if ! grep -Fxq "$name $local_size" <<<"$remote"; then
+              echo "the size of $name on the release does not match the built file" >&2
+              exit 1
+            fi
+          done
+          echo "both files are on the draft release with the right sizes"

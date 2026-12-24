@@ -10,7 +10,10 @@ struct PreferencesView: View {
     @ObservedObject var viewModel: UsageViewModel
     let onSetup: () -> Void
     let onWhatsNew: () -> Void
+    @ObservedObject var aboutRequest: AboutRequest
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var burstStart: Date?
 
     @AppStorage("warningThreshold") private var warningThreshold = 65.0
     @AppStorage("criticalThreshold") private var criticalThreshold = 85.0
@@ -34,6 +37,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
+    @AppStorage(ResetSettings.key) private var notifyNewReset = true
     @AppStorage(AnalyticsService.Key.disabled) private var analyticsDisabled = false
     @AppStorage(AnalyticsService.Key.details) private var analyticsDetails = false
     @AppStorage(HolidaySettings.key) private var holidayDecoration = true
@@ -45,6 +49,22 @@ struct PreferencesView: View {
             page
         }
         .frame(minWidth: Self.minimumSize.width, minHeight: Self.minimumSize.height)
+        .task(id: aboutRequest.number) { await showAbout() }
+    }
+
+    private func showAbout() async {
+        burstStart = nil
+        guard aboutRequest.take() else { return }
+        do {
+            // A new window has no section headers to scroll to until its first layout.
+            try await Task.sleep(for: .milliseconds(100))
+            scroller.scroll(to: .about, animated: !reduceMotion)
+            guard !reduceMotion else { return }
+            try await Task.sleep(for: .milliseconds(350))
+            burstStart = Date()
+            try await Task.sleep(for: .seconds(HeartBurst.duration))
+            burstStart = nil
+        } catch {}
     }
 
     private var page: some View {
@@ -122,6 +142,7 @@ struct PreferencesView: View {
                     }
                     Slider(value: Binding(get: { criticalThreshold }, set: { criticalThreshold = $0.rounded() }), in: 15...100)
                 }
+                Toggle("Tell me when I get a reset", isOn: $notifyNewReset)
             }
             section(.floatingPanel) {
                 Toggle("Minimized panel", isOn: $panelMinimized)
@@ -187,6 +208,14 @@ struct PreferencesView: View {
                     .buttonStyle(.link)
                 Button("★ Star on GitHub") { openFeedback(.star) }
                     .buttonStyle(.link)
+                    .overlay {
+                        if let burstStart {
+                            TimelineView(.animation) { context in
+                                HeartBurst(progress: context.date.timeIntervalSince(burstStart) / HeartBurst.duration)
+                            }
+                            .allowsHitTesting(false)
+                        }
+                    }
                 Button("What's new", action: onWhatsNew)
                     .buttonStyle(.link)
                 Button(copiedDiagnostics ? "Copied — paste it into a message" : "Copy diagnostics", action: copyDiagnostics)

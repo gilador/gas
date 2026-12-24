@@ -69,9 +69,6 @@ public enum SetupRows {
     }
 
     public static let openInstallPage = "openInstallPage"
-    /// Gemini CLI installs with npm on Windows; without npm the row says so and offers the install page.
-    public static let geminiNeedsNpm = "Gemini CLI needs npm — or install it yourself. Install Node.js, which includes npm, "
-        + "then choose Try again, or install Gemini CLI from its install page."
 
     static func actions(_ state: SetupState, canInstall: Bool, hasPage: Bool) -> [SetupButton] {
         let tryAgain = SetupButton(id: SetupAction.tryAgain.rawValue, label: "Try again", style: .primary)
@@ -127,7 +124,7 @@ public enum SetupRows {
 
     static func statusText(_ state: SetupState, provider: ProviderID, canInstall: Bool, platform: EnginePlatform,
                            now: Date, calendar: Calendar) -> String {
-        if provider == .gemini, let text = geminiText(state, canInstall: canInstall, platform: platform) { return text }
+        if provider == .gemini, let text = geminiSignInText(state, platform: platform) { return text }
         switch state {
         case .ready: return "Ready"
         case .cliMissing:
@@ -153,21 +150,13 @@ public enum SetupRows {
         }
     }
 
-    /// As in the Mac's SetupView, with PowerShell for Terminal and npm alone for Homebrew or npm.
-    static func geminiText(_ state: SetupState, canInstall: Bool, platform: EnginePlatform) -> String? {
-        let windows = platform == .windows
-        let console = windows ? "PowerShell" : "Terminal"
+    /// agy and Gemini CLI sign in from a console window; the other tools only need the browser.
+    static func geminiSignInText(_ state: SetupState, platform: EnginePlatform) -> String? {
+        let console = platform == .windows ? "PowerShell" : "Terminal"
         switch state {
-        case .cliMissing:
-            guard canInstall else { return windows ? geminiNeedsNpm : nil }
-            return "Antigravity (agy) or Gemini CLI is not installed. Set up installs Gemini CLI with "
-                + (windows ? "npm" : "Homebrew or npm") + " and opens the sign-in."
-        case .notLoggedIn:
-            return "Not logged in. Sign in opens agy or Gemini CLI in \(console) so you can sign in with Google."
-        case .waitingForSignIn:
-            return "Waiting for sign-in in \(console) and your browser…"
-        default:
-            return nil
+        case .notLoggedIn: return "Not logged in. Sign in opens agy or Gemini CLI in \(console) so you can sign in with Google."
+        case .waitingForSignIn: return "Waiting for sign-in in \(console) and your browser…"
+        default: return nil
         }
     }
 

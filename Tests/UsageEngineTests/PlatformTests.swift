@@ -156,7 +156,7 @@ final class PlatformTests: XCTestCase {
                      "Can't read Gemini sign-in", "Gemini denied access", "Gemini returned no usage"] {
             XCTAssertEqual(Sanitizer.message(text), text)
         }
-        XCTAssertEqual(StateBuilder.signInHint(.gemini, platform: .windows), "Run gemini in PowerShell to sign in")
+        XCTAssertEqual(StateBuilder.signInHint(.gemini, platform: .windows), "Run agy login (or gemini) in PowerShell")
     }
 
     func testTheGrokHelpTextNamesThePathOfEachSystem() {

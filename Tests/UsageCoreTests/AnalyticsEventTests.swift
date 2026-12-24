@@ -12,6 +12,8 @@ final class AnalyticsEventTests: XCTestCase {
             errorCategories: [.openai: ["rate_limited": 2]],
             menuOpens: 5,
             lowFuelWarnings: 1,
+            resetNotifications: 6,
+            resetsUsed: 7,
             feedbackBugClicks: 2,
             feedbackFeatureClicks: 3,
             starClicks: 4,
@@ -64,7 +66,7 @@ final class AnalyticsEventTests: XCTestCase {
             "providers_enabled", "providers_signed_out", "provider_error_categories", "menu_opens",
             "floating_panel", "forecast", "reset_countdown", "double_bars", "horizontal_panel",
             "launch_at_login", "auto_update", "renew_claude_token", "display_mode", "notifications",
-            "low_fuel_warnings", "language", "feedback_bug_clicks", "feedback_feature_clicks", "star_clicks",
+            "low_fuel_warnings", "reset_notifications", "resets_used", "language", "feedback_bug_clicks", "feedback_feature_clicks", "star_clicks",
             "app", "$process_person_profile", "$geoip_disable"
         ]
         XCTAssertEqual(Set(props.keys), expected)
@@ -72,6 +74,8 @@ final class AnalyticsEventTests: XCTestCase {
         XCTAssertEqual(props["providers_signed_out"] as? [String], ["xai"])
         XCTAssertEqual(props["provider_error_categories"] as? [String: [String: Int]], ["openai": ["rate_limited": 2]])
         XCTAssertEqual(props["menu_opens"] as? Int, 5)
+        XCTAssertEqual(props["reset_notifications"] as? Int, 6)
+        XCTAssertEqual(props["resets_used"] as? Int, 7)
         XCTAssertEqual(props["display_mode"] as? String, "used")
     }
 

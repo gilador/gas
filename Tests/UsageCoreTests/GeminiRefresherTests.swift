@@ -152,6 +152,10 @@ final class GeminiRefresherTests: XCTestCase {
         XCTAssertEqual(second.snapshot(for: .gemini)?.status, .keychainDenied)
         XCTAssertEqual(counter.count, 1)
 
+        let retried = await UsageRefresher.refresh(second, providers: [gemini], now: start.addingTimeInterval(450), retrying: [.gemini])
+        XCTAssertEqual(retried.snapshot(for: .gemini)?.status, .keychainDenied)
+        XCTAssertEqual(counter.count, 1)
+
         let manual = await UsageRefresher.refresh(second, providers: [gemini], now: start.addingTimeInterval(600), manual: true)
         XCTAssertEqual(manual.snapshot(for: .gemini)?.status, .keychainDenied)
         XCTAssertEqual(counter.count, 2)

@@ -38,7 +38,7 @@ public enum ProcessRunner {
     }
 
     public static func run(executable: URL, arguments: [String], timeout: TimeInterval,
-                           captureOutput: Bool = false, environment: [String: String]? = nil) async -> ProcessOutput {
+                           captureOutput: Bool = false) async -> ProcessOutput {
         let box = ProcessBox()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -46,7 +46,6 @@ public enum ProcessRunner {
                     let process = Process()
                     process.executableURL = executable
                     process.arguments = arguments
-                    if let environment { process.environment = environment }
                     process.currentDirectoryURL = FileManager.default.temporaryDirectory
                     process.standardInput = FileHandle.nullDevice
                     let pipe = Pipe()

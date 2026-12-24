@@ -18,9 +18,10 @@ gas-engine.exe [--state-dir <folder>] [--app-version <version>]
 | `GAS_DEBUG_WHATSNEW` (env, any non-empty value) | Debug builds only: `whatsNew.unseen` is true at start, whatever is stored, until `whatsNewSeen`. For testing and screenshots. A release engine ignores it. |
 | `GAS_DEBUG_THEME` (env, `christmas`, `newyear` or `none`) | Debug builds only: forces the season instead of the date, for `panel.seasonalTheme` (still off while `holidayDecoration` is off) and the seasonal What's new item. Any other value is ignored. A release engine ignores it. |
 | `GAS_DEBUG_UPDATE` (env, `<version>` or `<version>:<phase>`) | Debug builds only, for the self-test and screenshots: update checks find a made-up release of that version without any network, and a download of it always fails (`Update failed: the download did not finish`); nothing is ever run. With `:available`, `:downloading`, `:installing` or `:failed` the engine starts in that phase. Any other value is ignored. A release engine ignores it. Example: `GAS_DEBUG_UPDATE=9.9.9:available`. |
+| `GAS_DEBUG_RESETS` (env, any value, also an empty one) | Debug builds only: Codex shows made-up limit resets (2 for the value `2`, none for `0`, otherwise 1), new at start, the first one expiring four days ahead. `useReset` then talks to an in-memory stand-in that takes two seconds, answers "reset" and lowers the count by one. No `codex` process is started, no notification is sent and nothing about resets is saved. Codex must have a row in `providers`, so with `GAS_DEBUG_DEMO` it works without a sign-in. A release engine ignores it. |
 | `ANTHROPIC_BASE_URL`, `CHATGPT_BASE_URL` (env) | Debug builds only, for development: an `https` URL, or `http` to `127.0.0.1` or `localhost`. Anything else is ignored. A release engine ignores both and always uses the fixed HTTPS endpoints (ADR 0004). |
 
-Files in the state folder: `settings.json`, `alert_state.json`, `usage_board.json`, `usage_history.json`, the `sign-in` folder (the sign-in script and its marker; only the user can open it), and the `updates` folder (the downloaded installer; only the user can open it, and the engine empties it at every start and before every download). The engine is the only writer. The UI never reads or writes them.
+Files in the state folder: `settings.json`, `alert_state.json`, `reset-attempts.json` (the key of a `useReset` whose end is not known, and which reset is still new), `usage_board.json`, `usage_history.json`, the `sign-in` folder (the sign-in script and its marker; only the user can open it), and the `updates` folder (the downloaded installer; only the user can open it, and the engine empties it at every start and before every download). The engine is the only writer. The UI never reads or writes them.
 
 Start the engine with `CreateNoWindow = true` and redirected stdin and stdout, and read stdout all the time: the engine waits while the pipe is full. The CLIs it runs for setup get no window of their own; only the sign-in console is visible.
 
@@ -30,7 +31,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 
 - One JSON object per line, UTF-8, ending in `\n`. Every object has a `type`.
 - The first line from the engine is `hello`. The UI checks `protocol`; a different number means the UI must not use this engine.
-- After `hello` the engine sends `state` at once, then refreshes.
+- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce applies instead of the request floor (60 s; 270 s for `xai`). Each provider still inside its own debounce is refreshed once when that one ends, without waiting for the others.
 - The engine sends `state` after every change, after every command it understood, and at least once a minute.
 - A line the engine cannot read, or a `type` it does not know, is ignored. Extra fields are ignored.
 - The engine exits when its stdin closes or on `quit`. Close stdin to stop it.
@@ -39,7 +40,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 - Dates are ISO 8601 strings in UTC, for example `2026-12-16T12:00:00Z`.
 - A field whose value is absent is left out (read a missing field as `null`).
 
-Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `state-christmas.json`, `state-update-available.json`, `state-update-downloading.json`, `state-update-installing.json`, `state-update-failed.json`, `state-update-check-failed.json`, `notify.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json` and `update-check.json`, `update-install.json`, `update-later.json`) for the UI's commands). Regenerate them with `GAS_UPDATE_FIXTURES=1 swift test --filter UsageEngineTests.ProtocolFixtureTests`. The Swift tests check them, so the C# tests can trust them.
+Fixtures: `Tests/UsageEngineTests/Fixtures/protocol/` holds one file per message (`hello.json`, `state-healthy.json`, `state-problems.json`, `state-setup.json`, `state-setup-busy.json`, `state-grok.json`, `state-christmas.json`, `state-update-available.json`, `state-update-downloading.json`, `state-update-installing.json`, `state-update-failed.json`, `state-update-check-failed.json`, `state-resets.json`, `state-resets-failed.json`, `notify.json`, `notify-reset.json`, `diagnostics.json`, and `inbound/*.json` (including `whatsNewSeen.json` and `update-check.json`, `update-install.json`, `update-later.json`, `useReset.json`, `resetsSeen.json`) for the UI's commands). Regenerate them with `GAS_UPDATE_FIXTURES=1 swift test --filter UsageEngineTests.ProtocolFixtureTests`. The Swift tests check them, so the C# tests can trust them.
 
 ## Engine → UI
 
@@ -60,7 +61,7 @@ A toast to show. The engine already applied the once-per-window rule; show every
 | `id` | string | Stable id, for example `openai#session#critical`. A newer toast with the same id may replace the old one. |
 | `provider` | string | `claude`, `openai` or `xai`. |
 | `title`, `body` | string | The texts to show. |
-| `level` | string | `warning`, `critical` or `lowFuel`. |
+| `level` | string | `warning`, `critical`, `lowFuel` or `reset`. `reset`: the user got a limit reset (id `openai#reset`), sent once per arrival and only while `notifyNewReset` is on. |
 
 ### `diagnostics`
 
@@ -107,15 +108,19 @@ The whole picture. Draw from the latest `state` only.
 | `nextRefreshAt`, `nextRefreshText` | date, string | Next refresh for this provider, for example `in 4 mins`. |
 | `limits` | array | See below. |
 | `headlineLimitId` | string? | The limit that decides whether the provider can be used. |
-| `sessionLimitId`, `weeklyLimitId`, `scopedLimitId` | string? | The session, weekly and per-model limits, if any. |
+| `sessionLimitId`, `weeklyLimitId`, `scopedLimitId` | string? | The session, weekly and per-model limits, if any. `scopedLimitId` marks the pointer on the panel bar and is absent for Gemini. |
 | `panel.percentText` | string | The number for a single bar in the floating panel. |
-| `panel.backLimitId`, `panel.frontLimitId` | string? | Single bar: draw the back layer, then the front layer on top. |
+| `panel.backLimitId`, `panel.frontLimitId` | string? | Single bar: draw the back layer, then the front layer on top. Gemini has only the front layer, its headline limit. |
 | `panel.doubleBarLimitIds` | [string] | Double bars: one bar per id, in this order. |
 | `panel.minimizedText` | string | The number for the minimized panel: the time left (`1h 20m`) while the provider runs low, as in the Mac menu bar, else the same text as `panel.percentText`. |
 | `panel.minimizedLowFuel` | bool | True when `panel.minimizedText` is the time left; the UI draws it in orange. |
+| `panel.resetsText` | string? | The number next to the circular-arrows icon, `1` or `1+`. Absent when the provider has no reset: draw no icon and leave no space. |
+| `panel.resetsHelp` | string? | The tooltip for the circular-arrows icon and its number, shown on hover; the same text as `resets.countHelp`. Present exactly when `panel.resetsText` is. |
+| `panel.resetsNew` | bool? | The circular-arrows icon glows (a slow, soft green pulse on the icon alone). Present exactly when `panel.resetsText` is; the same value as `resets.isNew`. |
 | `lowFuel`, `lowFuelText` | bool, string? | The pump mark and its time, for example `25m`. |
 | `alert` | object? | Blinking badge: `startedAt`, `critical`, `lowFuel`, `badge` (`warning`, `critical` or `lowFuel`). |
 | `helpText` | string | Tooltip for the provider in the floating panel (lines joined by `\n`). |
+| `resets` | object? | The limit resets the user holds. Present only while there is at least one, or a result to show. See below. |
 
 #### `providers[].limits[]`
 
@@ -130,13 +135,38 @@ The whole picture. Draw from the latest `state` only.
 | `severity` | string | `normal`, `warning`, `critical`. Front and back layer colors follow it. |
 | `palette` | string | Menu bar color: `red`, `orange`, `green`, `white` or `purple`. |
 | `purpleLevel` | number? | For `purple`: 0 (light lavender) to 1 (dark purple). |
-| `barLetter` | string | `h`, `w` or empty, under a double bar. |
+| `barLetter` | string | `h`, `w`, `d` or empty, under a double bar. |
 | `resetsAt` | date? | The reset time. |
 | `resetText` | string? | `Resets in 5d 21h` or `Resets on Friday at 2am`, per `showResetCountdown`. |
 | `resetHint` | string? | The other form, for the hover hint. |
 | `forecastText` | string? | `empty in 2h 10m`, shown after the percent. |
 | `lowFuel`, `lowFuelHint` | bool, string? | Show the pump mark with the hint `Empty in 25m at this pace`. |
 | `helpText` | string | Panel tooltip for this bar, for example `Weekly: 59% left`. |
+
+#### `providers[].resets`
+
+A limit reset is a one-time refill of the usage limits, saved on the user's account ([ADR 0022](adr/0022-gas-can-ask-a-provider-cli-to-use-a-reset.md)). The engine decides every word and when the button works; the UI draws, asks for the confirmation and sends `useReset`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `countText` | string? | `1`, or `1+` for more than one. For the circular-arrows icon at the right end of the provider's header line. Absent when only a result is left to show. |
+| `countHelp` | string? | The tooltip for the circular-arrows icon and its number, shown on hover. It ends with `. Click to use it.` while the count is clickable, which is while `canUse` is true: a click on the count, in the popup or on the panel, opens the same confirmation as the button. Present exactly when `countText` is. |
+| `rowText` | string? | The whole menu row, for example `New: 1 reset available · use by Dec 26`. Absent exactly when `countText` is: then draw no row. |
+| `isNew` | bool | The panel icon glows. `resetsSeen` ends it. `rowText` keeps its `New: ` until the next `resetsSeen`. |
+| `canUse` | bool | Show the button with `useText`, enabled. |
+| `offer` | string? | What the button is for: an opaque random value, good for one attempt. `useReset` has to repeat it. It changes after each attempt, and when the account or its count changes. Present exactly when `canUse` is true. |
+| `working` | bool | Show the button with `checkingText`, disabled: an attempt runs, or newer data has not arrived yet. With both `canUse` and `working` false there is no button. They are never both true. |
+| `resultText` | string? | How the last attempt ended, a line under the row. |
+| `fallbackURL` | string? | Show a link with `fallbackText` under `resultText` that opens this page in the browser. Nothing is sent, and nothing opens by itself. |
+| `fallbackText` | string? | `Open Codex`. Present exactly when `fallbackURL` is. |
+| `useText`, `checkingText` | string | `Use reset`, `Checking your limits…`. |
+| `confirmTitle`, `confirmDetail`, `cancelText` | string | The confirmation: `Use a Codex reset?`, `It refills your Codex limits now. This can't be undone.`, `Cancel`. Its other button is `useText`. |
+
+- The button opens the confirmation, and so does a click on the count while `canUse` is true. Only the confirmation's `useText` button sends `useReset`; Enter must not press it and Escape cancels, because a reset cannot be taken back.
+- Keep the `offer` of the `state` the confirmation was opened for, and send that one with `useReset`. Close the confirmation without sending when `canUse` turns false or `offer` changes: the reset the user was asked about is no longer on offer. An offer that was sent once is used up: never send it again, take the next one from the `state`.
+- After `useReset` a `state` with `working` true follows, then one with `resultText`. The engine then refreshes as soon as its request floor allows, and `working` turns false with the new data.
+- A second `useReset` while `working` is ignored. The engine never repeats an attempt by itself.
+- The button goes away by itself when the data is ten minutes old or the last fetch failed; the count stays.
 
 #### `tray`
 
@@ -191,10 +221,13 @@ The engine owns the Windows list and decides when it is unseen; the UI only draw
 |---|---|---|
 | `unseen` | bool | Show the "What's new" row in the popup and the dot. |
 | `title` | string | `What's new in gas`. |
-| `revision` | int | The revision of these notes. Now `4`. |
-| `items` | array | `icon` (string key: `sidebar`, `panel`, `login`, `update`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `revision` | int | The revision of these notes. Now `6`. |
+| `items` | array | The season's greeting and the latest release only. `icon` (string key: `resets`, `fixes`, `sidebar`, `panel`, `login`, `update`, `holiday-christmas`, `holiday-newyear`, `holiday`; the UI maps it to a glyph and draws a neutral one for a key it does not know), `title`, `detail`. |
+| `history` | array | The earlier releases, newest first: `version` (for example `1.0.42`) and `items`, shaped like `items` above. An older UI may ignore it. |
 
-In season the first item greets it: `Merry Christmas 🎄` (`holiday-christmas`) or `Happy New Year 🎉` (`holiday-newyear`), with the detail `A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.` It follows the same theme as `panel.seasonalTheme` but not the `holidayDecoration` switch, as on the Mac. Out of season it is left out. Then `Settings sidebar`, `Minimized panel`, `Launch at login` and `Updates`.
+In season the first item greets it: `Merry Christmas 🎄` (`holiday-christmas`) or `Happy New Year 🎉` (`holiday-newyear`), with the detail `A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.` It follows the same theme as `panel.seasonalTheme` but not the `holidayDecoration` switch, as on the Mac. Out of season it is left out. Then `Never miss a reset`.
+
+The Windows view shows `history` under an `Earlier` row, closed by default, newest first, each release under its version, in a list that scrolls.
 
 The seen revision is stored in `settings.json` as `whatsNewSeenRevision` (the Mac key). `setSetting` cannot change it; only `whatsNewSeen` and the first-run rule do. `unseen` follows `WhatsNewDecision`: a fresh install (the engine started with `setupShown` false) never shows the notes, and when `setupShown` turns true in that run the engine stores the current revision as seen. An install that already had `setupShown` true shows them while nothing is stored or the stored revision is lower.
 
@@ -271,6 +304,8 @@ So the UI never runs anything for updates. There is no message that carries a fi
 | `setupInspect` | | Checks every row again (CLI installed, logged in). Send it when the setup window opens. |
 | `whatsNewSeen` | | The user opened What's new (the popup section or the window). Stores the current revision as seen; `whatsNew.unseen` turns false. |
 | `update` | `action` (string) | `check` (Settings' "Check for updates"), `install` (the `install` button of the banner, or Settings' `installLabel` button) or `later` (the `later` button). See `update`. Any other action is ignored. |
+| `useReset` | `provider` (string), `confirmed` (bool), `offer` (string) | Uses one limit reset through the provider's CLI. Send it only after the user confirmed, with `confirmed` `true` and the `offer` the confirmation was opened for. With any other `confirmed`, with an `offer` that is not the current one, or without one of them, the engine does nothing. Only `openai` can do it today; any other provider is ignored. See `providers[].resets`. |
+| `resetsSeen` | `provider` (string) | The popup opened while a provider has `resets`. Send it once per opening, not once per provider and not on every `state`: the first one ends the glow, the next one also removes `New: ` and an old `resultText`. |
 | `signIn` | `provider` (string) | The popup's "Sign in…" link. The engine opens a console window that signs in, and refreshes when it is done. If the CLI is missing or the window cannot open, `setup.openRequest` grows and the rows are checked again. |
 
 ## Settings
@@ -290,6 +325,7 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `panelHorizontal` | bool | false | Horizontal panel |
 | `panelTransparency` | number | 0.05 | 0 to 1, step 0.05 |
 | `holidayDecoration` | bool | true | "Holiday decoration": `panel.seasonalTheme` is sent only while it is on |
+| `notifyNewReset` | bool | true | "Tell me when I get a reset" (Settings → Notifications). Off: no `notify` with level `reset`, and a new reset does not glow; the count still shows |
 | `desktopPanelOriginX`, `desktopPanelOriginY` | number or null | null | Saved panel position; null means none |
 | `renewClaudeToken` | bool | true | Renew the Claude token automatically |
 | `checkForUpdates` | bool | true | "Check for updates automatically" (Settings → General). Off stops the automatic checks only |
@@ -297,13 +333,20 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `providerEnabled.claude`, `providerEnabled.openai` | bool | true | |
 | `setupShown` | bool | false | The first launch is handled; see First run |
 
-Grok (`xai`) is offered on Windows as on the Mac and is off by default (`providerEnabled.xai` is `false`). While it is off, the setup window has no `xai` row. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
+Grok (`xai`) and Gemini (`gemini`) are offered on Windows as on the Mac and are off by default (`providerEnabled.xai` and `providerEnabled.gemini` are `false`). While one is off, the setup window has no row for it. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
 
 ## Setup on Windows
 
-- Installers: the vendors' official PowerShell one-liners, run hidden by Windows PowerShell with a 5-minute limit. Claude Code: `irm https://claude.ai/install.ps1 | iex` ([docs](https://code.claude.com/docs/en/setup)). Codex CLI: `irm https://chatgpt.com/codex/install.ps1 | iex` with `CODEX_NON_INTERACTIVE=1` ([docs](https://github.com/openai/codex)). Grok CLI: `irm https://x.ai/cli/install.ps1 | iex` ([page](https://x.ai/cli)). Their output is never read; a failure shows a fixed gas text.
+- Installers: the vendors' official PowerShell one-liners, run hidden by Windows PowerShell with a 5-minute limit. Claude Code: `irm https://claude.ai/install.ps1 | iex` ([docs](https://code.claude.com/docs/en/setup)). Codex CLI: `irm https://chatgpt.com/codex/install.ps1 | iex` with `CODEX_NON_INTERACTIVE=1` ([docs](https://github.com/openai/codex)). Grok CLI: `irm https://x.ai/cli/install.ps1 | iex` ([page](https://x.ai/cli)). Antigravity CLI, for Gemini: `irm https://antigravity.google/cli/install.ps1 | iex` ([page](https://antigravity.google/download)); Gemini CLI is used when it is there but never installed. Their output is never read; a failure shows a fixed gas text.
 - A tool without an installer gets `Open install page` and `Try again` instead of `Set up`.
-- CLIs are looked for in `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` (Claude), `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (Codex), `%APPDATA%\npm` (`.cmd`), `GROK_BIN_DIR` (when absolute) and `%USERPROFILE%\.grok\bin` (Grok), then with `where.exe $PATH:<name>`.
-- Login status: Claude Code and Codex are asked (`auth status`, `login status`), hidden. Grok is never run for it: as on the Mac, its status comes from its sign-in file (`%USERPROFILE%\.grok\auth.json`, or `GROK_HOME\auth.json`), read only.
+- CLIs are looked for in `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` (Claude), `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (Codex), `%APPDATA%\npm` (`.cmd`), `GROK_BIN_DIR` (when absolute), `%USERPROFILE%\.grok\bin` (Grok) and `%LOCALAPPDATA%\agy\bin` (Antigravity), then with `where.exe $PATH:<name>`; for Gemini the names are `agy`, then `gemini`.
+- Login status: Claude Code and Codex are asked (`auth status`, `login status`), hidden. Grok is never run for it: as on the Mac, its status comes from its sign-in file (`%USERPROFILE%\.grok\auth.json`, or `GROK_HOME\auth.json`), read only. Gemini works the same way, from the token files under `%USERPROFILE%\.gemini`.
+- Setup signs in to Gemini in the console window described next, because `agy` and Gemini CLI sign in there; the other tools sign in hidden and open the browser.
 - Sign-in from the popup: the engine writes a PowerShell script (UTF-8 with BOM) into `<state dir>\sign-in` and starts `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>` in a new console window. The window stays open until the user presses Enter or closes it.
 - Token renewal: with `renewClaudeToken` on, the engine runs `claude -p "Reply with OK" --model haiku --tools= …` hidden, at most once an hour, as on the Mac.
+
+## Using a reset on Windows
+
+- The engine finds Codex as setup does and starts `codex app-server` hidden, in a job that ends with the engine, for one conversation: to read the expiry dates when it has none for the current count (after a failure no sooner than ten minutes later), and once per `useReset`. A `.cmd` shim from npm runs through `cmd.exe`, as in setup.
+- The child gets the system variables that the update installer gets, plus `CODEX_HOME` and the proxy variables (`HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`), so no API key or token variable reaches it. `NoDefaultCurrentDirectoryInExePath` is set to `1`, so that `cmd.exe` runs no program from the working folder.
+- Its stderr is dropped. Nothing it writes is shown, logged or put in the diagnostics report.

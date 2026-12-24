@@ -12,6 +12,8 @@ final class TrackingHostingView<Content: View>: NSHostingView<Content> {
     var tracker: PointerTracker?
     private var pointerArea: NSTrackingArea?
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
         if let pointerArea { removeTrackingArea(pointerArea) }

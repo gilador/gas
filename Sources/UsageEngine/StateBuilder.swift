@@ -30,13 +30,15 @@ public struct StateInput {
     public var setup: SetupInput?
     public var update: UpdateInput
     public var seasonOverride: SeasonOverride?
+    public var resets: [ProviderID: OfferedResets]
 
     public init(now: Date, board: UsageBoard, history: UsageHistory, settings: SettingsStore,
                 nextRefresh: [ProviderID: Date] = [:], manualDebounceEnd: Date? = nil, inFlight: Bool = false,
                 alerts: [ProviderID: ActiveAlert] = [:], alertsEndAt: Date? = nil,
                 calendar: Calendar = .current, platform: EnginePlatform = .current,
                 whatsNew: WhatsNewInput = WhatsNewInput(), setup: SetupInput? = nil,
-                update: UpdateInput = UpdateInput(), seasonOverride: SeasonOverride? = nil) {
+                update: UpdateInput = UpdateInput(), seasonOverride: SeasonOverride? = nil,
+                resets: [ProviderID: OfferedResets] = [:]) {
         self.now = now
         self.board = board
         self.history = history
@@ -52,6 +54,7 @@ public struct StateInput {
         self.setup = setup
         self.update = update
         self.seasonOverride = seasonOverride
+        self.resets = resets
     }
 }
 
@@ -132,7 +135,7 @@ public enum StateBuilder {
         case .claude: return provider.signInHint
         case .openai: return "Run codex login in PowerShell"
         case .xai: return "Run grok login in PowerShell"
-        case .gemini: return "Run gemini in PowerShell to sign in"
+        case .gemini: return "Run agy login (or gemini) in PowerShell"
         }
     }
 
@@ -147,6 +150,7 @@ public enum StateBuilder {
         let message = statusMessage(snapshot, platform: input.platform, now: now)
         let headline = snapshot.headlineLimit
         let next = input.nextRefresh[snapshot.provider] ?? now
+        let resets = input.resets[snapshot.provider]
         let lowFuelText = lowFuelTime.flatMap { $0 > now ? UsageForecast.text(until: $0, now: now) : nil }
         return ProviderState(
             id: snapshot.provider.rawValue,
@@ -164,12 +168,34 @@ public enum StateBuilder {
             headlineLimitId: headline.map { Sanitizer.label($0.id) },
             sessionLimitId: snapshot.sessionLimit.map { Sanitizer.label($0.id) },
             weeklyLimitId: snapshot.weeklyLimit.map { Sanitizer.label($0.id) },
-            scopedLimitId: snapshot.scopedLimit.map { Sanitizer.label($0.id) },
-            panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, now: now),
+            scopedLimitId: snapshot.provider == .gemini ? nil : snapshot.scopedLimit.map { Sanitizer.label($0.id) },
+            panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, resets: resets?.state, now: now),
             lowFuel: lowFuelTime != nil,
             lowFuelText: lowFuelText,
             alert: input.alerts[snapshot.provider].map(alert),
-            helpText: helpText(snapshot, message: message, input: input))
+            helpText: helpText(snapshot, message: message, input: input),
+            resets: resets.map { self.resets($0, provider: snapshot.provider) })
+    }
+
+    static func resets(_ offered: OfferedResets, provider: ProviderID) -> ResetsState {
+        let state = offered.state
+        let page = state.result?.pageURL
+        return ResetsState(
+            countText: state.countText,
+            countHelp: state.countHelp,
+            rowText: state.rowText,
+            isNew: state.glows,
+            canUse: offered.offer != nil,
+            offer: offered.offer,
+            working: state.button == .checking,
+            resultText: state.result?.text,
+            fallbackURL: page?.absoluteString,
+            fallbackText: page == nil ? nil : ResetText.openPage(provider),
+            useText: ResetText.use,
+            checkingText: ResetText.checking,
+            confirmTitle: ResetText.confirmationTitle(provider),
+            confirmDetail: ResetText.confirmationDetail(provider),
+            cancelText: ResetText.cancel)
     }
 
     static func emptyAt(_ snapshot: UsageSnapshot, input: StateInput) -> [String: Date] {
@@ -236,7 +262,7 @@ public enum StateBuilder {
             severity: raw.severity,
             palette: palette(raw),
             purpleLevel: palette(raw) == .purple ? min(max(raw.percentUsed, 0), 100) / 100 : nil,
-            barLetter: raw.id == "session" ? "h" : raw.id == "weekly_all" ? "w" : "",
+            barLetter: barLetter(raw),
             resetsAt: raw.resetsAt,
             resetText: raw.resetsAt.map { "Resets \(countdown ? ResetTime.countdown(until: $0, now: now) : resetDate($0, input: input))" },
             resetHint: raw.resetsAt.map { countdown ? "Resets \(resetDate($0, input: input))" : ResetTime.remaining(until: $0, now: now) },
@@ -255,8 +281,18 @@ public enum StateBuilder {
             switch limit.id {
             case "session": return .green
             case "weekly_all": return .white
+            case let id where id.hasPrefix("daily"): return .green
             default: return .purple
             }
+        }
+    }
+
+    static func barLetter(_ limit: UsageLimit) -> String {
+        switch limit.id {
+        case "session": return "h"
+        case "weekly_all": return "w"
+        case let id where id.hasPrefix("daily"): return "d"
+        default: return ""
         }
     }
 
@@ -275,10 +311,11 @@ public enum StateBuilder {
 
     // MARK: panel
 
-    static func panel(_ snapshot: UsageSnapshot, mode: UsageDisplay, lowFuelTime: Date?, now: Date) -> PanelState {
+    static func panel(_ snapshot: UsageSnapshot, mode: UsageDisplay, lowFuelTime: Date?, resets: ResetState?, now: Date) -> PanelState {
         let headline = snapshot.headlineLimit
         let pair = [snapshot.sessionLimit, snapshot.weeklyLimit].compactMap { $0 }
-        let layered = (pair.isEmpty ? [headline].compactMap { $0 } : pair)
+        // Gemini's 5h window stays near full even when weekly is nearly empty, so a second layer would hide the limit that blocks.
+        let layered = (pair.isEmpty || snapshot.provider == .gemini ? [headline].compactMap { $0 } : pair)
             .sorted { mode.fraction(for: $0) > mode.fraction(for: $1) }
         let slots = pair.isEmpty ? [headline].compactMap { $0 } : pair
         let percentText = headline.map { "\(mode.percent(for: $0))%" } ?? "—"
@@ -289,7 +326,10 @@ public enum StateBuilder {
             frontLimitId: (layered.count > 1 ? layered[1] : layered.first).map { Sanitizer.label($0.id) },
             doubleBarLimitIds: slots.map { Sanitizer.label($0.id) },
             minimizedText: minimized.text,
-            minimizedLowFuel: minimized.lowFuel)
+            minimizedLowFuel: minimized.lowFuel,
+            resetsText: resets?.countText,
+            resetsHelp: resets?.countHelp,
+            resetsNew: resets?.countText == nil ? nil : resets?.glows)
     }
 
     static func alert(_ alert: ActiveAlert) -> ProviderAlert {

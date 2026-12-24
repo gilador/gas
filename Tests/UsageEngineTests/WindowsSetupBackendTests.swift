@@ -85,12 +85,11 @@ final class WindowsSetupBackendTests: XCTestCase {
         var environment = ProcessInfo.processInfo.environment.merging(secrets) { _, new in new }
         environment["GROK_BIN_DIR"] = #"C:\Tools\grok"#
         let recorder = EnvironmentRecorder()
-        let npm = URL(fileURLWithPath: #"C:\Program Files\nodejs\npm.cmd"#)
         let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
                                           runHidden: { _, _, variables, _ in
             recorder.record(variables)
             return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
-        }, locateNpm: { npm })
+        })
         let shell = URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\cmd.exe")
         for tool in CLITool.allCases {
             _ = await backend.install(tool)
@@ -109,31 +108,20 @@ final class WindowsSetupBackendTests: XCTestCase {
         }
     }
 
-    func testGeminiInstallsWithNpmOnlyWhenNpmIsThere() async {
+    func testAntigravityInstallsWithGooglesInstallerInPowerShell() async {
         let calls = RunRecorder()
-        let npm = NpmBox()
         let environment = ["Path": #"C:\Windows\System32"#, "SystemRoot": #"C:\Windows"#, "GEMINI_API_KEY": "SECRET-MARKER-GEMINI"]
         let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
                                           runHidden: { executable, arguments, variables, _ in
             calls.record(executable, arguments, variables)
             return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
-        }, locateNpm: { npm.url })
-        XCTAssertFalse(backend.canInstall(.gemini))
-        XCTAssertEqual(backend.installPage(.gemini)?.absoluteString, "https://github.com/google-gemini/gemini-cli")
-        let missing = await backend.install(.gemini)
-        XCTAssertEqual(missing.output, InstallText.notStarted)
-        XCTAssertTrue(calls.all.isEmpty)
-        XCTAssertFalse(backend.canInstall(.gemini))
-
-        npm.url = URL(fileURLWithPath: #"C:\Program Files\nodejs\npm.cmd"#)
+        })
+        XCTAssertTrue(backend.canInstall(.gemini))
+        XCTAssertEqual(backend.installPage(.gemini)?.absoluteString, "https://antigravity.google/download")
         let installed = await backend.install(.gemini)
         XCTAssertEqual(installed.exitCode, 0)
-        XCTAssertTrue(backend.canInstall(.gemini))
-        let call = calls.all.first
-        XCTAssertEqual(call.map { SignInConsole.windowsPath($0.executable) }, #"C:\Program Files\nodejs\npm.cmd"#)
-        XCTAssertEqual(call?.arguments, ["install", "-g", "@google/gemini-cli"])
-        XCTAssertEqual(call?.variables?["Path"], #"C:\Program Files\nodejs;C:\Windows\System32"#)
-        XCTAssertNil(call?.variables?["GEMINI_API_KEY"])
+        XCTAssertEqual(calls.all.first?.arguments.last, "irm https://antigravity.google/cli/install.ps1 | iex")
+        XCTAssertNil(calls.all.first?.variables?["GEMINI_API_KEY"])
     }
 
     func testGeminiLoginIsReadFromItsSignInFilesWithoutRunningGemini() async throws {
@@ -239,16 +227,6 @@ private final class RunRecorder: @unchecked Sendable {
     }
 
     var all: [Call] { lock.lock(); defer { lock.unlock() }; return stored }
-}
-
-private final class NpmBox: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: URL?
-
-    var url: URL? {
-        get { lock.lock(); defer { lock.unlock() }; return stored }
-        set { lock.lock(); stored = newValue; lock.unlock() }
-    }
 }
 
 private extension String {

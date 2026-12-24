@@ -28,6 +28,7 @@ public enum Sanitizer {
     ]
     static let fallbackMessage = "Couldn't read usage data"
     static let maximumLabelLength = 40
+    static let knownResetKinds: Set<String> = []
 
     public static func message(_ text: String) -> String {
         if knownMessages.contains(text) { return text }
@@ -54,9 +55,16 @@ public enum Sanitizer {
                    resetsAt: limit.resetsAt, severity: limit.severity)
     }
 
+    public static func resets(_ summary: ResetSummary) -> ResetSummary {
+        let items = summary.items.map { item in
+            ResetItem(kind: item.kind.flatMap { knownResetKinds.contains($0) ? $0 : nil }, expiresAt: item.expiresAt)
+        }
+        return ResetSummary(available: summary.available, items: items, accountTag: nil)
+    }
+
     public static func snapshot(_ snapshot: UsageSnapshot) -> UsageSnapshot {
         UsageSnapshot(provider: snapshot.provider, fetchedAt: snapshot.fetchedAt,
-                      limits: snapshot.limits.map(limit), status: status(snapshot.status))
+                      limits: snapshot.limits.map(limit), status: status(snapshot.status), resets: snapshot.resets.map(resets))
     }
 
     public static func board(_ board: UsageBoard) -> UsageBoard {

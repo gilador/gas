@@ -32,32 +32,25 @@ public enum CLITool: String, CaseIterable {
         case .claude: return "Claude Code"
         case .codex: return "Codex CLI"
         case .grok: return "Grok CLI"
-        case .gemini: return "Gemini CLI"
+        case .gemini: return "Antigravity CLI"
         }
     }
 
-    public var installerURL: URL? {
+    /// Gemini CLI still works when it is there, but gas installs its successor, Antigravity CLI.
+    public func displayName(for executable: String) -> String {
+        self == .gemini && !Self.isAntigravity(executable) ? "Gemini CLI" : displayName
+    }
+
+    public var installerURL: URL {
         switch self {
         case .claude: return URL(string: "https://claude.ai/install.sh")!
         case .codex: return URL(string: "https://chatgpt.com/codex/install.sh")!
         case .grok: return URL(string: "https://x.ai/cli/install.sh")!
-        case .gemini: return nil
+        case .gemini: return URL(string: "https://antigravity.google/cli/install.sh")!
         }
     }
 
-    public var installPageURL: URL? {
-        self == .gemini ? URL(string: "https://github.com/google-gemini/gemini-cli")! : nil
-    }
-
-    /// Gemini CLI has no install script, so the Mac installs it through Homebrew or npm.
-    public var installsWithPackageManager: Bool { self == .gemini }
-
     public var installerShell: String { self == .codex ? "/bin/sh" : "/bin/bash" }
-
-    public var installCommand: String? {
-        guard let installerURL else { return nil }
-        return "set -o pipefail; /usr/bin/curl -fsSL \(installerURL.absoluteString) | \(installerShell)"
-    }
 
     public var loginArguments: [String] {
         switch self {
@@ -116,33 +109,52 @@ public enum CLITool: String, CaseIterable {
         self == .gemini ? ["agy", "gemini"] : [rawValue]
     }
 
+    public func locateTrace(home: String, isExecutable: (String) -> Bool,
+                            shellLookup: (String) async -> ProcessOutput) async -> LookupTrace {
+        await CLILookup.run(known: knownPaths(home: home),
+                            check: { Self.macCheck($0, isExecutable: isExecutable) },
+                            names: executableNames, pathLookup: { PathLookup.from(await shellLookup($0)) })
+    }
+
+    static func macCheck(_ path: String, isExecutable: (String) -> Bool) -> LookupCheck {
+        guard path.hasPrefix("/") else { return .notAPath }
+        return isExecutable(path) ? .usable : .missing
+    }
+
     public func locate(home: String, isExecutable: (String) -> Bool,
-                       shellLookup: (String) async -> String?) async -> URL? {
-        if let path = knownPaths(home: home).first(where: isExecutable) {
-            return URL(fileURLWithPath: path)
-        }
-        for name in executableNames {
-            if let output = await shellLookup(name),
-               let path = output.split(whereSeparator: \.isNewline).map(String.init)
-                .first(where: { $0.hasPrefix("/") && isExecutable($0) }) {
-                return URL(fileURLWithPath: path)
-            }
-        }
-        return nil
+                       shellLookup: (String) async -> ProcessOutput) async -> URL? {
+        await locateTrace(home: home, isExecutable: isExecutable, shellLookup: shellLookup)
+            .used.map { URL(fileURLWithPath: $0) }
     }
 
     public func locate() async -> URL? {
-        await locate(home: FileManager.default.homeDirectoryForCurrentUser.path,
-                     isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
-                     shellLookup: Self.loginShellLookup)
+        let trace = await locateTrace(home: FileManager.default.homeDirectoryForCurrentUser.path,
+                                      isExecutable: { FileManager.default.isExecutableFile(atPath: $0) },
+                                      shellLookup: Self.loginShellLookup)
+        SetupTraceStore.shared.recordLookup(self, trace)
+        return trace.used.map { URL(fileURLWithPath: $0) }
     }
 
-    static func loginShellLookup(_ name: String) async -> String? {
-        let output = await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
-                                             arguments: ["-lc", "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"; command -v \(name)"],
-                                             timeout: 10,
-                                             captureOutput: true)
-        return output.exitCode == 0 ? output.output : nil
+    static func loginShellLookup(_ name: String) async -> ProcessOutput {
+        await ProcessRunner.run(executable: URL(fileURLWithPath: "/bin/zsh"),
+                                arguments: ["-lc", "command -v \(name)"], timeout: 10, captureOutput: true)
+    }
+
+    public static func windowsCheck(_ path: String,
+                                    fileExists: (String) -> (exists: Bool, isDirectory: Bool)) -> LookupCheck {
+        guard isAbsoluteWindowsPath(path) else { return .notAPath }
+        let lower = path.lowercased()
+        guard lower.hasSuffix(".exe") || lower.hasSuffix(".cmd") else { return .skipped("not .exe or .cmd") }
+        let found = fileExists(path)
+        guard found.exists else { return .missing }
+        return found.isDirectory ? .skipped("a folder") : .usable
+    }
+
+    static func isAbsoluteWindowsPath(_ path: String) -> Bool {
+        if path.hasPrefix("\\\\") { return true }
+        let scalars = Array(path.unicodeScalars.prefix(3))
+        guard scalars.count == 3, scalars[0].isASCII, CharacterSet.letters.contains(scalars[0]) else { return false }
+        return scalars[1] == ":" && (scalars[2] == "\\" || scalars[2] == "/")
     }
 
     public func parseLoginStatus(output: String, exitCode: Int32?) -> LoginStatus {

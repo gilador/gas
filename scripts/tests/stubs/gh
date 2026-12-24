@@ -1,0 +1,4 @@
+#!/bin/bash
+echo "$*" >> "$GH_LOG"
+source "$GH_HANDLER"
+gh_handle "$@"

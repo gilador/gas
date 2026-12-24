@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Threading;
 using Gas.Core;
 using Gas.Native;
+using Gas.Popup;
 using Gas.Protocol;
 using Gas.Theme;
 
@@ -12,6 +13,8 @@ public sealed class PanelController
 {
     private readonly Action<EngineCommand> _send;
     private readonly Action<Rect, bool> _openPopupBeside;
+    private readonly Action<string> _useReset;
+    private readonly Func<bool> _engineRunning;
     private readonly Func<DateTimeOffset> _clock;
     private readonly DispatcherTimer _blink;
     private readonly HolidayDecoration _holiday;
@@ -23,16 +26,20 @@ public sealed class PanelController
     private Rect? _decoration;
     private bool _pinned;
 
-    public PanelController(Action<EngineCommand> send, Action<Rect, bool> openPopupBeside, Func<DateTimeOffset> clock, Dispatcher dispatcher)
+    public PanelController(Action<EngineCommand> send, Action<Rect, bool> openPopupBeside, Action<string> useReset, Func<bool> engineRunning, Func<DateTimeOffset> clock, Dispatcher dispatcher)
     {
         _send = send;
         _openPopupBeside = openPopupBeside;
+        _useReset = useReset;
+        _engineRunning = engineRunning;
         _clock = clock;
         _theme = SystemTheme.Apps;
         _blink = new DispatcherTimer(TimeSpan.FromMilliseconds(100), DispatcherPriority.Render, (_, _) => OnBlink(), dispatcher);
         _blink.Stop();
         _holiday = new HolidayDecoration(dispatcher);
     }
+
+    public event Action? Shifted;
 
     public bool IsVisible => _window?.IsVisible == true;
 
@@ -96,7 +103,7 @@ public sealed class PanelController
             return;
         }
         var window = EnsureWindow();
-        var model = PanelModel.Build(_state, ThemePalette.For(_theme));
+        var model = PanelModel.Build(_state, ThemePalette.For(_theme), _engineRunning());
         var decoration = model.Seasonal == SeasonalTheme.None ? (Rect?)null : HolidayLayout.Area(model.Horizontal);
         var decorationChanged = decoration != _decoration;
         _decoration = decoration;
@@ -117,7 +124,7 @@ public sealed class PanelController
         _holiday.Update(window, model, _theme);
     }
 
-    private PanelWindow EnsureWindow()
+    internal PanelWindow EnsureWindow()
     {
         if (_window is not null) return _window;
         var window = new PanelWindow(glass: !_glassFailed && WindowNative.SupportsSystemBackdrop);
@@ -134,7 +141,13 @@ public sealed class PanelController
                 Refresh();
             });
         };
-        window.Clicked += () => _openPopupBeside(window.RectPx, SettingValues.Bool(_state?.Settings, SettingKeys.PanelHorizontal, false));
+        window.Clicked += () => OpenPopupBeside(window);
+        window.ResetsClicked += provider =>
+        {
+            // The data can get too old for a reset while the panel stands still, so the click looks again.
+            if (_engineRunning() && AsksForReset(_state, provider)) _useReset(provider);
+            else OpenPopupBeside(window);
+        };
         window.EdgeClicked += EdgeClicked;
         window.PillClicked += PillClicked;
         window.Constrain = origin => _decoration is { } decoration
@@ -146,6 +159,7 @@ public sealed class PanelController
             Save(origin);
         };
         window.SizeChanged += (_, _) => KeepTopRight();
+        window.Shifted += () => Shifted?.Invoke();
         window.Closed += (_, _) =>
         {
             if (_window == window) _window = null;
@@ -154,6 +168,11 @@ public sealed class PanelController
         _window = window;
         return window;
     }
+
+    private void OpenPopupBeside(PanelWindow window) =>
+        _openPopupBeside(window.RectPx, SettingValues.Bool(_state?.Settings, SettingKeys.PanelHorizontal, false));
+
+    public static bool AsksForReset(StateMessage? state, string provider) => ResetUse.Offers(state, provider);
 
     public void EdgeClicked() => _send(EdgeClickCommand(_state));
 

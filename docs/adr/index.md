@@ -25,4 +25,8 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0017](0017-one-version-and-one-release-for-both-apps.md) | The Mac and Windows apps share one version, one release and the same features | Accepted |
 | [0018](0018-windows-engine-starts-the-installer.md) | On Windows the engine starts the checked installer | Proposed |
 | [0019](0019-minimized-panel-on-the-mac.md) | The floating panel has a minimized mode on the Mac too | Accepted |
-| [0021](0021-gemini-usage-over-http-not-the-cli.md) | Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI | Accepted |
+| [0020](0020-a-release-is-a-draft-until-it-has-both-apps.md) | A release is a draft until it has both apps | Accepted |
+| [0021](0021-github-actions-builds-and-publishes-the-release.md) | GitHub Actions builds both apps and publishes the release | Accepted |
+| [0022](0022-gas-can-ask-a-provider-cli-to-use-a-reset.md) | gas can ask a provider's CLI to use a limit reset | Accepted |
+| [0023](0023-every-dialog-is-the-gas-dialog-card.md) | Every dialog is the gas dialog card | Accepted |
+| [0024](0024-gemini-usage-over-http-not-the-cli.md) | Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI | Accepted |

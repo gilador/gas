@@ -396,4 +396,57 @@ final class UsageRefresherTests: XCTestCase {
         XCTAssertEqual(UsageRefresher.nextRefreshDate(board, providers: [claude], now: now),
                        now.addingTimeInterval(270))
     }
+
+    private func launchProvider(_ id: ProviderID, debounce: TimeInterval = 60) -> CountingUsageProvider {
+        CountingUsageProvider(id: id, result: .success(snap(id)), minimumInterval: 270, manualMinimumInterval: debounce)
+    }
+
+    private func requested(_ secondsAgo: [ProviderID: TimeInterval]) -> UsageBoard {
+        var board = UsageBoard()
+        for (id, seconds) in secondsAgo { board.markRequested(id, at: now.addingTimeInterval(-seconds)) }
+        return board
+    }
+
+    func testALaunchWithoutASavedRequestNeedsNoRetry() {
+        XCTAssertEqual(UsageRefresher.launchRetries(UsageBoard(), providers: [launchProvider(.claude)], now: now), [:])
+    }
+
+    func testALaunchPastTheDebounceNeedsNoRetry() {
+        XCTAssertEqual(UsageRefresher.launchRetries(requested([.claude: 120]), providers: [launchProvider(.claude)], now: now), [:])
+    }
+
+    func testALaunchInsideTheDebounceRetriesWhenItEnds() {
+        XCTAssertEqual(UsageRefresher.launchRetries(requested([.claude: 20]), providers: [launchProvider(.claude)], now: now),
+                       [.claude: now.addingTimeInterval(40)])
+    }
+
+    func testEachProviderHasTheLaunchRetryOfItsOwnDebounce() {
+        let providers = [launchProvider(.claude), launchProvider(.openai), launchProvider(.xai, debounce: 270)]
+        XCTAssertEqual(UsageRefresher.launchRetries(requested([.claude: 120, .openai: 20, .xai: 20]), providers: providers, now: now),
+                       [.openai: now.addingTimeInterval(40), .xai: now.addingTimeInterval(250)])
+    }
+
+    func testARetryIsManualOnlyForItsProviders() async {
+        let claude = launchProvider(.claude), openai = launchProvider(.openai), xai = launchProvider(.xai, debounce: 270)
+        let board = await UsageRefresher.refresh(requested([.claude: 100, .openai: 60, .xai: 100]),
+                                                 providers: [claude, openai, xai], now: now, retrying: [.openai, .xai])
+        XCTAssertEqual([claude.calls, openai.calls, xai.calls], [0, 1, 0])
+        XCTAssertEqual(board.lastRequest(for: .claude), now.addingTimeInterval(-100))
+        XCTAssertEqual(board.lastRequest(for: .openai), now)
+    }
+
+    func testALongRateLimitIsLeftToTheRegularTick() async {
+        let board = UsageBoard(snapshots: [snap(.claude, status: .rateLimited(until: now.addingTimeInterval(900), wait: 900))])
+        let claude = launchProvider(.claude)
+        XCTAssertEqual(UsageRefresher.launchRetries(board, providers: [claude], now: now), [:])
+        _ = await UsageRefresher.refresh(board, providers: [claude], now: now, manual: true)
+        XCTAssertEqual(claude.calls, 0)
+    }
+
+    func testTheLaunchRetryNeverComesBeforeARateLimitEnds() {
+        var board = UsageBoard(snapshots: [snap(.claude, status: .rateLimited(until: now.addingTimeInterval(50), wait: 900))])
+        board.markRequested(.claude, at: now.addingTimeInterval(-40))
+        XCTAssertEqual(UsageRefresher.launchRetries(board, providers: [launchProvider(.claude)], now: now),
+                       [.claude: now.addingTimeInterval(50)])
+    }
 }
