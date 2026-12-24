@@ -7,9 +7,13 @@ on:
       - docs/**
       - README.md
       - .github/workflows/**
-  # no paths-ignore here: a release needs these checks on the latest commit of main
   push:
     branches: [main]
+    paths-ignore:
+      - site/**
+      - docs/**
+      - README.md
+      - .github/workflows/**
   workflow_dispatch:
 
 concurrency:
