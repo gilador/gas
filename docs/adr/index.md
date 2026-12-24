@@ -30,3 +30,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0022](0022-gas-can-ask-a-provider-cli-to-use-a-reset.md) | gas can ask a provider's CLI to use a limit reset | Accepted |
 | [0023](0023-every-dialog-is-the-gas-dialog-card.md) | Every dialog is the gas dialog card | Accepted |
 | [0024](0024-providers-follow-what-is-installed.md) | Providers follow what is installed, and setup lists them all | Accepted |
+| [0026](0026-the-website-is-static-files-on-github-pages.md) | The website is static files on GitHub Pages | Proposed |

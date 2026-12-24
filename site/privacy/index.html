@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy · gas</title>
+<meta name="description" content="What gas reads, what it sends, and how to turn that off">
+<meta name="theme-color" content="#0C0D10">
+<link rel="icon" href="../assets/img/favicon.png">
+<link rel="canonical" href="https://gas.gor84.com/privacy/">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="doc">
+
+<header class="header">
+<a class="brand" href="../">
+<img src="../assets/img/icon.png" alt="" width="256" height="256" decoding="async">
+<span class="wordmark">g·a·s</span>
+</a>
+<a class="pill-link" href="../">Back to gas</a>
+</header>
+
+<main>
+<p class="eyebrow">Last updated December 24, 2026</p>
+<h1>Privacy</h1>
+<p class="intro">gas is built to know as little about you as it can. This page says what it reads, what it sends, and how to turn that off.</p>
+<h2 id="what-gas-reads-on-your-computer">What gas reads on your computer</h2>
+<p>gas reads the sign-ins that Claude Code, Codex CLI and the Grok CLI already saved. It only reads them. It never changes them, and it uses them for one thing: to ask each provider how much of your plan is used.</p>
+<h2 id="what-stays-on-your-computer">What stays on your computer</h2>
+<p>Your usage numbers, your limits and your settings stay in gas's own folder on your machine. There is no gas account and no gas server.</p>
+<h2 id="what-gas-sends">What gas sends</h2>
+<p>Release builds send a small amount of anonymous data to PostHog, on servers in the EU. Nothing is sent until you have answered the privacy question gas shows at first launch, and gas sends at most once a day.</p>
+<ul>
+<li><strong>Daily check-in</strong>, on by default: the gas version, your OS version and a random install ID. The ID is not made from your computer, your name or your account</li>
+<li><strong>Details</strong>, off unless you turn them on: which providers are on, which settings and features you use, and counts of the error types gas hit</li>
+</ul>
+<p><a href="https://github.com/gilador/gas/blob/main/docs/telemetry.md">The full list of every property</a> is public, and a test in the code checks that nothing outside it is sent.</p>
+<h2 id="what-is-never-sent">What is never sent</h2>
+<ul>
+<li>Tokens, sign-ins or anything from a provider's reply</li>
+<li>Usage numbers or limits</li>
+<li>Names, emails, usernames, hostnames or file paths</li>
+<li>Account, organization or plan IDs</li>
+<li>Session recordings, screen captures or crash reports</li>
+</ul>
+<p>IP addresses are not stored, no location is looked up, and no profile of you is built.</p>
+<h2 id="turn-it-off">Turn it off</h2>
+<ul>
+<li>In gas, open Settings → Privacy. Switch off the daily check-in, which also stops the details, or switch off only the details</li>
+<li>Or start gas with <code>DO_NOT_TRACK=1</code> set</li>
+<li>Builds from source send nothing at all</li>
+</ul>
+<h2 id="this-website">This website</h2>
+<p>This site sets no cookies and runs no analytics. Its fonts load from Google Fonts. GitHub hosts it and may log your visit, as any web host does.</p>
+<h2 id="questions">Questions</h2>
+<p>Open an issue on <a href="https://github.com/gilador/gas/issues">GitHub</a>.</p>
+</main>
+
+<footer class="footer">
+<div class="footer-inner">
+<span class="wordmark">g·a·s</span>
+<nav class="footer-nav">
+<a href="../terms/">Terms</a>
+<a href="https://github.com/gilador/gas">GitHub</a>
+<a href="https://github.com/gilador/gas/blob/main/LICENSE">MIT license</a>
+</nav>
+</div>
+</footer>
+
+</body>
+</html>
