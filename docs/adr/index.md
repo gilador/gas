@@ -31,3 +31,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0023](0023-every-dialog-is-the-gas-dialog-card.md) | Every dialog is the gas dialog card | Accepted |
 | [0024](0024-providers-follow-what-is-installed.md) | Providers follow what is installed, and setup lists them all | Accepted |
 | [0026](0026-the-website-is-static-files-on-github-pages.md) | The website is static files on GitHub Pages | Proposed |
+| [0027](0027-explorer-starts-gas-after-an-install.md) | Explorer starts gas after an install on Windows | Proposed |

@@ -25,7 +25,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
-            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.")
+            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI."),
+            WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.")
         ])
     }
 

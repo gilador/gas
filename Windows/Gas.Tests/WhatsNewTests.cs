@@ -28,7 +28,7 @@ public class WhatsNewTests
         Assert.True(whatsNew.Unseen);
         Assert.Equal("What's new in gas", whatsNew.Title);
         Assert.Equal(7, whatsNew.Revision);
-        Assert.Equal(["fixes"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(["fixes", "fixes"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Only the tools you have", whatsNew.Items[0].Title);
         Assert.Equal("gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.", whatsNew.Items[0].Detail);
         Assert.Equal(["1.0.43", "1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
@@ -73,7 +73,7 @@ public class WhatsNewTests
         Assert.Equal("What's new in gas", content.Title);
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Title), content.Items.Select(item => item.Title));
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Detail), content.Items.Select(item => item.Detail));
-        Assert.Equal([WhatsNewGlyphs.For("fixes")], content.Items.Select(item => item.Glyph));
+        Assert.Equal([WhatsNewGlyphs.For("fixes"), WhatsNewGlyphs.For("fixes")], content.Items.Select(item => item.Glyph));
         Assert.Equal(["1.0.43", "1.0.42", "1.0.40"], content.History.Select(release => release.Version));
         Assert.Equal(["Bug fixes"], content.History[1].Items.Select(item => item.Title));
         Assert.Equal(["Settings sidebar", "Minimized panel", "Launch at login", "Updates"], content.History[2].Items.Select(item => item.Title));
@@ -124,7 +124,7 @@ public class WhatsNewTests
         var whatsNew = State("state-christmas.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
         Assert.Equal(7, whatsNew.Revision);
-        Assert.Equal(["holiday-christmas", "fixes"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(["holiday-christmas", "fixes", "fixes"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Merry Christmas 🎄", whatsNew.Items[0].Title);
         Assert.Equal("A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.", whatsNew.Items[0].Detail);
     }
@@ -230,7 +230,7 @@ public class WhatsNewTests
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
-        Assert.Equal(1, items);
+        Assert.Equal(2, items);
     }
 
     [Fact]
