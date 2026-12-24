@@ -91,7 +91,9 @@ h1 { font-size: clamp(40px, 5.4vw, 70px); line-height: 1.02; letter-spacing: -0.
 .limit-head { display: flex; justify-content: space-between; gap: 12px; white-space: nowrap; font-size: clamp(15px, 4vw, 21px); }
 .figure { font-variant-numeric: tabular-nums; }
 .pace { color: rgba(255, 255, 255, 0.62); }
-.pump { margin-right: 0.4em; vertical-align: -0.12em; color: #FF9F0A; }
+.pump-wrap { position: relative; display: inline-block; margin-right: 0.4em; }
+.pump { vertical-align: -0.12em; color: #FF9F0A; }
+.hint { position: absolute; right: -0.2em; bottom: calc(100% + 5px); padding: 0.3em 0.7em; border-radius: 7px; border: 1px solid rgba(255, 255, 255, 0.15); background: rgba(38, 42, 52, 0.7); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); font-size: 0.68em; white-space: nowrap; }
 .bar { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, 0.15); }
 .bar div { height: 10px; border-radius: 5px; }
 .reset { display: flex; align-items: center; gap: 6px; font-size: clamp(12px, 3.2vw, 15px); font-weight: 600; color: rgba(255, 255, 255, 0.82); }
