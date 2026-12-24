@@ -8,7 +8,7 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 6
+    static let revision = 7
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
@@ -16,12 +16,16 @@ enum WhatsNew {
 
     static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Never miss a reset",
-                         detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
-            WhatsNewItem(symbol: "heart", title: "Show gas some love",
-                         detail: "The heart at the bottom of the menu opens About."),
+            WhatsNewItem(symbol: "checklist", title: "Only the tools you have",
+                         detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI."),
         ],
         history: [
+            .init(version: "1.0.43", items: [
+                WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Never miss a reset",
+                             detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
+                WhatsNewItem(symbol: "heart", title: "Show gas some love",
+                             detail: "The heart at the bottom of the menu opens About."),
+            ]),
             .init(version: "1.0.42", items: [
                 WhatsNewItem(symbol: "wrench.and.screwdriver", title: "Bug fixes",
                              detail: "Copy diagnostics in Settings now shows why setting up a tool failed."),

@@ -183,9 +183,9 @@ final class ProtocolFixtureTests: XCTestCase {
     }
 
     func testSetupStatesShowEachKindOfRow() {
-        XCTAssertEqual(ProtocolFixtures.setupState.setup?.rows.map(\.kind), ["installFailed", "notLoggedIn"])
+        XCTAssertEqual(ProtocolFixtures.setupState.setup?.rows.map(\.kind), ["installFailed", "notLoggedIn", "cliMissing"])
         XCTAssertEqual(ProtocolFixtures.setupState.firstRun, FirstRunState(ready: true, openSetup: true))
-        XCTAssertEqual(ProtocolFixtures.setupBusyState.setup?.rows.map(\.kind), ["ready", "installing"])
+        XCTAssertEqual(ProtocolFixtures.setupBusyState.setup?.rows.map(\.kind), ["ready", "installing", "turnedOff"])
         XCTAssertNil(ProtocolFixtures.setupBusyState.firstRun)
         XCTAssertNil(ProtocolFixtures.healthyState.setup)
     }
@@ -193,9 +193,9 @@ final class ProtocolFixtureTests: XCTestCase {
     func testWhatsNewIsUnseenOnlyWhereTheFixtureSaysSo() {
         XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.unseen, true)
         XCTAssertEqual(ProtocolFixtures.healthyState.tray.dot, true)
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["resets", "heart"])
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.history.map(\.version), ["1.0.42", "1.0.40"])
-        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 6)
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.items.map(\.icon), ["fixes"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.history.map(\.version), ["1.0.43", "1.0.42", "1.0.40"])
+        XCTAssertEqual(ProtocolFixtures.healthyState.whatsNew.revision, 7)
         XCTAssertEqual(ProtocolFixtures.setupState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.setupBusyState.whatsNew.unseen, false)
         XCTAssertEqual(ProtocolFixtures.grokState.whatsNew.unseen, false)
@@ -205,7 +205,7 @@ final class ProtocolFixtureTests: XCTestCase {
     func testOnlyTheChristmasFixtureHasASeason() {
         let christmas = ProtocolFixtures.christmasState
         XCTAssertEqual(christmas.panel.seasonalTheme, .christmas)
-        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "resets", "heart"])
+        XCTAssertEqual(christmas.whatsNew.items.map(\.icon), ["holiday-christmas", "fixes"])
         XCTAssertEqual(christmas.whatsNew.unseen, true)
         for state in [ProtocolFixtures.healthyState, ProtocolFixtures.problemState, ProtocolFixtures.grokState] {
             XCTAssertNil(state.panel.seasonalTheme)
@@ -279,10 +279,11 @@ enum ProtocolFixtures {
             now: now, board: UsageBoard(snapshots: [claude, openAI]), history: UsageHistory(), settings: settings(.windows),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
             calendar: utcCalendar, platform: .windows, whatsNew: WhatsNewInput(freshInstall: true),
-            setup: SetupInput(rows: [.claude: .installFailed(InstallText.failed), .openai: .notLoggedIn],
-                              canInstall: [.claude, .openai],
+            setup: SetupInput(rows: [.claude: .installFailed(InstallText.failed), .openai: .notLoggedIn, .xai: .cliMissing],
+                              canInstall: [.claude, .openai, .xai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
-                                             .openai: CLITool.codex.windowsInstallPageForFixtures],
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .xai: URL(string: "https://x.ai/cli")!],
                               openRequest: 1, firstRunReady: true),
             update: idleUpdate))
     }
@@ -294,9 +295,11 @@ enum ProtocolFixtures {
             settings: settings(.windows, [SettingKey.setupShown: .bool(true)], whatsNewSeen: WhatsNewNotes.revision),
             nextRefresh: [.claude: now.addingTimeInterval(300), .openai: now.addingTimeInterval(300)],
             inFlight: true, calendar: utcCalendar, platform: .windows,
-            setup: SetupInput(rows: [.claude: .ready, .openai: .installing], canInstall: [.claude, .openai],
+            setup: SetupInput(rows: [.claude: .ready, .openai: .installing, .xai: .turnedOff],
+                              canInstall: [.claude, .openai, .xai],
                               installPages: [.claude: CLITool.claude.windowsInstallPageForFixtures,
-                                             .openai: CLITool.codex.windowsInstallPageForFixtures]),
+                                             .openai: CLITool.codex.windowsInstallPageForFixtures,
+                                             .xai: URL(string: "https://x.ai/cli")!]),
             update: idleUpdate))
     }
 

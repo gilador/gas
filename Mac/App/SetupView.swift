@@ -4,21 +4,20 @@ import UsageCore
 struct SetupView: View {
     @ObservedObject var model: SetupModel
     let onDone: () -> Void
+    @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
+    @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
 
-    static func shownProviders(xaiEnabled: Bool = ProviderSettings.isEnabled(.xai)) -> [ProviderID] {
-        ProviderID.displayOrder.filter { $0 != .xai || xaiEnabled }
-    }
-
-    static func height(rows: Int) -> CGFloat { 160 + 90 * CGFloat(rows) }
+    static let height = 160 + 90 * CGFloat(ProviderID.displayOrder.count)
 
     var body: some View {
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled)
         VStack(alignment: .leading, spacing: 16) {
             Text("Set up providers")
                 .font(.title2.bold())
             Text("Connect the tools gas uses to read your usage.")
                 .foregroundStyle(.secondary)
-            ForEach(Self.shownProviders(xaiEnabled: xaiEnabled), id: \.self) { provider in
+            ForEach(ProviderID.displayOrder, id: \.self) { provider in
                 if provider != .claude { Divider() }
                 row(provider)
             }
@@ -31,7 +30,7 @@ struct SetupView: View {
         }
         .padding(22)
         .frame(width: 500, alignment: .topLeading)
-        .frame(minHeight: Self.height(rows: 2), maxHeight: .infinity, alignment: .topLeading)
+        .frame(minHeight: Self.height, maxHeight: .infinity, alignment: .topLeading)
     }
 
     private func row(_ provider: ProviderID) -> some View {
@@ -54,7 +53,7 @@ struct SetupView: View {
                         .foregroundStyle(state == .turnedOff ? .secondary : .primary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                if state != .ready && state != .turnedOff && !isBusy(state) {
+                if state != .ready && state != .turnedOff && !isBusy(state) && ProviderSettings.canTurnOff(provider) {
                     Button("Don't use") { model.dontUse(provider) }
                         .buttonStyle(.link)
                         .font(.caption)

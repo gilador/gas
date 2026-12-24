@@ -21,7 +21,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Remaining or Used:** show the percent left (the default), or the percent used.
 - **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
-- **First-time setup:** if Claude Code, Codex CLI or Grok CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click.
+- **First-time setup:** if Claude Code, Codex CLI or Grok CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click. gas shows only the tools you have installed; the setup window lists all of them.
 - **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
 - **Copy diagnostics:** Settings → About copies a report with no tokens in it.
 
@@ -30,7 +30,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - macOS 14 or later (the glass look needs macOS 26), or Windows 10 version 1809 or later on a 64-bit PC.
 - For Claude: [Claude Code](https://claude.com/claude-code), signed in with a Claude subscription.
 - For OpenAI: [Codex CLI](https://github.com/openai/codex), signed in with ChatGPT.
-- For Grok: the [Grok CLI](https://x.ai/cli), signed in. Grok is off by default; turn it on in Settings → Providers.
+- For Grok: the [Grok CLI](https://x.ai/cli), signed in. gas shows it when the Grok CLI is installed; turn it on or off in Settings → Providers.
 
 ## Install
 

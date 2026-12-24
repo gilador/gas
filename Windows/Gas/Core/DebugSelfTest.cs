@@ -119,7 +119,7 @@ internal static class DebugSelfTest
 
         var openai = session.State!.Setup!.Rows.Single(row => row.Provider == "openai");
         tray.HandleSetupButton(openai, "dontUse");
-        var off = await Until(() => Row(tray, "openai")?.Kind == "turnedOff", TimeSpan.FromSeconds(10));
+        var off = await Until(() => Row(tray, "openai")?.Kind is "turnedOff" or "cliMissing", TimeSpan.FromSeconds(10));
         LogRows(tray, $"dontUse turnedOff={off} enabled={SettingValues.Bool(session.State?.Settings, SettingKeys.ProviderEnabled("openai"), true)}");
         tray.HandleSetupButton(Row(tray, "openai")!, "use");
         var on = await Until(() => Row(tray, "openai")?.Kind is { } kind && kind != "turnedOff" && kind != "checking", TimeSpan.FromSeconds(30));
