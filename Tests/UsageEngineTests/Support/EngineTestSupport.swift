@@ -96,6 +96,24 @@ final class ScriptedProvider: UsageProvider, @unchecked Sendable {
     }
 }
 
+/// Holds each fetch of a provider while it is closed.
+final class FetchGate: UsageProvider, @unchecked Sendable {
+    private let provider: ScriptedProvider
+    private let lock = NSLock()
+    private var closed = false
+
+    init(_ provider: ScriptedProvider) { self.provider = provider }
+
+    var id: ProviderID { provider.id }
+    func close() { lock.withLock { closed = true } }
+    func open() { lock.withLock { closed = false } }
+
+    func fetch() async throws -> FetchOutcome {
+        while lock.withLock({ closed }) { try await Task.sleep(nanoseconds: 1_000_000) }
+        return try await provider.fetch()
+    }
+}
+
 func makeLimit(_ id: String, _ label: String, _ percent: Double, resetsAt: Date? = nil) -> UsageLimit {
     UsageLimit(id: id, label: label, percentUsed: percent, resetsAt: resetsAt,
                severity: Severity.from(percent: percent, warning: 80, critical: 95))

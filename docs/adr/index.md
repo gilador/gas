@@ -31,3 +31,5 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0023](0023-every-dialog-is-the-gas-dialog-card.md) | Every dialog is the gas dialog card | Accepted |
 | [0024](0024-providers-follow-what-is-installed.md) | Providers follow what is installed, and setup lists them all | Accepted |
 | [0026](0026-the-website-is-static-files-on-github-pages.md) | The website is static files on GitHub Pages | Proposed |
+| [0027](0027-gemini-usage-over-http-not-the-cli.md) | Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI | Accepted |
+| [0028](0028-all-providers-refresh-together.md) | All providers refresh together, on one timer | Accepted |

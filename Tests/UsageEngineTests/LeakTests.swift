@@ -95,6 +95,40 @@ final class EngineLeakTests: XCTestCase {
         }
     }
 
+    func testNothingFromGeminiReachesTheUIOrDiagnosticsOnWindows() async {
+        let clock = TestClock()
+        var round = 0
+        let gemini = ScriptedProvider(.gemini, manualMinimumInterval: 0) { [self] _ in
+            round += 1
+            let status: FetchStatus = round == 1 ? .ok : .error(message: "\(self.serverMarker) \(self.bearerMarker)")
+            return FetchOutcome(snapshot: UsageSnapshot(provider: .gemini, fetchedAt: clock.now, limits: [
+                UsageLimit(id: "weekly_scoped#\(self.tokenMarker)", label: "Weekly \(self.jwtMarker)", percentUsed: 40,
+                           resetsAt: clock.now.addingTimeInterval(86_400), severity: .normal)
+            ], status: status), requestSent: true, credentialFingerprint: self.accountMarker)
+        }
+        let claude = ScriptedProvider(.claude) { _ in okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
+        let backend = StubSetupBackend(installed: [.gemini],
+                                       installOutput: ProcessOutput(exitCode: 1, output: "\(serverMarker) C:\\Users\\LEAKHOME"))
+        let harness = EngineHarness(providers: [claude, gemini], clock: clock, platform: .windows, setupBackend: backend) {
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        await harness.advance(60)
+        await harness.send(.refresh)
+        await harness.send(.setup(provider: .gemini, action: .tryAgain))
+        await harness.send(.signIn(provider: .gemini))
+        await harness.send(.copyDiagnostics)
+
+        let lines = harness.sink.lines
+        XCTAssertTrue(lines.contains { $0.contains(#""id":"gemini""#) })
+        XCTAssertTrue(lines.contains { $0.contains("Couldn't read usage data") })
+        for line in lines {
+            for marker in markers + ["LEAKHOME", "gemini.exe"] {
+                XCTAssertFalse(line.contains(marker), "\(marker) leaked into \(line.prefix(60))")
+            }
+        }
+    }
+
     func testNothingFromGrokReachesTheUIOrDiagnosticsOnWindows() async {
         let clock = TestClock()
         var round = 0
@@ -113,6 +147,7 @@ final class EngineLeakTests: XCTestCase {
             $0.set(SettingKey.providerEnabled(.xai), .bool(true))
         }
         await harness.start()
+        await harness.advance(60)
         await harness.send(.refresh)
         await harness.send(.setup(provider: .xai, action: .tryAgain))
         await harness.send(.signIn(provider: .xai))

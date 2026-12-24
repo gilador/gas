@@ -74,7 +74,7 @@ public enum StateBuilder {
 
     public static func build(_ input: StateInput) -> StateMessage {
         let settings = input.settings
-        let visible = input.board.snapshots.filter { settings.providers.contains($0.provider) && settings.isEnabled($0.provider) }
+        let visible = visible(input)
         let providers = visible.map { provider($0, input: input) }
         let enabled = settings.enabledProviders
         let setup = input.setup.map { SetupRows.block($0, settings: settings, platform: input.platform,
@@ -90,7 +90,7 @@ public enum StateBuilder {
                 AvailableProvider(id: id.rawValue, name: settingsName(id), enabled: settings.isEnabled(id),
                                   canDisable: !(enabled == [id]), helpText: providerHelp(id, platform: input.platform))
             },
-            footerText: footer(input: input, visible: visible),
+            footerText: counter(input).footerText(now: input.now),
             tray: tray(input: input, visible: visible, dot: update.dot || whatsNew.unseen),
             settings: settings.values,
             refresh: RefreshState(inFlight: input.inFlight,
@@ -117,9 +117,16 @@ public enum StateBuilder {
     }
 
     static func providerHelp(_ provider: ProviderID, platform: EnginePlatform) -> String? {
-        guard provider == .xai else { return nil }
-        let path = platform == .windows ? #"%USERPROFILE%\.grok\auth.json"# : "~/.grok/auth.json"
-        return "Reads the Grok CLI's sign-in from \(path) to show your Grok usage."
+        switch provider {
+        case .xai:
+            let path = platform == .windows ? #"%USERPROFILE%\.grok\auth.json"# : "~/.grok/auth.json"
+            return "Reads the Grok CLI's sign-in from \(path) to show your Grok usage."
+        case .gemini:
+            let path = platform == .windows ? #"%USERPROFILE%\.gemini"# : "~/.gemini"
+            return "Reads the Antigravity (agy) or Gemini CLI sign-in from \(path) to show your Gemini usage."
+        case .claude, .openai:
+            return nil
+        }
     }
 
     static func signInHint(_ provider: ProviderID, platform: EnginePlatform) -> String {
@@ -128,6 +135,7 @@ public enum StateBuilder {
         case .claude: return provider.signInHint
         case .openai: return "Run codex login in PowerShell"
         case .xai: return "Run grok login in PowerShell"
+        case .gemini: return "Run agy login (or gemini) in PowerShell"
         }
     }
 
@@ -150,7 +158,7 @@ public enum StateBuilder {
             enabled: true,
             status: status(snapshot.status, message: message),
             fetchedAt: snapshot.fetchedAt,
-            ageText: RelativeAge.compact(from: snapshot.fetchedAt, now: now),
+            ageText: counter(input).ageText(now: now) ?? "",
             dataFromText: snapshot.status == .ok ? nil : "Data from \(dataDate(snapshot.fetchedAt, input: input))",
             emptyText: snapshot.limits.isEmpty && message == nil ? "Waiting for first data…" : nil,
             placeholderLabels: snapshot.limits.isEmpty ? ["Session (5h)", "Weekly"] : [],
@@ -160,7 +168,7 @@ public enum StateBuilder {
             headlineLimitId: headline.map { Sanitizer.label($0.id) },
             sessionLimitId: snapshot.sessionLimit.map { Sanitizer.label($0.id) },
             weeklyLimitId: snapshot.weeklyLimit.map { Sanitizer.label($0.id) },
-            scopedLimitId: snapshot.scopedLimit.map { Sanitizer.label($0.id) },
+            scopedLimitId: snapshot.provider == .gemini ? nil : snapshot.scopedLimit.map { Sanitizer.label($0.id) },
             panel: panel(snapshot, mode: mode, lowFuelTime: lowFuelTime, resets: resets?.state, now: now),
             lowFuel: lowFuelTime != nil,
             lowFuelText: lowFuelText,
@@ -254,7 +262,7 @@ public enum StateBuilder {
             severity: raw.severity,
             palette: palette(raw),
             purpleLevel: palette(raw) == .purple ? min(max(raw.percentUsed, 0), 100) / 100 : nil,
-            barLetter: raw.id == "session" ? "h" : raw.id == "weekly_all" ? "w" : "",
+            barLetter: barLetter(raw),
             resetsAt: raw.resetsAt,
             resetText: raw.resetsAt.map { "Resets \(countdown ? ResetTime.countdown(until: $0, now: now) : resetDate($0, input: input))" },
             resetHint: raw.resetsAt.map { countdown ? "Resets \(resetDate($0, input: input))" : ResetTime.remaining(until: $0, now: now) },
@@ -273,8 +281,18 @@ public enum StateBuilder {
             switch limit.id {
             case "session": return .green
             case "weekly_all": return .white
+            case let id where id.hasPrefix("daily"): return .green
             default: return .purple
             }
+        }
+    }
+
+    static func barLetter(_ limit: UsageLimit) -> String {
+        switch limit.id {
+        case "session": return "h"
+        case "weekly_all": return "w"
+        case let id where id.hasPrefix("daily"): return "d"
+        default: return ""
         }
     }
 
@@ -296,7 +314,8 @@ public enum StateBuilder {
     static func panel(_ snapshot: UsageSnapshot, mode: UsageDisplay, lowFuelTime: Date?, resets: ResetState?, now: Date) -> PanelState {
         let headline = snapshot.headlineLimit
         let pair = [snapshot.sessionLimit, snapshot.weeklyLimit].compactMap { $0 }
-        let layered = (pair.isEmpty ? [headline].compactMap { $0 } : pair)
+        // Gemini's 5h window stays near full even when weekly is nearly empty, so a second layer would hide the limit that blocks.
+        let layered = (pair.isEmpty || snapshot.provider == .gemini ? [headline].compactMap { $0 } : pair)
             .sorted { mode.fraction(for: $0) > mode.fraction(for: $1) }
         let slots = pair.isEmpty ? [headline].compactMap { $0 } : pair
         let percentText = headline.map { "\(mode.percent(for: $0))%" } ?? "—"
@@ -332,13 +351,14 @@ public enum StateBuilder {
         return lines.joined(separator: "\n")
     }
 
-    // MARK: footer, tray, refresh
+    // MARK: counter, tray, refresh
 
-    static func footer(input: StateInput, visible: [UsageSnapshot]) -> String? {
-        guard let updated = input.board.latestFetchedAt else { return nil }
-        let updatedText = "Updated \(RelativeAge.compact(from: updated, now: input.now))"
-        guard let next = visible.compactMap({ input.nextRefresh[$0.provider] }).min() else { return updatedText }
-        return "\(updatedText) · Next refresh \(RefreshCountdown.text(until: next, now: input.now))"
+    static func visible(_ input: StateInput) -> [UsageSnapshot] {
+        input.board.snapshots.filter { input.settings.providers.contains($0.provider) && input.settings.isEnabled($0.provider) }
+    }
+
+    static func counter(_ input: StateInput) -> RefreshCounter {
+        RefreshCounter(rows: visible(input), nextRefresh: { input.nextRefresh[$0] })
     }
 
     static func tray(input: StateInput, visible: [UsageSnapshot], dot: Bool) -> TrayState {

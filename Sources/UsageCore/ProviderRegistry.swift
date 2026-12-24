@@ -10,6 +10,7 @@ public struct ProviderRegistry {
     public static func makeDefault(tokenReader: TokenReader,
                                    codexAuthReader: CodexAuthReader,
                                    grokAuthReader: GrokAuthReader,
+                                   geminiAuthReader: GeminiAuthReader = FileGeminiAuthReader(),
                                    httpClient: UsageHTTPClient,
                                    claudeBaseURL: URL,
                                    openAIBaseURL: URL,
@@ -22,7 +23,8 @@ public struct ProviderRegistry {
             OpenAIUsageProvider(authReader: codexAuthReader,
                                 httpClient: httpClient,
                                 baseURL: openAIBaseURL),
-            XAIUsageProvider(authReader: grokAuthReader, httpClient: GrokHTTPClient())
+            XAIUsageProvider(authReader: grokAuthReader, httpClient: GrokHTTPClient()),
+            GeminiUsageProvider(authReader: geminiAuthReader, httpClient: GeminiHTTPClient())
         ])
     }
 }

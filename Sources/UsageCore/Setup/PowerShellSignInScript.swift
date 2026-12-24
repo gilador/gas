@@ -3,10 +3,10 @@ import Foundation
 /// The Windows sign-in script, run by Windows PowerShell 5.1 in its own console window.
 public enum PowerShellSignInScript {
     public static func text(for tool: CLITool, executable: String, marker: String) -> String {
-        let command = (["& " + quoted(executable)] + tool.loginArguments.map(quoted)).joined(separator: " ")
+        let command = (["& " + quoted(executable)] + tool.loginArguments(for: executable).map(quoted)).joined(separator: " ")
         return [
             "Clear-Host",
-            "Write-Host \(quoted("Signing in to \(tool.displayName)…"))",
+            "Write-Host \(quoted("Signing in to \(tool.displayName(for: executable))…"))",
             command,
             "if ($LASTEXITCODE -eq 0) { [System.IO.File]::WriteAllText(\(quoted(marker)), '') }",
             "Write-Host \(quoted("You can close this window."))",

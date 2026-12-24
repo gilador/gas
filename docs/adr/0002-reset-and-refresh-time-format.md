@@ -21,7 +21,7 @@ The menu showed when a limit resets as a relative time ("Resets in 6 days"), and
 
 An ⓘ icon after the reset line shows the exact time left on hover ("6 days, 3 hours and 12 minutes left", `ResetTime.remaining`), for when the relative time matters.
 
-**The next refresh** is a live countdown: "Next refresh in 15 mins" (`RefreshCountdown.text`). It counts whole minutes rounded up, so it never shows seconds ("34 s" reads "in 1 min"), and uses hours past 60 minutes ("in 1 hr 5 mins"). The view redraws every second so the minute changes on time; the text itself changes once a minute. It appears once, in the menu footer next to the last update ("Updated 43s ago · Next refresh in 15 mins"), not under each provider, because one shared timer refreshes every provider; the soonest provider's refresh is shown. (Claude can refresh later, because gas waits at least 4.5 minutes between Claude requests.)
+**The next refresh** is a live countdown: "Next refresh in 15 mins" (`RefreshCountdown.text`). It counts whole minutes rounded up, so it never shows seconds ("34 s" reads "in 1 min"), and uses hours past 60 minutes ("in 1 hr 5 mins"). The view redraws every second so the minute changes on time; the text itself changes once a minute. It appears once, in the menu footer next to the last update ("Updated 43s ago · Next refresh in 15 mins"), not under each provider, because one shared timer refreshes every provider ([ADR 0028](0028-all-providers-refresh-together.md) says what it shows when they differ).
 
 ## Consequences
 

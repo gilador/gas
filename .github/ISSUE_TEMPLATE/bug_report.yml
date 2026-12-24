@@ -55,6 +55,7 @@ body:
         - Claude
         - OpenAI (Codex)
         - xAI (Grok)
+        - Gemini
         - Not provider-specific
   - type: markdown
     attributes:

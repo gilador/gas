@@ -23,6 +23,13 @@
       "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
       "id" : "xai",
       "name" : "xAI (Grok)"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\\.gemini to show your Gemini usage.",
+      "id" : "gemini",
+      "name" : "Gemini"
     }
   ],
   "footerText" : "Updated now · Next refresh in 3 mins",
@@ -33,7 +40,7 @@
   },
   "providers" : [
     {
-      "ageText" : "2m ago",
+      "ageText" : "now",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:58:00Z",
       "headlineLimitId" : "weekly_all",
@@ -173,7 +180,7 @@
       "weeklyLimitId" : "weekly_all"
     },
     {
-      "ageText" : "1m ago",
+      "ageText" : "now",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:59:00Z",
       "headlineLimitId" : "monthly",
@@ -240,6 +247,7 @@
     "panelMinimized" : false,
     "panelTransparency" : 0.05,
     "providerEnabled.claude" : true,
+    "providerEnabled.gemini" : false,
     "providerEnabled.openai" : true,
     "providerEnabled.xai" : true,
     "renewClaudeToken" : true,
@@ -302,6 +310,23 @@
         "provider" : "xai",
         "statusText" : "Grok CLI is not installed. Set up downloads xAI's official installer and opens the sign-in page.",
         "title" : "xAI",
+        "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Set up",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "cliMissing",
+        "name" : "Gemini",
+        "needsAttention" : false,
+        "provider" : "gemini",
+        "statusText" : "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.",
+        "title" : "Gemini",
         "tone" : "normal"
       }
     ],
@@ -380,9 +405,19 @@
     ],
     "items" : [
       {
-        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
+        "icon" : "gemini",
+        "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
         "icon" : "fixes",
         "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
       }
     ],
     "revision" : 7,

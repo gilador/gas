@@ -126,6 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func applyPanelVisibility() {
+        panelController.applySpaceScope()
         if UserDefaults.standard.bool(forKey: "showDesktopPanel") {
             panelController.show()
         } else {

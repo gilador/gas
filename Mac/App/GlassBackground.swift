@@ -7,6 +7,7 @@ struct PanelGlass: ViewModifier {
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius)
+        #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             content
                 .glassEffect(.regular, in: shape)
@@ -16,6 +17,11 @@ struct PanelGlass: ViewModifier {
                 .background(VisualEffectBackground(cornerRadius: cornerRadius))
                 .overlay(shape.strokeBorder(.white.opacity(0.2), lineWidth: 1))
         }
+        #else
+        content
+            .background(VisualEffectBackground(cornerRadius: cornerRadius))
+            .overlay(shape.strokeBorder(.white.opacity(0.2), lineWidth: 1))
+        #endif
     }
 }
 

@@ -35,6 +35,7 @@ public enum ResetText {
         case .claude: return "Claude"
         case .openai: return "Codex"
         case .xai: return "Grok"
+        case .gemini: return "Gemini"
         }
     }
 

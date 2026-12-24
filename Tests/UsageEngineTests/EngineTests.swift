@@ -150,28 +150,195 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(claude.fetches, 3)
     }
 
-    func testEachProviderIsRetriedOnceWhenItsOwnDebounceEnds() async {
+    private func fourProviders(_ clock: TestClock) -> [ScriptedProvider] {
+        ProviderID.displayOrder.map { provider($0, clock) }
+    }
+
+    private func allOn(_ settings: inout SettingsStore) {
+        for id in ProviderID.displayOrder { settings.set(SettingKey.providerEnabled(id), .bool(true)) }
+    }
+
+    private func nextRefreshes(_ harness: EngineHarness) -> Set<Date?> {
+        Set(harness.sink.lastState?.providers.map(\.nextRefreshAt) ?? [])
+    }
+
+    func testARefreshClickFetchesEveryProviderAndRestartsTheirTimersTogether() async {
         let clock = TestClock()
-        let floors: [(ProviderID, TimeInterval)] = [(.claude, 30), (.openai, 60), (.xai, 270)]
-        let providers = floors.map { id, floor in
-            ScriptedProvider(id, manualMinimumInterval: floor) { _ in okOutcome(id, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
-        }
-        let xaiOn: (inout SettingsStore) -> Void = { $0.set(SettingKey.providerEnabled(.xai), .bool(true)) }
-        let harness = EngineHarness(providers: providers, clock: clock, configure: xaiOn)
+        let providers = fourProviders(clock)
+        let harness = EngineHarness(providers: providers, clock: clock, configure: allOn)
+        await harness.start()
+        await harness.advance(30)
+        await harness.send(.refresh)
+        XCTAssertEqual(providers.map(\.fetches), [1, 1, 1, 1])
+        XCTAssertEqual(nextRefreshes(harness), [clock.now.addingTimeInterval(270)])
+        await harness.advance(31)
+        await harness.send(.refresh)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 2])
+        XCTAssertEqual(nextRefreshes(harness), [clock.now.addingTimeInterval(300)])
+        await harness.advance(299)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 2])
+        await harness.advance(1)
+        XCTAssertEqual(providers.map(\.fetches), [3, 3, 3, 3])
+    }
+
+    func testAStartInsideTheDebounceOfOneProviderRefreshesThemAllWhenItEnds() async {
+        let clock = TestClock()
+        let providers = fourProviders(clock)
+        let harness = EngineHarness(providers: providers, clock: clock, configure: allOn)
         await harness.start()
         clock.advance(20)
-        let restarted = EngineHarness(providers: providers, clock: clock, folder: harness.folder, configure: xaiOn)
+        let restarted = EngineHarness(providers: providers, clock: clock, folder: harness.folder, configure: allOn)
         await restarted.start()
-        var fetches: [[Int]] = []
-        for seconds: TimeInterval in [9, 1, 29, 1, 60, 149, 1, 1, 60] {
-            await restarted.advance(seconds)
-            fetches.append(providers.map(\.fetches))
+        await restarted.advance(39)
+        XCTAssertEqual(providers.map(\.fetches), [1, 1, 1, 1])
+        await restarted.advance(1)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 2])
+        XCTAssertEqual(nextRefreshes(restarted), [clock.now.addingTimeInterval(300)])
+    }
+
+    func testAProviderTurnedOnJustAfterAStartDoesNotCostTheOthersTheirRefresh() async {
+        let clock = TestClock()
+        let providers = fourProviders(clock)
+        let withoutGemini: (inout SettingsStore) -> Void = {
+            self.allOn(&$0)
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(false))
         }
-        XCTAssertEqual(fetches, [[1, 1, 1], [2, 1, 1], [2, 1, 1], [2, 2, 1], [2, 2, 1], [2, 2, 1], [2, 2, 2], [2, 2, 2], [2, 2, 2]])
-        let nextTick = await restarted.engine.nextTick
-        XCTAssertEqual(nextTick, clock.now.addingTimeInterval(239))
-        await restarted.advance(239)
-        XCTAssertEqual(providers.map(\.fetches), [3, 3, 3])
+        let harness = EngineHarness(providers: providers, clock: clock, configure: withoutGemini)
+        await harness.start()
+        clock.advance(20)
+        let restarted = EngineHarness(providers: providers, clock: clock, folder: harness.folder, configure: withoutGemini)
+        await restarted.start()
+        await restarted.advance(10)
+        await restarted.send(.setProviderEnabled(provider: .gemini, enabled: true))
+        XCTAssertEqual(providers.map(\.fetches), [1, 1, 1, 1])
+        await restarted.advance(30)
+        XCTAssertEqual(providers.map(\.fetches), [1, 1, 1, 1])
+        await restarted.advance(30)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 2])
+    }
+
+    func testAProviderTurnedOnLateJoinsTheTimerOfTheOthers() async {
+        let clock = TestClock()
+        let providers = fourProviders(clock)
+        let harness = EngineHarness(providers: providers, clock: clock) {
+            self.allOn(&$0)
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(false))
+        }
+        await harness.start()
+        await harness.advance(50)
+        await harness.send(.setProviderEnabled(provider: .gemini, enabled: true))
+        XCTAssertEqual(providers.map(\.fetches), [1, 1, 1, 1])
+        XCTAssertEqual(nextRefreshes(harness), [clock.now.addingTimeInterval(300)])
+        await harness.advance(300)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 2])
+    }
+
+    func testAProviderTurnedOnDuringARefreshIsFetchedRightAfterIt() async {
+        let commands: [InboundMessage] = [.setProviderEnabled(provider: .gemini, enabled: true), .setup(provider: .gemini, action: .use)]
+        for command in commands {
+            let clock = TestClock()
+            let claude = provider(.claude, clock), gemini = provider(.gemini, clock)
+            let gate = FetchGate(claude)
+            let harness = EngineHarness(providers: [gate, gemini], clock: clock) {
+                $0.set(SettingKey.providerEnabled(.gemini), .bool(false))
+            }
+            await harness.start()
+            gate.close()
+            clock.advance(300)
+            await harness.engine.poll()
+            clock.advance(1)
+            await harness.engine.handle(command)
+            XCTAssertEqual(gemini.fetches, 0)
+            gate.open()
+            await harness.engine.waitForIdle()
+            XCTAssertEqual([claude.fetches, gemini.fetches], [2, 1])
+            XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "gemini"])
+        }
+    }
+
+    func testAProviderTurnedOnAfterTheWaitRefreshesEveryone() async {
+        let clock = TestClock()
+        let providers = fourProviders(clock)
+        let harness = EngineHarness(providers: providers, clock: clock) {
+            self.allOn(&$0)
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(false))
+        }
+        await harness.start()
+        await harness.advance(299)
+        await harness.send(.setProviderEnabled(provider: .gemini, enabled: true))
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 2, 1])
+        XCTAssertEqual(nextRefreshes(harness), [clock.now.addingTimeInterval(300)])
+    }
+
+    func testAProviderThatNeedsASignInDoesNotSetTheCounter() async {
+        let clock = TestClock()
+        let claude = provider(.claude, clock)
+        let xai = ScriptedProvider(.xai) { _ in
+            FetchOutcome(snapshot: UsageSnapshot(provider: .xai, fetchedAt: clock.now, limits: [], status: .needsSignIn), requestSent: false)
+        }
+        let harness = EngineHarness(providers: [claude, xai], clock: clock, configure: allOn)
+        await harness.start()
+        claude.answer { _ in
+            FetchOutcome(snapshot: UsageSnapshot(provider: .claude, fetchedAt: clock.now, limits: [],
+                                                 status: .stale(reason: "Network unavailable — retrying")), requestSent: true)
+        }
+        await harness.advance(300)
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.ageText), ["5m ago", "5m ago"])
+        XCTAssertEqual(harness.sink.lastState?.footerText, "Updated 5m ago · Next refresh in 5 mins")
+    }
+
+    func testAClickThatFetchesNothingLeavesTheTimerAlone() async {
+        let clock = TestClock()
+        let harness = EngineHarness(providers: [provider(.claude, clock)], clock: clock)
+        await harness.start()
+        let tick = await harness.engine.nextTick
+        await harness.advance(30)
+        await harness.send(.refresh)
+        let after = await harness.engine.nextTick
+        XCTAssertEqual(after, tick)
+    }
+
+    func testARateLimitedProviderSitsOutAClickAndRejoinsTheOthers() async {
+        let clock = TestClock()
+        let providers = fourProviders(clock)
+        let harness = EngineHarness(providers: providers, clock: clock, configure: allOn)
+        providers[2].answer { _ in
+            FetchOutcome(snapshot: UsageSnapshot(provider: .xai, fetchedAt: clock.now, limits: [],
+                                                 status: .rateLimited(until: clock.now, wait: 900)), requestSent: true)
+        }
+        await harness.start()
+        await harness.advance(61)
+        await harness.send(.refresh)
+        XCTAssertEqual(providers.map(\.fetches), [2, 2, 1, 2])
+        for _ in 0..<2 { await harness.advance(300) }
+        XCTAssertEqual(providers.map(\.fetches), [4, 4, 1, 4])
+        await harness.advance(300)
+        XCTAssertEqual(providers.map(\.fetches), [5, 5, 2, 5])
+    }
+
+    func testAProviderCloseToEmptyIsSampledAloneAndTheCounterFollowsIt() async {
+        let clock = TestClock()
+        let reset = clock.now.addingTimeInterval(3 * 3600)
+        var percent = 80.0
+        let claude = ScriptedProvider(.claude) { _ in
+            okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", percent, resetsAt: reset)])
+        }
+        let xai = provider(.xai, clock)
+        let harness = EngineHarness(providers: [claude, xai], clock: clock, configure: allOn)
+        await harness.start()
+        percent = 90
+        await harness.advance(300)
+        percent = 93
+        await harness.advance(120)
+        XCTAssertEqual([claude.fetches, xai.fetches], [3, 2])
+        XCTAssertEqual(harness.sink.lastState?.footerText, "Updated now · Next refresh in 2 mins")
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.ageText), ["now", "now"])
+        await harness.send(.refresh)
+        XCTAssertEqual([claude.fetches, xai.fetches], [3, 2])
+        XCTAssertEqual(harness.sink.lastState?.refresh.manualAllowed, false)
+        await harness.advance(60)
+        await harness.send(.refresh)
+        XCTAssertEqual([claude.fetches, xai.fetches], [4, 3])
     }
 
     func testAThresholdAlertsOncePerWindowAcrossRestarts() async {
@@ -285,7 +452,7 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(claude.fetches, 2)
         await harness.advance(1)
         let next = await harness.engine.nextRefresh(for: .claude)
-        XCTAssertEqual(next, start.addingTimeInterval(600))
+        XCTAssertEqual(next, start.addingTimeInterval(570))
     }
 
     func testTheSameNetworkStateTwiceDoesNothing() async {

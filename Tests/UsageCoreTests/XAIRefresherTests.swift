@@ -77,7 +77,7 @@ final class XAIRefresherTests: XCTestCase {
         XCTAssertEqual(rejected.lastRequest(for: .xai), rejectedAt)
 
         _ = await UsageRefresher.refresh(rejected, providers: [xai], now: rejectedAt.addingTimeInterval(120))
-        _ = await UsageRefresher.refresh(rejected, providers: [xai], now: rejectedAt.addingTimeInterval(120), manual: true)
+        _ = await UsageRefresher.refresh(rejected, providers: [xai], now: rejectedAt.addingTimeInterval(30), manual: true)
         XCTAssertEqual(client.authorizations.count, 2)
     }
 
