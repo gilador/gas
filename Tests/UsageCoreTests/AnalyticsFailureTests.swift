@@ -17,6 +17,10 @@ final class AnalyticsFailureTests: XCTestCase {
             return XAIUsageProvider(authReader: StubGrokAuthReader(result: .success(
                 GrokAuth(accessToken: "synthetic", expiresAt: .distantFuture, accountFingerprint: "account"))),
                 httpClient: client, versionURL: URL(fileURLWithPath: "/nonexistent/gas-test-version.json"))
+        case .gemini:
+            return GeminiUsageProvider(authReader: StubGeminiAuthReader(result: .success(
+                GeminiAuth(accessToken: "synthetic", expiresAt: .distantFuture, accountFingerprint: "account"))),
+                httpClient: client, projectID: nil)
         }
     }
 
@@ -39,6 +43,11 @@ final class AnalyticsFailureTests: XCTestCase {
 
     func testXAIForbiddenCountsForbidden() async {
         let errors = await counted(.xai, client: SpyHTTPClient(statusCode: 403))
+        XCTAssertEqual(errors, ["forbidden": 1])
+    }
+
+    func testGeminiForbiddenCountsForbidden() async {
+        let errors = await counted(.gemini, client: SpyHTTPClient(statusCode: 403))
         XCTAssertEqual(errors, ["forbidden": 1])
     }
 

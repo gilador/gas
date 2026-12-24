@@ -31,6 +31,16 @@ final class PowerShellSignInScriptTests: XCTestCase {
             .contains("\r\n& 'C:\\codex.exe' 'login'\r\n"))
     }
 
+    func testGeminiSignsInWithAgyLoginOrByStartingGemini() {
+        let marker = #"C:\m.done"#
+        let agy = PowerShellSignInScript.text(for: .gemini, executable: #"C:\Tools\agy.exe"#, marker: marker)
+        XCTAssertTrue(agy.contains("\r\nWrite-Host 'Signing in to Antigravity CLI…'\r\n& 'C:\\Tools\\agy.exe' 'login'\r\n"), agy)
+        let gemini = PowerShellSignInScript.text(for: .gemini, executable: #"C:\Users\me\AppData\Roaming\npm\gemini.cmd"#,
+                                                 marker: marker)
+        XCTAssertTrue(gemini.contains("\r\nWrite-Host 'Signing in to Gemini CLI…'\r\n& 'C:\\Users\\me\\AppData\\Roaming\\npm\\gemini.cmd'\r\n"),
+                      gemini)
+    }
+
     func testQuotingDoublesEverySingleQuoteKindAndNothingElse() {
         XCTAssertEqual(PowerShellSignInScript.quoted(#"C:\Program Files\claude.exe"#), #"'C:\Program Files\claude.exe'"#)
         XCTAssertEqual(PowerShellSignInScript.quoted("o'neil"), "'o''neil'")

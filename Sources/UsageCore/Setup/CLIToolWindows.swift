@@ -13,6 +13,7 @@ extension CLITool {
         case .claude: return .powerShell(URL(string: "https://claude.ai/install.ps1")!)
         case .codex: return .powerShell(URL(string: "https://chatgpt.com/codex/install.ps1")!)
         case .grok: return .powerShell(URL(string: "https://x.ai/cli/install.ps1")!)
+        case .gemini: return .powerShell(URL(string: "https://antigravity.google/cli/install.ps1")!)
         }
     }
 
@@ -21,6 +22,7 @@ extension CLITool {
         case .claude: return URL(string: "https://code.claude.com/docs/en/setup")!
         case .codex: return URL(string: "https://github.com/openai/codex")!
         case .grok: return URL(string: "https://x.ai/cli")!
+        case .gemini: return URL(string: "https://antigravity.google/download")!
         }
     }
 
@@ -48,6 +50,7 @@ extension CLITool {
         case .claude: return ["CLAUDE_CONFIG_DIR"]
         case .codex: return ["CODEX_HOME"]
         case .grok: return ["GROK_HOME", "GROK_BIN_DIR"]
+        case .gemini: return []
         }
     }
 
@@ -93,6 +96,9 @@ extension CLITool {
             let custom = environment["GROK_BIN_DIR"].flatMap { Self.isAbsoluteWindowsPath($0) ? $0 : nil }
             paths = [custom.map { "\($0.hasSuffix("\\") ? String($0.dropLast()) : $0)\\grok.exe" },
                      profile.map { "\($0)\\.grok\\bin\\grok.exe" }]
+        case .gemini:
+            paths = [local.map { "\($0)\\agy\\bin\\agy.exe" },
+                     roaming.map { "\($0)\\npm\\gemini.cmd" }]
         }
         return paths.compactMap { $0 }
     }
@@ -102,11 +108,15 @@ extension CLITool {
         if let path = windowsKnownPaths(environment: environment).first(where: isExecutable) {
             return URL(fileURLWithPath: path)
         }
-        guard let output = await whereLookup(rawValue),
-              let path = output.split(whereSeparator: \.isNewline)
+        for name in executableNames {
+            if let output = await whereLookup(name),
+               let path = output.split(whereSeparator: \.isNewline)
                 .map({ $0.trimmingCharacters(in: .whitespaces) })
-                .first(where: { Self.isAbsoluteWindowsPath($0) && isExecutable($0) }) else { return nil }
-        return URL(fileURLWithPath: path)
+                .first(where: { Self.isAbsoluteWindowsPath($0) && isExecutable($0) }) {
+                return URL(fileURLWithPath: path)
+            }
+        }
+        return nil
     }
 
     public func locateOnWindowsTrace(environment: [String: String],
@@ -114,19 +124,23 @@ extension CLITool {
                                      whereLookup: (String) async -> ProcessOutput) async -> LookupTrace {
         await CLILookup.run(known: windowsKnownPaths(environment: environment),
                             check: { Self.windowsCheck($0, fileExists: fileExists) },
-                            pathLookup: { PathLookup.from(await whereLookup(rawValue)) })
+                            names: executableNames, pathLookup: { PathLookup.from(await whereLookup($0)) })
     }
 
     public func locateOnWindows() async -> URL? {
         let environment = ProcessInfo.processInfo.environment
         let trace = await locateOnWindowsTrace(environment: environment, fileExists: Self.windowsFileExists,
-                                               whereLookup: { name in
+                                               whereLookup: Self.windowsWhereLookup(environment: environment))
+        SetupTraceStore.shared.recordLookup(self, trace)
+        return trace.used.map { URL(fileURLWithPath: $0) }
+    }
+
+    static func windowsWhereLookup(environment: [String: String]) -> (String) async -> ProcessOutput {
+        { name in
             // `$PATH:` keeps where.exe out of the current folder.
             await ProcessRunner.run(executable: Self.windowsWhere(environment: environment),
                                     arguments: ["$PATH:\(name)"], timeout: 10, captureOutput: true)
-        })
-        SetupTraceStore.shared.recordLookup(self, trace)
-        return trace.used.map { URL(fileURLWithPath: $0) }
+        }
     }
 
     static func windowsFileExists(_ path: String) -> (exists: Bool, isDirectory: Bool) {

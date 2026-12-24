@@ -41,6 +41,31 @@ final class SetupTraceTests: XCTestCase {
         XCTAssertEqual(unfinished.steps, [LookupStep(source: "PATH", path: "", check: .lookupUnfinished)])
     }
 
+    func testEachNameIsLookedUpInOrderUntilOneIsFound() async {
+        var asked: [String] = []
+        let answers: [String: PathLookup] = ["agy": .failed(2), "gemini": .lines(["/x/gemini"])]
+        let trace = await CLILookup.run(known: ["/a"], check: { $0 == "/x/gemini" ? .usable : .missing },
+                                        names: ["agy", "gemini", "other"],
+                                        pathLookup: { asked.append($0); return answers[$0] ?? .lines([]) })
+        XCTAssertEqual(asked, ["agy", "gemini"])
+        XCTAssertEqual(trace.used, "/x/gemini")
+        XCTAssertEqual(trace.steps, [
+            LookupStep(source: "known", path: "/a", check: .missing),
+            LookupStep(source: "PATH", name: "agy", path: "", check: .lookupFailed(2)),
+            LookupStep(source: "PATH", name: "gemini", path: "/x/gemini", check: .usable),
+        ])
+    }
+
+    func testGeminisTraceCoversAgyThenGemini() async {
+        let trace = await CLITool.gemini.locateTrace(home: "/h", isExecutable: { _ in false },
+                                                     shellLookup: { _ in ProcessOutput(exitCode: 1, output: "") })
+        XCTAssertNil(trace.used)
+        XCTAssertEqual(Array(trace.steps.suffix(2)), [
+            LookupStep(source: "PATH", name: "agy", path: "", check: .missing),
+            LookupStep(source: "PATH", name: "gemini", path: "", check: .missing),
+        ])
+    }
+
     func testPathLookupFromExitCode() {
         XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 0, output: "/a\n/b\n")), .lines(["/a", "/b"]))
         XCTAssertEqual(PathLookup.from(ProcessOutput(exitCode: 1, output: "INFO: Could not find files")), .lines([]))
@@ -103,6 +128,28 @@ final class SetupTraceTests: XCTestCase {
         XCTAssertEqual(InstallOutcome.from(exitCode: nil, output: "", seconds: 299, timeout: 300), .timedOut)
         XCTAssertEqual(InstallOutcome.from(exitCode: nil, output: "", seconds: 0, timeout: 300), .notStarted)
         XCTAssertEqual(InstallOutcome.from(exitCode: 3, output: InstallText.failed, seconds: 5, timeout: 300), .failed)
+    }
+
+    func testAStoppedInstallIsCancelledNotAFailedStart() {
+        func outcome(_ exitCode: Int32?, _ output: String = "", cancelled: Bool = true) -> InstallOutcome {
+            .from(exitCode: exitCode, output: output, seconds: 14, timeout: 300, cancelled: cancelled)
+        }
+        XCTAssertEqual(outcome(nil), .cancelled)
+        XCTAssertEqual(outcome(nil, cancelled: false), .notStarted)
+        XCTAssertEqual(outcome(nil, InstallText.notStarted), .notStarted)
+        XCTAssertEqual(outcome(0), .ok)
+        XCTAssertEqual(outcome(1), .failed)
+    }
+
+    func testACancelledLookupKeepsTheLastTrace() async {
+        let store = SetupTraceStore()
+        let good = LookupTrace(steps: [LookupStep(source: "known", path: "/a", check: .usable)], used: "/a")
+        store.recordLookup(.codex, good)
+        await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            store.recordLookup(.codex, LookupTrace(steps: [LookupStep(source: "PATH", path: "", check: .lookupUnfinished)], used: nil))
+        }.value
+        XCTAssertEqual(store.lookups[.codex], good)
     }
 
     private func tempFile() -> URL {

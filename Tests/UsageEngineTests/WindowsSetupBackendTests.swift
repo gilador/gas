@@ -85,10 +85,11 @@ final class WindowsSetupBackendTests: XCTestCase {
         var environment = ProcessInfo.processInfo.environment.merging(secrets) { _, new in new }
         environment["GROK_BIN_DIR"] = #"C:\Tools\grok"#
         let recorder = EnvironmentRecorder()
-        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment) { _, _, variables, _ in
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
+                                          runHidden: { _, _, variables, _ in
             recorder.record(variables)
             return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
-        }
+        })
         let shell = URL(fileURLWithPath: HiddenChild.systemDirectory() + "\\cmd.exe")
         for tool in CLITool.allCases {
             _ = await backend.install(tool)
@@ -105,6 +106,42 @@ final class WindowsSetupBackendTests: XCTestCase {
             for value in secrets.values { XCTAssertFalse(child.output.contains(value), "\(tool)") }
             XCTAssertFalse(child.output.contains("SECRET-MARKER"), "\(tool)")
         }
+    }
+
+    func testAntigravityInstallsWithGooglesInstallerInPowerShell() async {
+        let calls = RunRecorder()
+        let environment = ["Path": #"C:\Windows\System32"#, "SystemRoot": #"C:\Windows"#, "GEMINI_API_KEY": "SECRET-MARKER-GEMINI"]
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: environment,
+                                          runHidden: { executable, arguments, variables, _ in
+            calls.record(executable, arguments, variables)
+            return HiddenRunResult(started: true, exitCode: 0, output: "", timedOut: false)
+        })
+        XCTAssertTrue(backend.canInstall(.gemini))
+        XCTAssertEqual(backend.installPage(.gemini)?.absoluteString, "https://antigravity.google/download")
+        let installed = await backend.install(.gemini)
+        XCTAssertEqual(installed.exitCode, 0)
+        XCTAssertEqual(calls.all.first?.arguments.last, "irm https://antigravity.google/cli/install.ps1 | iex")
+        XCTAssertNil(calls.all.first?.variables?["GEMINI_API_KEY"])
+    }
+
+    func testGeminiLoginIsReadFromItsSignInFilesWithoutRunningGemini() async throws {
+        let home = temporaryDirectory().appendingPathComponent("gemini home", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        let backend = WindowsSetupBackend(stateDirectory: temporaryDirectory(), environment: ["GEMINI_CLI_HOME": home.path])
+        let absent = await backend.checkLogin(.gemini, executable: URL(fileURLWithPath: #"C:\nowhere\gemini.cmd"#))
+        XCTAssertEqual(absent, .loggedOut)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: home.path), [])
+    }
+
+    func testTheGeminiSignInScriptRunsAgyLoginOrGemini() throws {
+        let folder = temporaryDirectory().appendingPathComponent("sign-in", isDirectory: true)
+        let agy = try XCTUnwrap(SignInConsole.prepare(.gemini, executable: URL(fileURLWithPath: #"C:\Tools\agy.exe"#), folder: folder))
+        XCTAssertEqual(agy.lastPathComponent, "sign-in-gemini.ps1")
+        XCTAssertTrue(String(decoding: try Data(contentsOf: agy).dropFirst(3), as: UTF8.self).contains(#"& 'C:\Tools\agy.exe' 'login'"#))
+        let gemini = try XCTUnwrap(SignInConsole.prepare(.gemini, executable: URL(fileURLWithPath: #"C:\npm\gemini.cmd"#),
+                                                         folder: folder))
+        let text = String(decoding: try Data(contentsOf: gemini).dropFirst(3), as: UTF8.self)
+        XCTAssertTrue(text.contains("& 'C:\\npm\\gemini.cmd'\r\n"))
     }
 
     func testGrokLoginIsReadFromItsSignInFileWithoutRunningGrok() async throws {
@@ -173,6 +210,23 @@ private final class EnvironmentRecorder: @unchecked Sendable {
 
     func record(_ environment: [String: String]?) { lock.lock(); stored = environment; lock.unlock() }
     var last: [String: String]? { lock.lock(); defer { lock.unlock() }; return stored }
+}
+
+private final class RunRecorder: @unchecked Sendable {
+    struct Call {
+        let executable: URL
+        let arguments: [String]
+        let variables: [String: String]?
+    }
+
+    private let lock = NSLock()
+    private var stored: [Call] = []
+
+    func record(_ executable: URL, _ arguments: [String], _ variables: [String: String]?) {
+        lock.lock(); stored.append(Call(executable: executable, arguments: arguments, variables: variables)); lock.unlock()
+    }
+
+    var all: [Call] { lock.lock(); defer { lock.unlock() }; return stored }
 }
 
 private extension String {

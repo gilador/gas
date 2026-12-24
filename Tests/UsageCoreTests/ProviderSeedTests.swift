@@ -7,9 +7,10 @@ final class ProviderSeedTests: XCTestCase {
     }
 
     func testFlagsTheUserDidNotChooseFollowWhatIsInstalled() {
-        XCTAssertEqual(flags(installed: [.claude]), [.claude: true, .openai: false, .xai: false])
-        XCTAssertEqual(flags(installed: [.xai]), [.claude: false, .openai: false, .xai: true])
-        XCTAssertEqual(flags(installed: [.claude, .openai, .xai]), [.claude: true, .openai: true, .xai: true])
+        XCTAssertEqual(flags(installed: [.claude]), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        XCTAssertEqual(flags(installed: [.xai]), [.claude: false, .openai: false, .xai: true, .gemini: false])
+        XCTAssertEqual(flags(installed: [.gemini]), [.claude: false, .openai: false, .xai: false, .gemini: true])
+        XCTAssertEqual(flags(installed: Set(ProviderID.displayOrder)), [.claude: true, .openai: true, .xai: true, .gemini: true])
     }
 
     func testWithNothingInstalledNothingIsWritten() {
@@ -17,13 +18,14 @@ final class ProviderSeedTests: XCTestCase {
     }
 
     func testAFlagTheUserChoseIsNeverWritten() {
-        XCTAssertEqual(flags(chosen: [.openai: false], installed: [.claude, .openai]), [.claude: true, .xai: false])
-        XCTAssertEqual(flags(chosen: [.xai: true], installed: [.claude]), [.claude: true, .openai: false])
-        XCTAssertEqual(flags(chosen: [.claude: true, .openai: false, .xai: false], installed: [.openai, .xai]), [:])
+        XCTAssertEqual(flags(chosen: [.openai: false], installed: [.claude, .openai]), [.claude: true, .xai: false, .gemini: false])
+        XCTAssertEqual(flags(chosen: [.xai: true], installed: [.claude]), [.claude: true, .openai: false, .gemini: false])
+        XCTAssertEqual(flags(chosen: [.gemini: false], installed: [.claude, .gemini]), [.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(flags(chosen: [.claude: true, .openai: false, .xai: false, .gemini: false], installed: [.openai, .xai, .gemini]), [:])
     }
 
     func testAProviderTheUserTurnedOnKeepsTheOthersFollowing() {
-        XCTAssertEqual(flags(chosen: [.claude: true], installed: []), [.openai: false, .xai: false])
+        XCTAssertEqual(flags(chosen: [.claude: true], installed: []), [.openai: false, .xai: false, .gemini: false])
     }
 
     func testNothingIsWrittenWhenEveryProviderWouldBeOff() {
@@ -46,7 +48,7 @@ final class ProviderSeedTests: XCTestCase {
     }
 
     func testAnAutomaticFlagFollowsTheToolInBothDirections() {
-        let stored: [ProviderID: Bool] = [.claude: true, .openai: false, .xai: false]
+        let stored: [ProviderID: Bool] = [.claude: true, .openai: false, .xai: false, .gemini: false]
         let chosen = ProviderSeed.chosen(stored: stored, automatic: [.claude, .openai])
         XCTAssertEqual(flags(chosen: chosen, installed: [.openai, .xai]), [.claude: false, .openai: true])
         XCTAssertEqual(flags(chosen: chosen, installed: []), [:])
@@ -58,7 +60,7 @@ final class ProviderSeedTests: XCTestCase {
             await waiting.arrive()
             return provider != .openai
         }
-        XCTAssertEqual(found, [.claude, .xai])
+        XCTAssertEqual(found, [.claude, .xai, .gemini])
     }
 
     func testOnlyTheOfferedProvidersGetAFlag() {

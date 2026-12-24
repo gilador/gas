@@ -126,13 +126,15 @@ public enum ProviderFactory {
     /// Where each provider's sign-in lives, for diagnostics; only whether the file exists is reported.
     public static func credentialFiles(environment: [String: String], platform: EnginePlatform,
                                        home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [CredentialFileSummary] {
-        let files: [(ProviderID, URL)] = [
-            (.claude, FileClaudeTokenReader.defaultURL(environment: environment)),
-            (.openai, FileCodexAuthReader.defaultURL(environment: environment)),
-            (.xai, FileGrokAuthReader.defaultURL(environment: environment))
+        let files: [(ProviderID, String, URL)] = [
+            (.claude, ProviderID.claude.clientName, FileClaudeTokenReader.defaultURL(environment: environment)),
+            (.openai, ProviderID.openai.clientName, FileCodexAuthReader.defaultURL(environment: environment)),
+            (.xai, ProviderID.xai.clientName, FileGrokAuthReader.defaultURL(environment: environment)),
+            (.gemini, "Antigravity (agy)", FileGeminiAuthReader.defaultAntigravityURL(environment: environment)),
+            (.gemini, "Gemini CLI", FileGeminiAuthReader.defaultURL(environment: environment))
         ].filter { platform.providers.contains($0.0) }
-        return files.map { provider, url in
-            CredentialFileSummary(client: provider.clientName, path: displayPath(url.path, home: home, platform: platform),
+        return files.map { _, client, url in
+            CredentialFileSummary(client: client, path: displayPath(url.path, home: home, platform: platform),
                                   exists: FileManager.default.fileExists(atPath: url.path))
         }
     }

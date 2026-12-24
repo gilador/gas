@@ -7,16 +7,23 @@ final class SetupModel: ObservableObject {
     @Published private(set) var rows: [ProviderID: SetupState] = [:]
 
     private let viewModel: UsageViewModel
+    private let geminiAuthReader = FileGeminiAuthReader()
     private var flows: [ProviderID: SetupFlow] = [:]
+    private var tasks: [ProviderID: Task<Void, Never>] = [:]
     private let signIns = SignInWatcher()
 
     init(viewModel: UsageViewModel) {
         self.viewModel = viewModel
+        let runner = makeRunner()
         for tool in CLITool.allCases {
-            let flow = SetupFlow(tool: tool, runner: AppSetupRunner(viewModel: viewModel))
+            let flow = SetupFlow(tool: tool, runner: runner)
             flow.onChange = { [weak self] state in self?.rows[tool.provider] = state }
             flows[tool.provider] = flow
         }
+    }
+
+    private func makeRunner() -> AppSetupRunner {
+        AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
     }
 
     var needsAttention: Bool {
@@ -49,25 +56,32 @@ final class SetupModel: ObservableObject {
         let changed = ProviderID.displayOrder.filter { before.contains($0) != enabled.contains($0) }
         guard !changed.isEmpty else { return }
         UsageLog.note("providers follow the installed tools: \(enabled.map(\.rawValue).joined(separator: " "))")
-        if changed.contains(where: enabled.contains) { await viewModel.refreshAfterCurrent() }
+        let turnedOn = Set(changed.filter(enabled.contains))
+        if !turnedOn.isEmpty { await viewModel.refreshAfterCurrent(asking: turnedOn) }
         await inspect(changed)
     }
 
     func setUp(_ provider: ProviderID) {
-        Task {
+        guard tasks[provider] == nil else { return }
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
+        tasks[provider] = Task {
             await flows[provider]?.setUp()
             await setupEnded(provider)
         }
     }
 
     func tryAgain(_ provider: ProviderID) {
-        Task {
+        guard tasks[provider] == nil else { return }
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
+        tasks[provider] = Task {
             await flows[provider]?.tryAgain()
             await setupEnded(provider)
         }
     }
 
     private func setupEnded(_ provider: ProviderID) async {
+        guard !Task.isCancelled else { return }
+        tasks[provider] = nil
         if rows[provider] == .ready { await followInstalled() }
     }
 
@@ -78,25 +92,32 @@ final class SetupModel: ObservableObject {
     }
 
     func turnedOff(_ provider: ProviderID) {
+        let running = tasks.removeValue(forKey: provider)
+        // Started before the cancel, so the flow knows it is off when its stopped step returns.
         Task { await flows[provider]?.turnOff() }
+        running?.cancel()
     }
 
     func use(_ provider: ProviderID) {
         ProviderSettings.setEnabled(true, for: provider)
         Task {
-            await viewModel.refresh(manual: true)
+            await viewModel.refreshAfterCurrent(asking: [provider])
             await flows[provider]?.inspect(enabled: true,
                                            fetchStatus: viewModel.board.snapshot(for: provider)?.status)
         }
     }
 
     func cancel() {
-        for flow in flows.values { flow.cancel() }
+        // Only running flows: closing the window must not turn idle rows into "Setup stopped".
+        for provider in tasks.keys { flows[provider]?.cancel() }
+        for task in tasks.values { task.cancel() }
+        tasks.removeAll()
     }
 
     func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
         guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
-        let runner = AppSetupRunner(viewModel: viewModel)
+        if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
+        let runner = makeRunner()
         Task {
             guard let executable = await runner.locate(tool) else {
                 UsageLog.note("signin \(tool.rawValue) cli missing")
@@ -132,8 +153,14 @@ private final class AppLoginProcess: SetupRunningLogin {
 }
 
 @MainActor
+private final class TerminalLoginHandle: SetupRunningLogin {
+    func terminate() {}
+}
+
+@MainActor
 private struct AppSetupRunner: SetupRunner {
     let viewModel: UsageViewModel
+    let geminiAuthReader: FileGeminiAuthReader
 
     func locate(_ tool: CLITool) async -> URL? { await tool.locate() }
 
@@ -146,7 +173,8 @@ private struct AppSetupRunner: SetupRunner {
         SetupTraceStore.shared.recordInstall(tool, InstallRecord(
             method: "curl | \(tool.installerShell == "/bin/sh" ? "sh" : "bash")", startedAt: startedAt, seconds: seconds,
             exitCode: output.exitCode,
-            outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: 300),
+            outcome: .from(exitCode: output.exitCode, output: output.output, seconds: seconds, timeout: 300,
+                           cancelled: Task.isCancelled),
             shellVersion: nil))
         return output
     }
@@ -154,13 +182,20 @@ private struct AppSetupRunner: SetupRunner {
     func turnOn(_ provider: ProviderID) async { ProviderSettings.setEnabled(true, for: provider) }
 
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {
-        ProcessRunner.start(executable: executable, arguments: tool.loginArguments).map(AppLoginProcess.init)
+        if tool == .gemini {
+            guard await SignInTerminal.open(tool, executable: executable) else { return nil }
+            return TerminalLoginHandle()
+        }
+        return ProcessRunner.start(executable: executable, arguments: tool.loginArguments).map(AppLoginProcess.init)
     }
 
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus {
         switch tool.loginCheck {
         case .grokSignIn:
             return await Task.detached { CLITool.grokLoginStatus(reader: FileGrokAuthReader()) }.value
+        case .geminiSignIn:
+            let reader = geminiAuthReader
+            return await Task.detached { CLITool.geminiLoginStatus(reader: reader) }.value
         case .command(let arguments):
             let result = await ProcessRunner.run(executable: executable, arguments: arguments,
                                                  timeout: 10, captureOutput: true)
@@ -173,7 +208,7 @@ private struct AppSetupRunner: SetupRunner {
     }
 
     func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await viewModel.refreshAfterCurrent()
+        await viewModel.refreshAfterCurrent(asking: [provider])
         return viewModel.board.snapshot(for: provider)?.status
     }
 }

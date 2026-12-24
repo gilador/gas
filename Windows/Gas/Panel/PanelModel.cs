@@ -13,6 +13,7 @@ public sealed record PanelModel
     public bool Minimized { get; init; }
     public double ContentOpacity { get; init; } = 1;
     public IReadOnlyList<PanelItem> Items { get; init; } = [];
+    public string AgeText { get; init; } = "";
     public double BlinkPeriodSeconds { get; init; } = 0.5;
     public int Blinks { get; init; } = 10;
     public bool Dot { get; init; }
@@ -30,6 +31,7 @@ public sealed record PanelModel
             Minimized = minimized,
             ContentOpacity = 1 - 0.9 * transparency,
             Items = state is null ? [] : state.Providers.Select(provider => PanelItem.Build(provider, theme, engineRunning)).ToList(),
+            AgeText = state?.Providers.FirstOrDefault()?.AgeText ?? "",
             BlinkPeriodSeconds = state is { Alerts.BlinkPeriod: > 0 } ? state.Alerts.BlinkPeriod : 0.5,
             Blinks = state is { Alerts.Blinks: > 0 } ? state.Alerts.Blinks : 10,
             Dot = state is { Tray.Dot: true },
@@ -66,7 +68,6 @@ public sealed record PanelItem
     public BarMark? WeeklyTick { get; init; }
     public BarMark? Scoped { get; init; }
     public IReadOnlyList<PanelBar> DoubleBars { get; init; } = [];
-    public string AgeText { get; init; } = "";
     public string HelpText { get; init; } = "";
     public string? StatusGlyph { get; init; }
     public Brush StatusBrush { get; init; } = Brushes.Transparent;
@@ -126,7 +127,6 @@ public sealed record PanelItem
             WeeklyTick = Mark(weekly, theme.PanelTick),
             Scoped = scoped,
             DoubleBars = doubleBars,
-            AgeText = provider.AgeText,
             HelpText = provider.HelpText,
             StatusGlyph = veiled ? ProviderView.StatusGlyphFor(provider.Status.Kind) : null,
             StatusBrush = theme.Tone(provider.Status.Tone),

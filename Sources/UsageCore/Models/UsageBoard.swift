@@ -53,6 +53,8 @@ public struct UsageBoard: Codable, Sendable, Equatable {
     public func lastRequest(for provider: ProviderID) -> Date? { lastRequests[provider.rawValue] }
     public mutating func markRequested(_ provider: ProviderID, at date: Date) { lastRequests[provider.rawValue] = date }
 
+    public func hasRequests(since previous: UsageBoard) -> Bool { lastRequests != previous.lastRequests }
+
     public func rateLimitedCredential(for provider: ProviderID) -> String? { rateLimitedCredentials[provider.rawValue] }
     public mutating func setRateLimitedCredential(_ fingerprint: String?, for provider: ProviderID) {
         rateLimitedCredentials[provider.rawValue] = fingerprint

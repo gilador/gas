@@ -7,11 +7,12 @@ struct SetupView: View {
     @AppStorage(ProviderSettings.key(.claude)) private var claudeEnabled = true
     @AppStorage(ProviderSettings.key(.openai)) private var openaiEnabled = true
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
+    @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
 
     static let height = 160 + 90 * CGFloat(ProviderID.displayOrder.count)
 
     var body: some View {
-        let _ = (claudeEnabled, openaiEnabled, xaiEnabled)
+        let _ = (claudeEnabled, openaiEnabled, xaiEnabled, geminiEnabled)
         VStack(alignment: .leading, spacing: 16) {
             Text("Set up providers")
                 .font(.title2.bold())
@@ -90,6 +91,7 @@ struct SetupView: View {
         case .claude: return "Anthropic's"
         case .openai: return "OpenAI's"
         case .xai: return "xAI's"
+        case .gemini: return "Google's"
         }
     }
 
@@ -100,13 +102,20 @@ struct SetupView: View {
             let tool = CLITool.allCases.first { $0.provider == provider }?.displayName ?? provider.clientName
             return "\(tool) is not installed. Set up downloads \(installerSource(provider)) official installer and opens the sign-in page."
         case .notLoggedIn:
+            if provider == .gemini {
+                return "Not logged in. Sign in opens agy or Gemini CLI in Terminal so you can sign in with Google."
+            }
             return "Not logged in. Sign in opens the sign-in page in your browser."
         case .rateLimited(let until):
             return "Server busy — next try at \(until.formatted(date: .omitted, time: .shortened))"
         case .readError(let reason): return "Can't read usage: \(reason)"
         case .turnedOff: return "Not used"
         case .installing: return "Installing…"
-        case .waitingForSignIn: return "Waiting for sign-in in your browser…"
+        case .waitingForSignIn:
+            if provider == .gemini {
+                return "Waiting for sign-in in Terminal and your browser…"
+            }
+            return "Waiting for sign-in in your browser…"
         case .readingUsage: return "Reading usage…"
         case .installFailed(let reason): return "Install failed: \(reason)"
         case .binaryNotFound: return "Installed, but gas can't find it"

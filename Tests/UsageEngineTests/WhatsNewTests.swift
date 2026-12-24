@@ -25,7 +25,10 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
-            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.")
+            WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
+                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
+            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
+            WhatsNewItem(icon: "update", title: "Refresh updates everything", detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.")
         ])
     }
 
@@ -61,7 +64,7 @@ final class WhatsNewTests: XCTestCase {
     func testTheSeasonalItemFollowsTheDateNotTheDecorationSwitch() async {
         let iso = ISO8601DateFormatter()
         for (date, icon) in [("2026-12-17T00:00:00Z", "holiday-christmas"), ("2027-01-01T08:00:00Z", "holiday-newyear"),
-                             ("2026-12-16T23:59:59Z", "fixes"), ("2027-01-02T00:00:00Z", "fixes")] {
+                             ("2026-12-16T23:59:59Z", "gemini"), ("2027-01-02T00:00:00Z", "gemini")] {
             let clock = TestClock(iso.date(from: date)!)
             let claude = ScriptedProvider(.claude) { _ in okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
             let harness = EngineHarness(providers: [claude], clock: clock) {

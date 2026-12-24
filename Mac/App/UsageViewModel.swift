@@ -10,6 +10,7 @@ final class UsageViewModel: ObservableObject {
     static let urgentTick: TimeInterval = 120
 
     @Published var board: UsageBoard
+    @Published private(set) var accountNames: [ProviderID: String] = [:]
     @Published private(set) var nextTick: Date = Date()
     @Published private(set) var history: UsageHistory
 
@@ -27,7 +28,8 @@ final class UsageViewModel: ObservableObject {
     private var wasConnected = true
     private var recoveryTask: Task<Void, Never>?
     @Published private var recoveringProviders: Set<ProviderID> = []
-    private var inFlight: Task<Void, Never>?
+    @Published private var inFlight: Task<Void, Never>?
+    var isRefreshing: Bool { inFlight != nil }
 
     init() {
         let env = ProcessInfo.processInfo.environment
@@ -35,10 +37,14 @@ final class UsageViewModel: ObservableObject {
             ?? URL(string: "https://api.anthropic.com")!
         let openAIBase = env["CHATGPT_BASE_URL"].flatMap { URL(string: $0) }
             ?? URL(string: "https://chatgpt.com")!
+        let showAccount: @Sendable () -> Bool = {
+            UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey)
+        }
         self.registry = ProviderRegistry.makeDefault(
             tokenReader: SecurityCLITokenReader(),
-            codexAuthReader: FileCodexAuthReader(),
+            codexAuthReader: FileCodexAuthReader(includeAccountEmail: showAccount),
             grokAuthReader: FileGrokAuthReader(),
+            geminiAuthReader: FileGeminiAuthReader(includeAccountEmail: showAccount),
             httpClient: URLSessionHTTPClient(),
             claudeBaseURL: claudeBase,
             openAIBaseURL: openAIBase,
@@ -100,29 +106,29 @@ final class UsageViewModel: ObservableObject {
     }
 
     func start() {
-        let retries = UsageRefresher.launchRetries(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) })
+        let waits = UsageRefresher.manualWaitEnd(board, providers: enabledProviders) != nil
         Task {
             await refresh(manual: true)
+            if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey), accountNames.isEmpty {
+                accountDisplaySettingChanged(enabled: true)
+            }
             #if DEBUG
             raiseDebugLowFuel()
             resets.announceDemo()
             #endif
-            await refreshAtLaunchRetries(retries)
+            if waits { await refreshAfterManualWait() }
         }
         scheduleTimer()
     }
 
-    private func refreshAtLaunchRetries(_ retries: [ProviderID: Date]) async {
-        var waiting = retries
-        while let next = waiting.values.min() {
-            let wait = next.timeIntervalSinceNow
-            if wait > 0 { try? await Task.sleep(nanoseconds: UInt64((wait + 0.1) * 1_000_000_000)) }
+    private func refreshAfterManualWait() async {
+        while let inFlight { await inFlight.value }
+        // A provider turned on in the meantime starts the shared wait again.
+        while let end = UsageRefresher.manualWaitEnd(board, providers: enabledProviders) {
+            try? await Task.sleep(nanoseconds: UInt64((max(0, end.timeIntervalSinceNow) + 0.1) * 1_000_000_000))
             while let inFlight { await inFlight.value }
-            let now = Date()
-            let due = Set(waiting.filter { $0.value <= now }.keys)
-            waiting = waiting.filter { !due.contains($0.key) }
-            if !due.isEmpty { await refresh(retrying: due) }
         }
+        await refresh(manual: true)
     }
 
     private func scheduleTimer() {
@@ -167,6 +173,10 @@ final class UsageViewModel: ObservableObject {
         return UsageForecast.lowFuelTime(for: snapshot, history: history, now: now)
     }
 
+    private var enabledProviders: [any UsageProvider] {
+        registry.providers.filter { ProviderSettings.isEnabled($0.id) }
+    }
+
     private var activeUrgent: Set<ProviderID> {
         TimeToEmptySettings.isEnabled() ? urgent : []
     }
@@ -191,8 +201,7 @@ final class UsageViewModel: ObservableObject {
     }
 
     func manualDebounceEnd(now: Date = Date()) -> Date? {
-        let providers = registry.providers.filter { ProviderSettings.isEnabled($0.id) }
-        guard let next = UsageRefresher.nextRefreshDate(board, providers: providers, now: now, manual: true),
+        guard let next = UsageRefresher.nextRefreshDate(board, providers: enabledProviders, now: now, manual: true),
               next > now else { return nil }
         return next
     }
@@ -219,6 +228,33 @@ final class UsageViewModel: ObservableObject {
         board.snapshots.filter { ProviderSettings.isEnabled($0.provider) }.map(resets.shown)
     }
 
+    var refreshCounter: RefreshCounter {
+        RefreshCounter(rows: visibleSnapshots, nextRefresh: nextRefresh)
+    }
+
+    func accountDisplaySettingChanged(enabled: Bool) {
+        let providers = registry.providers
+        guard enabled else {
+            accountNames = [:]
+            for provider in providers { provider.clearAccountDisplayName() }
+            return
+        }
+        let enabledProviders = providers.filter { ProviderSettings.isEnabled($0.id) }
+        Task {
+            let resolved = await Task.detached {
+                var names: [ProviderID: String] = [:]
+                for provider in enabledProviders {
+                    if let account = provider.resolveAccountDisplayName() {
+                        names[provider.id] = account
+                    }
+                }
+                return names
+            }.value
+            guard UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey) else { return }
+            accountNames = resolved
+        }
+    }
+
     /// A refresh already under way can hold the count from before the reset, and one inside the request floor fetches nothing.
     func refreshAfterReset(_ provider: ProviderID) async {
         if let inFlight { await inFlight.value }
@@ -229,22 +265,34 @@ final class UsageViewModel: ObservableObject {
             }
         }
         // A refresh that began during the wait may not be a manual one for this provider.
-        await refreshAfterCurrent()
+        await refreshAfterCurrent(asking: [provider])
     }
 
     /// A refresh already under way can have started before the provider was turned on.
-    func refreshAfterCurrent() async {
+    func refreshAfterCurrent(asking: Set<ProviderID>) async {
         while let inFlight { await inFlight.value }
-        await refresh(manual: true)
+        await refresh(manual: true, asking: asking)
     }
 
-    func refresh(manual: Bool = false, retrying: Set<ProviderID> = []) async {
+    func refresh(manual: Bool = false, asking: Set<ProviderID> = []) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
-            let updated = await UsageRefresher.refresh(board, providers: registry.providers.filter { ProviderSettings.isEnabled($0.id) },
-                                                       manual: manual, urgent: activeUrgent, retrying: retrying)
+            let enabledProviders = self.enabledProviders
+            let updated = await UsageRefresher.refresh(board, providers: enabledProviders,
+                                                       manual: manual, urgent: activeUrgent, asking: asking)
             board = updated
+            if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey) {
+                var names: [ProviderID: String] = [:]
+                for provider in enabledProviders {
+                    if let account = provider.accountDisplayName() {
+                        names[provider.id] = account
+                    }
+                }
+                accountNames = names
+            } else {
+                accountNames = [:]
+            }
             AnalyticsService.shared.record(updated, since: previous)
             try? store.save(updated)
             let now = Date()
@@ -264,7 +312,7 @@ final class UsageViewModel: ObservableObject {
             WidgetCenter.shared.reloadAllTimelines()
             let wasUrgent = !urgent.isEmpty
             updateUrgent(now: now)
-            if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+            if updated.hasRequests(since: previous) || wasUrgent != !urgent.isEmpty { scheduleTimer() }
             inFlight = nil
         }
         inFlight = task

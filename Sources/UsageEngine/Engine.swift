@@ -86,7 +86,7 @@ public actor Engine {
     private var wasConnected = true
     private var recoveryPending: [ProviderID]?
     private var recovering: Set<ProviderID> = []
-    private var launchRetries: [ProviderID: Date] = [:]
+    private var launchRetry: Date?
     private var alerts: [ProviderID: ActiveAlert] = [:]
     private var alertsEndAt: Date?
     private var lastStateAt: Date?
@@ -164,7 +164,7 @@ public actor Engine {
         UpdateFolder.empty(Self.updatesFolder(settings))
         scheduleTimer()
         emitState()
-        launchRetries = UsageRefresher.launchRetries(board, providers: enabledProviders, now: now)
+        launchRetry = UsageRefresher.manualWaitEnd(board, providers: enabledProviders, now: now)
         let first = startRefresh(manual: true)
         if !settings.bool(SettingKey.setupShown) {
             launch(.firstRun(first))
@@ -276,18 +276,18 @@ public actor Engine {
     // MARK: refresh
 
     @discardableResult
-    private func startRefresh(manual: Bool, retrying: Set<ProviderID> = []) -> Task<Void, Never> {
+    private func startRefresh(manual: Bool, asking: Set<ProviderID> = []) -> Task<Void, Never> {
         if let inFlight { return inFlight }
-        let task = Task { await self.performRefresh(manual: manual, retrying: retrying) }
+        let task = Task { await self.performRefresh(manual: manual, asking: asking) }
         inFlight = task
         emitState()
         return task
     }
 
-    private func performRefresh(manual: Bool, retrying: Set<ProviderID>) async {
+    private func performRefresh(manual: Bool, asking: Set<ProviderID>) async {
         let previous = board
         let updated = await UsageRefresher.refresh(board, providers: enabledProviders, now: now,
-                                                   manual: manual, urgent: activeUrgent, retrying: retrying)
+                                                   manual: manual, urgent: activeUrgent, asking: asking)
         board = updated
         saveBoard()
         let now = self.now
@@ -304,7 +304,7 @@ public actor Engine {
         receiveResets(updated.freshSnapshots(since: previous))
         let wasUrgent = !urgent.isEmpty
         updateUrgent(now: now)
-        if manual || !retrying.isEmpty || wasUrgent != !urgent.isEmpty { scheduleTimer() }
+        if updated.hasRequests(since: previous) || wasUrgent != !urgent.isEmpty { scheduleTimer() }
         inFlight = nil
         emitState()
     }
@@ -350,10 +350,10 @@ public actor Engine {
     }
 
     private func launchRetryStep(now: Date) {
-        let due = Set(launchRetries.filter { $0.value <= now }.keys)
-        guard !due.isEmpty, inFlight == nil else { return }
-        launchRetries = launchRetries.filter { !due.contains($0.key) }
-        startRefresh(manual: false, retrying: due)
+        guard let retry = launchRetry, retry <= now, inFlight == nil else { return }
+        // A provider turned on in the meantime starts the shared wait again.
+        launchRetry = UsageRefresher.manualWaitEnd(board, providers: enabledProviders, now: now)
+        if launchRetry == nil { startRefresh(manual: true) }
     }
 
     // MARK: network recovery
@@ -490,7 +490,7 @@ public actor Engine {
         }
         guard !due.isEmpty else { return }
         resetRefreshes.subtract(due.map(\.id))
-        startRefresh(manual: true)
+        startRefresh(manual: true, asking: Set(due.map(\.id)))
     }
 
     /// The engine keeps each task so tests can wait for it.
@@ -556,7 +556,7 @@ public actor Engine {
                 if !settings.isEnabled(provider) {
                     launch(.turnOff(provider))
                 } else if refreshing {
-                    startRefresh(manual: true)
+                    refreshAfterTurningOn(provider)
                 }
             }
             // A new user is never greeted with notes about changes they never saw.
@@ -745,9 +745,9 @@ public actor Engine {
             await center.tryAgain(provider)
             await setupEnded(provider, center: center)
         case .use(let provider):
-            applySetting(SettingKey.providerEnabled(provider), .bool(true))
+            applySetting(SettingKey.providerEnabled(provider), .bool(true), refreshing: false)
             emitState()
-            await inFlight?.value
+            await refreshAfterCurrent(asking: [provider])
             await inspect([provider], center: center)
         case .turnOff(let provider):
             await center.turnOff(provider)
@@ -787,7 +787,8 @@ public actor Engine {
         guard !changed.isEmpty else { return [] }
         UsageLog.note("providers follow the installed tools: \(settings.enabledProviders.map(\.rawValue).joined(separator: " "))")
         emitState()
-        if changed.contains(where: settings.isEnabled) { await refreshAfterCurrent() }
+        let turnedOn = Set(changed.filter(settings.isEnabled))
+        if !turnedOn.isEmpty { await refreshAfterCurrent(asking: turnedOn) }
         return changed
     }
 
@@ -829,14 +830,26 @@ public actor Engine {
     }
 
     func refreshForSetup(_ provider: ProviderID) async -> FetchStatus? {
-        await refreshAfterCurrent()
+        await refreshAfterCurrent(asking: [provider])
         return board.snapshot(for: provider).map { Sanitizer.status($0.status) }
     }
 
     /// A refresh already under way can have started before the provider was turned on.
-    private func refreshAfterCurrent() async {
+    private func refreshAfterCurrent(asking: Set<ProviderID>) async {
         while let inFlight { await inFlight.value }
-        await startRefresh(manual: true).value
+        await startRefresh(manual: true, asking: asking).value
+    }
+
+    private func refreshAfterTurningOn(_ provider: ProviderID) {
+        guard inFlight != nil else {
+            startRefresh(manual: true, asking: [provider])
+            return
+        }
+        let id = UUID()
+        setupTasks[id] = Task {
+            await self.refreshAfterCurrent(asking: [provider])
+            self.setupTasks[id] = nil
+        }
     }
 
     private func setupChanged() {

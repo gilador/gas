@@ -88,6 +88,13 @@ final class DiagnosticsReportTests: XCTestCase {
         ])
     }
 
+    func testACancelledInstallSaysSo() {
+        let record = InstallRecord(method: "curl | sh", startedAt: Date(timeIntervalSince1970: 1_000_000), seconds: 14,
+                                   exitCode: nil, outcome: .cancelled, shellVersion: nil)
+        XCTAssertEqual(setupLines(lookups: [:], installs: [.codex: record]).last,
+                       "  last install · 1970-01-12T13:46:40Z · curl | sh · exit none · 14 s · cancelled")
+    }
+
     func testSetupSectionFoundAndEmptyPath() {
         let found = LookupTrace(steps: [LookupStep(source: "known", path: "/Users/dana/.local/bin/codex", check: .usable)],
                                 used: "/Users/dana/.local/bin/codex")
@@ -202,6 +209,24 @@ final class DiagnosticsReportLeakTests: XCTestCase {
             XCTAssertEqual(lines.last, "  PATH · a line that is not a path · skipped")
             XCTAssertFalse(lines.joined(separator: "\n").contains("FAKE"), alias)
         }
+    }
+
+    func testGeminiSetupShowsBothNamesAndTheInstallButNoOutput() async {
+        let trace = await CLITool.gemini.locateTrace(home: "/Users/dana", isExecutable: { $0 == "/Users/dana/bin/gemini" }, shellLookup: { name in
+            name == "agy" ? ProcessOutput(exitCode: 0, output: "alias agy='TOKEN=sk-FAKE-123 agy'\n")
+                : ProcessOutput(exitCode: 0, output: "/Users/dana/bin/gemini\n")
+        })
+        let install = InstallRecord(method: "curl | bash", startedAt: Date(timeIntervalSince1970: 1_000_000), seconds: 14,
+                                    exitCode: 0, outcome: .ok, shellVersion: nil)
+        let lines = DiagnosticsReport.setupSection(tools: [.gemini], lookups: [.gemini: trace], installs: [.gemini: install],
+                                                   home: "/Users/dana", windows: false)
+        XCTAssertEqual(lines[1], "Gemini CLI · found at ~/bin/gemini")
+        XCTAssertEqual(Array(lines.suffix(3)), [
+            "  PATH agy · a line that is not a path · skipped",
+            "  PATH gemini · ~/bin/gemini · found",
+            "  last install · 1970-01-12T13:46:40Z · curl | bash · exit 0 · 14 s · ok"
+        ])
+        XCTAssertFalse(lines.joined().contains("FAKE"))
     }
 
     func testAWindowsLineThatIsNotAPathNeverShows() async {

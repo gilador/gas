@@ -39,7 +39,10 @@ public enum WhatsNewNotes {
 
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.")
+            WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
+                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
+            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
+            WhatsNewItem(icon: "update", title: "Refresh updates everything", detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.")
         ],
         history: [
             .init(version: "1.0.43", items: [

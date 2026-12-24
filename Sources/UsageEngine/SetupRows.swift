@@ -116,11 +116,13 @@ public enum SetupRows {
         case .claude: return "Anthropic's"
         case .openai: return "OpenAI's"
         case .xai: return "xAI's"
+        case .gemini: return "Google's"
         }
     }
 
     static func statusText(_ state: SetupState, provider: ProviderID, canInstall: Bool, platform: EnginePlatform,
                            now: Date, calendar: Calendar) -> String {
+        if provider == .gemini, let text = geminiSignInText(state, platform: platform) { return text }
         switch state {
         case .ready: return "Ready"
         case .cliMissing:
@@ -143,6 +145,16 @@ public enum SetupRows {
         case .loginTimedOut: return "Sign-in not finished"
         case .loginCheckFailed: return "Can't check the login"
         case .cancelled: return "Setup stopped"
+        }
+    }
+
+    /// agy and Gemini CLI sign in from a console window; the other tools only need the browser.
+    static func geminiSignInText(_ state: SetupState, platform: EnginePlatform) -> String? {
+        let console = platform == .windows ? "PowerShell" : "Terminal"
+        switch state {
+        case .notLoggedIn: return "Not logged in. Sign in opens agy or Gemini CLI in \(console) so you can sign in with Google."
+        case .waitingForSignIn: return "Waiting for sign-in in \(console) and your browser…"
+        default: return nil
         }
     }
 

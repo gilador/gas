@@ -31,7 +31,7 @@ The engine needs no Swift runtime DLLs (it links the Swift runtime statically). 
 
 - One JSON object per line, UTF-8, ending in `\n`. Every object has a `type`.
 - The first line from the engine is `hello`. The UI checks `protocol`; a different number means the UI must not use this engine.
-- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce applies instead of the request floor (60 s; 270 s for `xai`). Each provider still inside its own debounce is refreshed once when that one ends, without waiting for the others.
+- After `hello` the engine sends `state` at once, then refreshes. A start counts as a manual refresh: the manual debounce (60 s, counted from the latest request of any enabled provider) applies instead of the request floor. A start inside it refreshes every provider once when it ends (ADR 0028).
 - The engine sends `state` after every change, after every command it understood, and at least once a minute.
 - A line the engine cannot read, or a `type` it does not know, is ignored. Extra fields are ignored.
 - The engine exits when its stdin closes or on `quit`. Close stdin to stop it.
@@ -77,7 +77,7 @@ The whole picture. Draw from the latest `state` only.
 | `loading` | bool | No data yet at all. Show "Loading…". |
 | `providers` | array | Enabled providers that have data, in display order. See below. |
 | `availableProviders` | array | Every provider this PC offers, for Settings: `id`, `name` (Settings label), `enabled`, `canDisable` (false for the last enabled one), `helpText` (string?, a line to show under the label; today only for `xai`). |
-| `footerText` | string? | The popup footer, for example `Updated 3m ago · Next refresh in 2 mins`. |
+| `footerText` | string? | The popup footer, for example `Updated 3m ago · Next refresh in 2 mins`. One counter for all providers: the smallest age and the smallest countdown among those whose status is `ok`, or, when none is, among those that still have limits. Without any limits there is no `Updated` part (ADR 0028). |
 | `tray` | object | The tray icon. See below. |
 | `settings` | object | Every setting with its current value. See Settings. |
 | `refresh` | object | `inFlight` (bool), `manualAllowed` (bool), `manualAllowedAt` (date?, when the Refresh button works again), `manualWaitText` (string?, for example `Try again in 42 seconds`). The engine sends a new `state` when `manualAllowed` changes. |
@@ -101,16 +101,16 @@ The whole picture. Draw from the latest `state` only.
 | `status.offersSetup` | bool | Show "Set up…" (when there is no sign-in link). |
 | `status.until` | date? | End of a rate-limit wait. |
 | `fetchedAt` | date | When the numbers were read. |
-| `ageText` | string | For example `12m ago`. |
+| `ageText` | string | The age of the same counter, for example `12m ago`: equal for every provider, so the floating panel shows it once. Empty when no provider has limits. |
 | `dataFromText` | string? | `Data from Dec 16, 3:04 PM`, under the status when it is not `ok`. |
 | `emptyText` | string? | `Waiting for first data…` when there are no limits and no message. |
 | `placeholderLabels` | [string] | Labels for the empty rows when `limits` is empty. |
 | `nextRefreshAt`, `nextRefreshText` | date, string | Next refresh for this provider, for example `in 4 mins`. |
 | `limits` | array | See below. |
 | `headlineLimitId` | string? | The limit that decides whether the provider can be used. |
-| `sessionLimitId`, `weeklyLimitId`, `scopedLimitId` | string? | The session, weekly and per-model limits, if any. |
+| `sessionLimitId`, `weeklyLimitId`, `scopedLimitId` | string? | The session, weekly and per-model limits, if any. `scopedLimitId` marks the pointer on the panel bar and is absent for Gemini. |
 | `panel.percentText` | string | The number for a single bar in the floating panel. |
-| `panel.backLimitId`, `panel.frontLimitId` | string? | Single bar: draw the back layer, then the front layer on top. |
+| `panel.backLimitId`, `panel.frontLimitId` | string? | Single bar: draw the back layer, then the front layer on top. Gemini has only the front layer, its headline limit. |
 | `panel.doubleBarLimitIds` | [string] | Double bars: one bar per id, in this order. |
 | `panel.minimizedText` | string | The number for the minimized panel: the time left (`1h 20m`) while the provider runs low, as in the Mac menu bar, else the same text as `panel.percentText`. |
 | `panel.minimizedLowFuel` | bool | True when `panel.minimizedText` is the time left; the UI draws it in orange. |
@@ -135,7 +135,7 @@ The whole picture. Draw from the latest `state` only.
 | `severity` | string | `normal`, `warning`, `critical`. Front and back layer colors follow it. |
 | `palette` | string | Menu bar color: `red`, `orange`, `green`, `white` or `purple`. |
 | `purpleLevel` | number? | For `purple`: 0 (light lavender) to 1 (dark purple). |
-| `barLetter` | string | `h`, `w` or empty, under a double bar. |
+| `barLetter` | string | `h`, `w`, `d` or empty, under a double bar. |
 | `resetsAt` | date? | The reset time. |
 | `resetText` | string? | `Resets in 5d 21h` or `Resets on Friday at 2am`, per `showResetCountdown`. |
 | `resetHint` | string? | The other form, for the hover hint. |
@@ -201,7 +201,7 @@ Draw the Mac setup window from it: the title, the subtitle, one row per provider
 
 | Field | Type | Meaning |
 |---|---|---|
-| `provider`, `name` | string | `claude` / `Claude`, `openai` / `OpenAI`, `xai` / `xAI`. |
+| `provider`, `name` | string | `claude` / `Claude`, `openai` / `OpenAI`, `xai` / `xAI`, `gemini` / `Gemini`. |
 | `kind` | string | `checking`, `ready`, `cliMissing`, `notLoggedIn`, `rateLimited`, `readError`, `turnedOff`, `installing`, `waitingForSignIn`, `readingUsage`, `installFailed`, `binaryNotFound`, `loginTimedOut`, `loginCheckFailed`, `cancelled`. For icons and tests only; draw from the texts. |
 | `title` | string | The bold line: the name, or `Claude — ready` with a green check when `tone` is `ready`. |
 | `statusText` | string | The line under it (not shown for `ready`). |
@@ -295,7 +295,7 @@ So the UI never runs anything for updates. There is no message that carries a fi
 
 | Message | Fields | Effect |
 |---|---|---|
-| `refresh` | | Manual refresh. The engine keeps its own debounce. |
+| `refresh` | | Manual refresh of every enabled provider, except rate-limited ones. The engine keeps one debounce for all of them, so inside it nothing is fetched (ADR 0028). |
 | `setSetting` | `key` (string), `value` (JSON) | Changes a setting. An invalid value is ignored; the next `state` shows the real value. |
 | `setProviderEnabled` | `provider` (string), `enabled` (bool) | Same as `setSetting` with `providerEnabled.<id>`. Turning one on refreshes it. The last enabled provider cannot be turned off. |
 | `copyDiagnostics` | | The engine answers with `diagnostics`. |
@@ -335,14 +335,15 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `providerEnabled.claude`, `providerEnabled.openai` | bool | true | |
 | `setupShown` | bool | false | The first launch is handled; see First run |
 
-Grok (`xai`) is offered on Windows as on the Mac and is off by default (`providerEnabled.xai` is `false`). A `providerEnabled` flag the user has not chosen follows the PC: after the first refresh of every start, and after a successful set-up, the engine stores it as on when the CLI is found or the last fetch found a sign-in to use (status ok, stale or rate-limited), and as off otherwise. It changes nothing when that would leave every provider off (ADR 0024). Beside each flag it stores this way, the engine stores `providerAutomatic.<id>`: `true` in `settings.json`. A flag without that mark is the user's choice, also one from an older version, and the engine never changes it. `setSetting` or `setProviderEnabled` with a `providerEnabled` value, also the value it already has, and the setup actions `use`, `dontUse`, `setUp` and `tryAgain` (once the CLI is found) make the flag a choice and remove the mark. The mark is not in `state.settings`, and `setSetting` cannot change it. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
+Grok (`xai`) and Gemini (`gemini`) are offered on Windows as on the Mac and are off by default (`providerEnabled.xai` and `providerEnabled.gemini` are `false`). A `providerEnabled` flag the user has not chosen follows the PC: after the first refresh of every start, and after a successful set-up, the engine stores it as on when the CLI is found or the last fetch found a sign-in to use (status ok, stale or rate-limited), and as off otherwise. It changes nothing when that would leave every provider off (ADR 0024). Beside each flag it stores this way, the engine stores `providerAutomatic.<id>`: `true` in `settings.json`. A flag without that mark is the user's choice, also one from an older version, and the engine never changes it. `setSetting` or `setProviderEnabled` with a `providerEnabled` value, also the value it already has, and the setup actions `use`, `dontUse`, `setUp` and `tryAgain` (once the CLI is found) make the flag a choice and remove the mark. The mark is not in `state.settings`, and `setSetting` cannot change it. Unknown keys in `settings.json` are kept. A broken `settings.json` reads as defaults and stays as it is until a setting changes.
 
 ## Setup on Windows
 
-- Installers: the vendors' official PowerShell one-liners, run hidden by Windows PowerShell with a 5-minute limit. Claude Code: `irm https://claude.ai/install.ps1 | iex` ([docs](https://code.claude.com/docs/en/setup)). Codex CLI: `irm https://chatgpt.com/codex/install.ps1 | iex` with `CODEX_NON_INTERACTIVE=1` ([docs](https://github.com/openai/codex)). Grok CLI: `irm https://x.ai/cli/install.ps1 | iex` ([page](https://x.ai/cli)). Their output is never read; a failure shows a fixed gas text.
+- Installers: the vendors' official PowerShell one-liners, run hidden by Windows PowerShell with a 5-minute limit. Claude Code: `irm https://claude.ai/install.ps1 | iex` ([docs](https://code.claude.com/docs/en/setup)). Codex CLI: `irm https://chatgpt.com/codex/install.ps1 | iex` with `CODEX_NON_INTERACTIVE=1` ([docs](https://github.com/openai/codex)). Grok CLI: `irm https://x.ai/cli/install.ps1 | iex` ([page](https://x.ai/cli)). Antigravity CLI, for Gemini: `irm https://antigravity.google/cli/install.ps1 | iex` ([page](https://antigravity.google/download)); Gemini CLI is used when it is there but never installed. Their output is never read; a failure shows a fixed gas text.
 - A tool without an installer gets `Open install page` and `Try again` instead of `Set up`.
-- CLIs are looked for in `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` (Claude), `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (Codex), `%APPDATA%\npm` (`.cmd`), `GROK_BIN_DIR` (when absolute) and `%USERPROFILE%\.grok\bin` (Grok), then with `where.exe $PATH:<name>`.
-- Login status: Claude Code and Codex are asked (`auth status`, `login status`), hidden. Grok is never run for it: as on the Mac, its status comes from its sign-in file (`%USERPROFILE%\.grok\auth.json`, or `GROK_HOME\auth.json`), read only.
+- CLIs are looked for in `%USERPROFILE%\.local\bin`, `%LOCALAPPDATA%\Microsoft\WinGet\Links` (Claude), `%LOCALAPPDATA%\Programs\OpenAI\Codex\bin` (Codex), `%APPDATA%\npm` (`.cmd`), `GROK_BIN_DIR` (when absolute), `%USERPROFILE%\.grok\bin` (Grok) and `%LOCALAPPDATA%\agy\bin` (Antigravity), then with `where.exe $PATH:<name>`; for Gemini the names are `agy`, then `gemini`.
+- Login status: Claude Code and Codex are asked (`auth status`, `login status`), hidden. Grok is never run for it: as on the Mac, its status comes from its sign-in file (`%USERPROFILE%\.grok\auth.json`, or `GROK_HOME\auth.json`), read only. Gemini works the same way, from the token files under `%USERPROFILE%\.gemini`.
+- Setup signs in to Gemini in the console window described next, because `agy` and Gemini CLI sign in there; the other tools sign in hidden and open the browser.
 - Sign-in from the popup: the engine writes a PowerShell script (UTF-8 with BOM) into `<state dir>\sign-in` and starts `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>` in a new console window. The window stays open until the user presses Enter or closes it.
 - Token renewal: with `renewClaudeToken` on, the engine runs `claude -p "Reply with OK" --model haiku --tools= …` hidden, at most once an hour, as on the Mac.
 

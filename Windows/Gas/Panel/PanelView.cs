@@ -21,6 +21,7 @@ public sealed class PanelView : UserControl
     public const double DotSize = 6;
     public const double DotInset = 5;
     private const double NarrowWidth = 44;
+    private const double RowHeight = 26;
     private const double MinimumTextScale = 0.7;
     public const string ResetGlyph = "\uE895";
     private static readonly Duration GlowHalfPeriod = new(TimeSpan.FromSeconds(1.2));
@@ -208,6 +209,12 @@ public sealed class PanelView : UserControl
             if (i > 0) _strip.Children.Add(Divider(horizontal, model.Extended));
             _strip.Children.Add(Item(model.Items[i], horizontal, model.Extended, model.Minimized));
         }
+        if (model.Items.Count > 0 && model.AgeText.Length > 0)
+        {
+            var divided = model.Items.Count > 1;
+            if (divided) _strip.Children.Add(Divider(horizontal, model.Extended));
+            _strip.Children.Add(Age(model.AgeText, horizontal, divided ? 0 : 6));
+        }
         UpdateHover();
         ClipEdgeLight();
     }
@@ -226,7 +233,7 @@ public sealed class PanelView : UserControl
     {
         Fill = _theme.PanelDivider,
         Width = horizontal ? 1 : (extended ? 54 : 26),
-        Height = horizontal ? 26 : 1,
+        Height = horizontal ? RowHeight : 1,
         Margin = horizontal ? new Thickness(6, 0, 6, 0) : new Thickness(0, 6, 0, 6),
         HorizontalAlignment = HorizontalAlignment.Center,
         VerticalAlignment = VerticalAlignment.Center,
@@ -237,9 +244,8 @@ public sealed class PanelView : UserControl
         FrameworkElement body;
         if (horizontal)
         {
-            var left = new StackPanel { Width = 34, VerticalAlignment = VerticalAlignment.Center };
+            var left = new StackPanel { Width = 24, VerticalAlignment = VerticalAlignment.Center };
             left.Children.Add(Icon(item));
-            left.Children.Add(Age(item, new Thickness(0, 2, 0, 0)));
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4, 0, 4, 0) };
             row.Children.Add(left);
             if (minimized)
@@ -302,7 +308,6 @@ public sealed class PanelView : UserControl
                 resets.Margin = new Thickness(0, 4, 0, 0);
                 column.Children.Add(resets);
             }
-            column.Children.Add(Age(item, new Thickness(0, 4, 0, 0)));
             body = column;
         }
 
@@ -494,16 +499,22 @@ public sealed class PanelView : UserControl
     }
 
     // The Mac panel shows the age at its 0.7 minimum scale.
-    private TextBlock Age(PanelItem item, Thickness margin) => Line(new TextBlock
+    private FrameworkElement Age(string text, bool horizontal, double gap) => new Border
     {
-        Text = item.AgeText,
-        FontSize = 9 * 0.7,
-        Foreground = _theme.PanelSecondary,
-        HorizontalAlignment = HorizontalAlignment.Center,
-        TextAlignment = TextAlignment.Center,
-        TextTrimming = TextTrimming.CharacterEllipsis,
-        Margin = margin,
-    }, 8);
+        Width = horizontal ? 34 : double.NaN,
+        Height = horizontal ? RowHeight : double.NaN,
+        Margin = horizontal ? new Thickness(gap, 0, 0, 0) : new Thickness(0, gap, 0, 0),
+        Child = Line(new TextBlock
+        {
+            Text = text,
+            FontSize = 9 * 0.7,
+            Foreground = _theme.PanelSecondary,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextAlignment = TextAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+        }, 8),
+    };
 
     // SF lines are tighter than Segoe UI ones; a fixed line height keeps the Mac spacing.
     private static TextBlock Line(TextBlock block, double height)

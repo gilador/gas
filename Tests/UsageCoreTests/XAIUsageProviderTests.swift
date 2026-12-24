@@ -207,11 +207,12 @@ final class XAIUsageProviderTests: XCTestCase {
         XCTAssertNil(provider(.failure(GrokAuthError.notFound), client: SpyHTTPClient()).credentialFingerprint())
     }
 
-    func testIntervalsHoldFiveMinutesForEveryRefresh() {
+    func testIntervalsAreTheSharedOnes() {
         let xai = provider(.success(auth()), client: SpyHTTPClient())
         XCTAssertEqual(xai.id, .xai)
         XCTAssertEqual(xai.minimumInterval, 270)
-        XCTAssertEqual(xai.manualMinimumInterval, 270)
+        XCTAssertEqual(xai.manualMinimumInterval, 60)
+        XCTAssertNil(xai.fastMinimumInterval)
     }
 
     func testDefaultVersionURLIsNextToTheSignIn() {
