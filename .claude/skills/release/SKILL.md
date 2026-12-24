@@ -32,6 +32,12 @@ export GH_TOKEN="$(gh auth token --user gilador)"
 
    Read `plan.env` and `notes.md` in that folder. Options, all optional: `-f version=1.1.0` picks the version (it counts on from the highest version tag otherwise); `-f notes_since=<tag>` writes the notes from an older tag or commit; `-f no_whats_new=<mac|windows|both>` and `-f only=<mac|windows>` only with the owner's OK.
 
+   If the plan stops with `check … has not run`, the latest commit of `main` may have skipped CI: a commit that only touches `site/`, `docs/`, `README.md` or workflow files does. Start CI on `main`, wait for it to pass, and do the dry run again:
+
+   ```bash
+   gh workflow run ci.yml --repo gilador/gas --ref main
+   ```
+
 2. **Confirm.** Compare `xcodebuild -version` on this Mac with `XCODE_VERSION` in `.github/workflows/release.yml`, and say so if they differ. Show the user `plan.env` (version, build, commit) and `notes.md`. Tell them the version, the commit and the commits since the last release. Wait for a yes.
 
 3. **Release run.** Start it with the commit from `plan.env` and the same options as the dry run (`version`, `notes_since`, `no_whats_new`, `only`: the plan checks again), found as in step 1 (record `BEFORE` first, then wait for a larger id):
