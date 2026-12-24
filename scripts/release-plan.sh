@@ -98,7 +98,7 @@ case "$ONLY" in
 esac
 for NAME in $REQUIRED; do
   CONCLUSION=$(printf '%s\n' "$RUNS" | awk -F'\t' -v n="$NAME" '$1 == n {print $2; exit}')
-  [ -n "$CONCLUSION" ] || fail "check $NAME has not run on ${SHA:0:7}, wait for it"
+  [ -n "$CONCLUSION" ] || fail "check $NAME has not run on ${SHA:0:7}: wait for it, or start the ci workflow on main if that commit skipped CI"
   [ "$CONCLUSION" = success ] || fail "check $NAME is $CONCLUSION on ${SHA:0:7}, fix it first"
 done
 
