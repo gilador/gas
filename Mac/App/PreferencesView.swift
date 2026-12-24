@@ -9,6 +9,7 @@ struct PreferencesView: View {
 
     @ObservedObject var viewModel: UsageViewModel
     let onSetup: () -> Void
+    let onProviderOff: (ProviderID) -> Void
     let onWhatsNew: () -> Void
     @ObservedObject var aboutRequest: AboutRequest
     @Environment(\.dismiss) private var dismiss
@@ -188,6 +189,13 @@ struct PreferencesView: View {
                         Text("gilador/gas on GitHub")
                     }
                 }
+                Link(destination: FeedbackLinks.homepage) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "globe")
+                            .frame(width: 14, height: 14)
+                        Text("Homepage")
+                    }
+                }
                 Button("Report a problem") { openFeedback(.bug) }
                     .buttonStyle(.link)
                 Button("Suggest a feature") { openFeedback(.feature) }
@@ -269,9 +277,9 @@ struct PreferencesView: View {
 
     private func binding(for provider: ProviderID) -> Binding<Bool> {
         switch provider {
-        case .claude: return Binding(get: { claudeEnabled }, set: { claudeEnabled = $0; providersChanged(to: $0) })
-        case .openai: return Binding(get: { openaiEnabled }, set: { openaiEnabled = $0; providersChanged(to: $0) })
-        case .xai: return Binding(get: { xaiEnabled }, set: { xaiEnabled = $0; providersChanged(to: $0) })
+        case .claude: return Binding(get: { claudeEnabled }, set: { claudeEnabled = $0; changed(.claude, to: $0) })
+        case .openai: return Binding(get: { openaiEnabled }, set: { openaiEnabled = $0; changed(.openai, to: $0) })
+        case .xai: return Binding(get: { xaiEnabled }, set: { xaiEnabled = $0; changed(.xai, to: $0) })
         }
     }
 
@@ -279,8 +287,13 @@ struct PreferencesView: View {
         ProviderSettings.enabled() == [provider]
     }
 
-    private func providersChanged(to enabled: Bool) {
-        if enabled { Task { await viewModel.refresh(manual: true) } }
+    private func changed(_ provider: ProviderID, to enabled: Bool) {
+        ProviderSettings.setEnabled(enabled, for: provider)
+        if enabled {
+            Task { await viewModel.refresh(manual: true) }
+        } else {
+            onProviderOff(provider)
+        }
     }
 }
 

@@ -2,6 +2,7 @@ import Foundation
 
 public enum FeedbackLinks {
     public static let repo = URL(string: "https://github.com/gilador/gas")!
+    public static let homepage = URL(string: "https://gas.gor84.com/")!
 
     public static func bug(appVersion: String, os: String) -> URL {
         issue(template: "bug_report.yml", appVersion: appVersion, os: os)

@@ -62,6 +62,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task {
             if freshInstall {
                 await viewModel.refresh()
+                await setupModel.followInstalled()
                 await setupModel.inspect()
                 defaults.set(true, forKey: "setupShown")
                 if setupModel.needsAttention {
@@ -77,6 +78,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             } else {
                 showWhatsNew()
             }
+            await viewModel.refresh()
+            await setupModel.followInstalled()
         }
         #if DEBUG
         assert(WhatsNew.notes.problems.isEmpty, "What's new: \(WhatsNew.notes.problems)")

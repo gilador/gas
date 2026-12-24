@@ -25,24 +25,60 @@ final class SetupModel: ObservableObject {
         }
     }
 
-    func inspect() async {
-        for provider in ProviderID.displayOrder {
+    func inspect(_ providers: [ProviderID] = ProviderID.displayOrder) async {
+        for provider in providers {
             await flows[provider]?.inspect(enabled: ProviderSettings.isEnabled(provider),
                                            fetchStatus: viewModel.board.snapshot(for: provider)?.status)
         }
     }
 
+    /// Gives the provider flags the user has not chosen the state of the Mac.
+    func followInstalled() async {
+        let chosen = ProviderSettings.chosen()
+        guard chosen.count < ProviderID.displayOrder.count else { return }
+        let working = ProviderID.displayOrder.filter { ProviderSeed.works(viewModel.board.snapshot(for: $0)?.status) }
+        let unknown = ProviderID.displayOrder.filter { chosen[$0] == nil && !working.contains($0) }
+        let installed = await ProviderSeed.installed(among: unknown) { provider in
+            await CLITool.allCases.first { $0.provider == provider }?.locate() != nil
+        }.union(working)
+        let before = ProviderSettings.enabled()
+        // Read again: the user can choose during the lookups.
+        let flags = ProviderSeed.flags(providers: ProviderID.displayOrder, chosen: ProviderSettings.chosen(), installed: installed)
+        for (provider, enabled) in flags { ProviderSettings.setAutomatic(enabled, for: provider) }
+        let enabled = ProviderSettings.enabled()
+        let changed = ProviderID.displayOrder.filter { before.contains($0) != enabled.contains($0) }
+        guard !changed.isEmpty else { return }
+        UsageLog.note("providers follow the installed tools: \(enabled.map(\.rawValue).joined(separator: " "))")
+        if changed.contains(where: enabled.contains) { await viewModel.refreshAfterCurrent() }
+        await inspect(changed)
+    }
+
     func setUp(_ provider: ProviderID) {
-        Task { await flows[provider]?.setUp() }
+        Task {
+            await flows[provider]?.setUp()
+            await setupEnded(provider)
+        }
     }
 
     func tryAgain(_ provider: ProviderID) {
-        Task { await flows[provider]?.tryAgain() }
+        Task {
+            await flows[provider]?.tryAgain()
+            await setupEnded(provider)
+        }
+    }
+
+    private func setupEnded(_ provider: ProviderID) async {
+        if rows[provider] == .ready { await followInstalled() }
     }
 
     func dontUse(_ provider: ProviderID) {
+        guard ProviderSettings.canTurnOff(provider) else { return }
         ProviderSettings.setEnabled(false, for: provider)
-        flows[provider]?.turnOff()
+        turnedOff(provider)
+    }
+
+    func turnedOff(_ provider: ProviderID) {
+        Task { await flows[provider]?.turnOff() }
     }
 
     func use(_ provider: ProviderID) {
@@ -115,6 +151,8 @@ private struct AppSetupRunner: SetupRunner {
         return output
     }
 
+    func turnOn(_ provider: ProviderID) async { ProviderSettings.setEnabled(true, for: provider) }
+
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)? {
         ProcessRunner.start(executable: executable, arguments: tool.loginArguments).map(AppLoginProcess.init)
     }
@@ -135,7 +173,7 @@ private struct AppSetupRunner: SetupRunner {
     }
 
     func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await viewModel.refresh(manual: true)
+        await viewModel.refreshAfterCurrent()
         return viewModel.board.snapshot(for: provider)?.status
     }
 }

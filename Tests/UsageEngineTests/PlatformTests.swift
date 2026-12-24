@@ -110,7 +110,7 @@ final class PlatformTests: XCTestCase {
         let available = harness.sink.lastState?.availableProviders ?? []
         XCTAssertEqual(available.map(\.id), ["claude", "openai", "xai"])
         XCTAssertEqual(available.map(\.name), ["Claude", "OpenAI", "xAI (Grok)"])
-        XCTAssertEqual(available.map(\.enabled), [true, true, false])
+        XCTAssertEqual(available.map(\.enabled), [true, false, false])
         XCTAssertEqual(available[2].helpText,
                        #"Reads the Grok CLI's sign-in from %USERPROFILE%\.grok\auth.json to show your Grok usage."#)
         XCTAssertNil(available[0].helpText)
@@ -169,7 +169,7 @@ final class PlatformTests: XCTestCase {
                                           environment: [:], sink: sink, platform: .windows)
         await engine.start()
         await engine.waitForIdle()
-        XCTAssertEqual(sink.lastState?.providers.map(\.id), ["claude", "openai"])
+        XCTAssertEqual(sink.lastState?.providers.map(\.id), ["claude", "openai", "xai"])
         XCTAssertEqual(sink.lastState?.tray.text, "9")
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("usage_board.json").path))
         XCTAssertFalse(FileManager.default.fileExists(atPath: folder.appendingPathComponent("alert_state.json").path))

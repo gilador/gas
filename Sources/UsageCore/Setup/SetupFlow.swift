@@ -9,6 +9,8 @@ public protocol SetupRunningLogin {
 public protocol SetupRunner {
     func locate(_ tool: CLITool) async -> URL?
     func install(_ tool: CLITool) async -> ProcessOutput
+    /// Called once the CLI is found, before the sign-in, so that the usage read at the end includes the provider.
+    func turnOn(_ provider: ProviderID) async
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)?
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus
     func sleepForStatusCheck() async
@@ -38,10 +40,10 @@ public final class SetupFlow {
     public func inspect(enabled: Bool, fetchStatus: FetchStatus?) async {
         guard !busy else { return }
         cancelled = false
-        guard enabled else { state = .turnedOff; return }
         let found = await runner.locate(tool)
         guard !cancelled else { return }
         guard let executable = found else { state = .cliMissing; return }
+        guard enabled else { state = .turnedOff; return }
         if fetchStatus == .ok {
             let loginStatus = await runner.checkLogin(tool, executable: executable)
             guard !cancelled else { return }
@@ -87,6 +89,8 @@ public final class SetupFlow {
             guard executable != nil else { state = .binaryNotFound; return }
         }
         guard let executable else { return }
+        await runner.turnOn(tool.provider)
+        guard !cancelled else { return }
         let initial = await runner.checkLogin(tool, executable: executable)
         UsageLog.note("setup \(tool.rawValue) login status=\(initial)")
         guard !cancelled else { return }
@@ -130,6 +134,8 @@ public final class SetupFlow {
         defer { busy = false }
         guard let executable = await runner.locate(tool) else { state = .cliMissing; return }
         guard !cancelled else { return }
+        await runner.turnOn(tool.provider)
+        guard !cancelled else { return }
         let status = await runner.checkLogin(tool, executable: executable)
         UsageLog.note("setup \(tool.rawValue) login status=\(status)")
         guard !cancelled else { return }
@@ -144,9 +150,13 @@ public final class SetupFlow {
         state = .resolve(installed: true, loggedIn: true, enabled: true, fetchStatus: fetchStatus)
     }
 
-    public func turnOff() {
-        cancel()
-        state = .turnedOff
+    public func turnOff() async {
+        cancelled = true
+        stopLogin()
+        let found = await runner.locate(tool)
+        // Another step of the user started during the lookup.
+        guard cancelled else { return }
+        state = found == nil ? .cliMissing : .turnedOff
     }
 
     public func cancel() {

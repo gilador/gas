@@ -3,6 +3,7 @@ namespace Gas.Settings;
 public static class FeedbackLinks
 {
     public const string Repo = "https://github.com/gilador/gas";
+    public const string Homepage = "https://gas.gor84.com/";
     public const string BugTemplate = "bug_report.yml";
     public const string FeatureTemplate = "feature_request.yml";
 

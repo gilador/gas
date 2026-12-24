@@ -166,7 +166,11 @@ public actor Engine {
         emitState()
         launchRetries = UsageRefresher.launchRetries(board, providers: enabledProviders, now: now)
         let first = startRefresh(manual: true)
-        if !settings.bool(SettingKey.setupShown) { launch(.firstRun(first)) }
+        if !settings.bool(SettingKey.setupShown) {
+            launch(.firstRun(first))
+        } else if hasAutomaticProvider {
+            launch(.followInstalled(first))
+        }
         if resets.demo != nil {
             followResets {
                 await first.value
@@ -542,13 +546,19 @@ public actor Engine {
 
     // MARK: settings
 
-    private func applySetting(_ key: String, _ value: JSONValue) {
-        let turnsOn = value == .bool(true) && settings.providers.contains { SettingKey.providerEnabled($0) == key }
+    private func applySetting(_ key: String, _ value: JSONValue, refreshing: Bool = true) {
+        let provider = settings.providers.first { SettingKey.providerEnabled($0) == key }
         switch settings.set(key, value) {
         case .rejected:
             UsageLog.note("engine rejected a setting value for \(Sanitizer.label(key))")
         case .changed:
-            if turnsOn { startRefresh(manual: true) }
+            if let provider {
+                if !settings.isEnabled(provider) {
+                    launch(.turnOff(provider))
+                } else if refreshing {
+                    startRefresh(manual: true)
+                }
+            }
             // A new user is never greeted with notes about changes they never saw.
             if freshInstall, key == SettingKey.setupShown, value == .bool(true) {
                 settings.markWhatsNewSeen(WhatsNewNotes.revision)
@@ -677,6 +687,7 @@ public actor Engine {
 
     enum SetupOperation {
         case firstRun(Task<Void, Never>)
+        case followInstalled(Task<Void, Never>)
         case inspect([ProviderID])
         case setUp(ProviderID)
         case tryAgain(ProviderID)
@@ -699,7 +710,6 @@ public actor Engine {
             launch(.use(provider))
         case (.dontUse, let provider?):
             applySetting(SettingKey.providerEnabled(provider), .bool(false))
-            if !settings.isEnabled(provider) { launch(.turnOff(provider)) }
         default:
             break
         }
@@ -719,15 +729,21 @@ public actor Engine {
         switch operation {
         case .firstRun(let refresh):
             await refresh.value
+            await followInstalled(center: center)
             await inspect(settings.providers, center: center)
             firstRunReady = true
             emitState()
+        case .followInstalled(let refresh):
+            await refresh.value
+            await inspect(followInstalled(center: center), center: center)
         case .inspect(let providers):
             await inspect(providers, center: center)
         case .setUp(let provider):
             await center.setUp(provider)
+            await setupEnded(provider, center: center)
         case .tryAgain(let provider):
             await center.tryAgain(provider)
+            await setupEnded(provider, center: center)
         case .use(let provider):
             applySetting(SettingKey.providerEnabled(provider), .bool(true))
             emitState()
@@ -749,6 +765,37 @@ public actor Engine {
         }
     }
 
+    private func setupEnded(_ provider: ProviderID, center: SetupCenter) async {
+        guard setupBoard.rows[provider] == .ready else { return }
+        await inspect(followInstalled(center: center), center: center)
+    }
+
+    private var hasAutomaticProvider: Bool { settings.chosenProviderFlags.count < settings.providers.count }
+
+    /// Gives the provider flags the user has not chosen the state of the PC; returns the providers it turned on or off.
+    @discardableResult
+    private func followInstalled(center: SetupCenter) async -> [ProviderID] {
+        let chosen = settings.chosenProviderFlags
+        let working = settings.providers.filter { ProviderSeed.works(board.snapshot(for: $0)?.status) }
+        let unknown = settings.providers.filter { chosen[$0] == nil && !working.contains($0) }
+        let installed = await ProviderSeed.installed(among: unknown) { await center.isInstalled($0) }.union(working)
+        let before = settings.enabledProviders
+        // Read again: the user can choose during the lookups.
+        settings.storeAutomaticProviderFlags(ProviderSeed.flags(providers: settings.providers, chosen: settings.chosenProviderFlags,
+                                                                installed: installed))
+        let changed = settings.providers.filter { before.contains($0) != settings.isEnabled($0) }
+        guard !changed.isEmpty else { return [] }
+        UsageLog.note("providers follow the installed tools: \(settings.enabledProviders.map(\.rawValue).joined(separator: " "))")
+        emitState()
+        if changed.contains(where: settings.isEnabled) { await refreshAfterCurrent() }
+        return changed
+    }
+
+    private func turnOnForSetup(_ provider: ProviderID) {
+        applySetting(SettingKey.providerEnabled(provider), .bool(true), refreshing: false)
+        emitState()
+    }
+
     private func inspect(_ providers: [ProviderID], center: SetupCenter) async {
         for provider in providers {
             let status = board.snapshot(for: provider).map { Sanitizer.status($0.status) }
@@ -765,12 +812,13 @@ public actor Engine {
         let clock = dependencies.clock
         let sleep = dependencies.setupSleep
         let refresh = refreshCallback()
+        let turnOn: SetupCenter.TurnOn = { [weak self] provider in await self?.turnOnForSetup(provider) }
         let changed: @Sendable () -> Void = { [weak self] in
             Task { await self?.setupChanged() }
         }
         let task = Task { @MainActor in
-            SetupCenter(tools: tools, backend: backend, board: board, refresh: refresh, changed: changed,
-                        now: clock, sleep: sleep, traceStore: traceStore)
+            SetupCenter(tools: tools, backend: backend, board: board, refresh: refresh, turnOn: turnOn,
+                        changed: changed, now: clock, sleep: sleep, traceStore: traceStore)
         }
         setupCenterTask = task
         return task
@@ -781,8 +829,14 @@ public actor Engine {
     }
 
     func refreshForSetup(_ provider: ProviderID) async -> FetchStatus? {
-        await startRefresh(manual: true).value
+        await refreshAfterCurrent()
         return board.snapshot(for: provider).map { Sanitizer.status($0.status) }
+    }
+
+    /// A refresh already under way can have started before the provider was turned on.
+    private func refreshAfterCurrent() async {
+        while let inFlight { await inFlight.value }
+        await startRefresh(manual: true).value
     }
 
     private func setupChanged() {

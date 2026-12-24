@@ -236,6 +236,8 @@ public partial class SettingsView : UserControl
 
     private void OnRepo(object sender, RoutedEventArgs e) => LinkRequested?.Invoke(FeedbackLinks.Repo);
 
+    private void OnHomepage(object sender, RoutedEventArgs e) => LinkRequested?.Invoke(FeedbackLinks.Homepage);
+
     private void OnReportProblem(object sender, RoutedEventArgs e) =>
         LinkRequested?.Invoke(FeedbackLinks.Bug(AppVersion.Current, FeedbackLinks.OsText(Environment.OSVersion.Version)));
 
