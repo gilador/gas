@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 
 public struct ReleaseInfo: Equatable, Sendable {
     public let version: AppVersion
@@ -16,8 +19,31 @@ public struct ReleaseInfo: Equatable, Sendable {
 
 public enum ReleaseCheckError: Error, Equatable {
     case http(Int)
+    /// The request limit is used up; the date is when GitHub says to try again.
+    case busy(until: Date?)
     case unreadable
     case noUsableRelease
+
+    public static func busyText(until: Date?, calendar: Calendar = .current) -> String {
+        guard let until else { return "GitHub is busy, try again later" }
+        let minute = Date(timeIntervalSince1970: (until.timeIntervalSince1970 / 60).rounded(.up) * 60)
+        return "GitHub is busy, try again at \(ResetTime.clock(minute, calendar: calendar))"
+    }
+
+    static func refusal(_ response: HTTPURLResponse, now: Date) -> ReleaseCheckError {
+        let status = response.statusCode
+        let usedUp = response.value(forHTTPHeaderField: "X-RateLimit-Remaining") == "0"
+        let wait = RetryAfter.seconds(from: response, now: now)
+        guard status == 429 || status == 403 && (usedUp || wait > 0) else { return .http(status) }
+        if wait > 0 { return .busy(until: withinTheHour(wait, now: now)) }
+        let reset = usedUp ? response.value(forHTTPHeaderField: "X-RateLimit-Reset").flatMap(Int.init) : nil
+        return .busy(until: reset.flatMap { withinTheHour(TimeInterval($0) - now.timeIntervalSince1970, now: now) })
+    }
+
+    /// GitHub's limit starts again every hour, so any other time is wrong.
+    private static func withinTheHour(_ wait: TimeInterval, now: Date) -> Date? {
+        wait > 0 && wait <= 3600 ? now.addingTimeInterval(wait) : nil
+    }
 }
 
 public enum ReleasePlatform: Sendable, Equatable {
@@ -73,11 +99,15 @@ public struct ReleaseClient: Sendable {
     }
 
     public func latest() async throws -> ReleaseInfo {
+        try await latest(now: Date())
+    }
+
+    func latest(now: Date) async throws -> ReleaseInfo {
         let (data, response) = try await httpClient.get(Self.latestURL, headers: [
             "Accept": "application/vnd.github+json",
             "User-Agent": userAgent
         ])
-        guard response.statusCode == 200 else { throw ReleaseCheckError.http(response.statusCode) }
+        guard response.statusCode == 200 else { throw ReleaseCheckError.refusal(response, now: now) }
         return try Self.parse(data, platform: platform)
     }
 

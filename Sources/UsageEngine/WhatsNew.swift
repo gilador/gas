@@ -39,7 +39,8 @@ public enum WhatsNewNotes {
 
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.")
+            WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error."),
+            WhatsNewItem(icon: "update", title: "Clearer update check", detail: "When GitHub is busy, gas tells you when to try again.")
         ],
         history: [
             .init(version: "1.0.45", items: [

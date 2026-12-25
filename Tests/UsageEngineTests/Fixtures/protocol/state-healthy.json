@@ -325,6 +325,11 @@
         "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
         "icon" : "fixes",
         "title" : "Codex is found right away"
+      },
+      {
+        "detail" : "When GitHub is busy, gas tells you when to try again.",
+        "icon" : "update",
+        "title" : "Clearer update check"
       }
     ],
     "revision" : 8,

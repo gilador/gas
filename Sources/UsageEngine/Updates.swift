@@ -41,6 +41,7 @@ public enum UpdatePhase: Equatable, Sendable {
 /// Every reason has a fixed text, so nothing a server or the system says reaches the UI.
 public enum UpdateFailure: Equatable, Sendable {
     case http(Int)
+    case busy(until: Date?)
     case unreadable
     case network
     case checksumMissing
@@ -50,9 +51,10 @@ public enum UpdateFailure: Equatable, Sendable {
     case installerNotStarted
     case installerTimedOut
 
-    public var text: String {
+    func text(calendar: Calendar) -> String {
         switch self {
         case .http(let code): return "GitHub answered HTTP \(code)"
+        case .busy(let until): return ReleaseCheckError.busyText(until: until, calendar: calendar)
         case .unreadable: return "GitHub's answer could not be read"
         case .network: return "GitHub could not be reached"
         case .checksumMissing: return "the release has no checksum"
@@ -67,6 +69,7 @@ public enum UpdateFailure: Equatable, Sendable {
     static func check(_ error: Error) -> UpdateFailure {
         switch error {
         case ReleaseCheckError.http(let code): return .http(code)
+        case ReleaseCheckError.busy(let until): return .busy(until: until)
         case ReleaseCheckError.unreadable, is DecodingError: return .unreadable
         default: return .network
         }
@@ -86,6 +89,7 @@ public enum UpdateFailure: Equatable, Sendable {
         switch error {
         case is URLError: return "network"
         case ReleaseCheckError.http: return "http"
+        case ReleaseCheckError.busy: return "rate_limit"
         case ReleaseCheckError.unreadable, is DecodingError: return "decode"
         case ReleaseCheckError.noUsableRelease: return "no_release"
         case UpdateDownloadError.checksumMismatch, UpdateDownloadError.checksumMissing: return "checksum"
@@ -306,7 +310,7 @@ final class CappedReceiver: NSObject, URLSessionDataDelegate, @unchecked Sendabl
 }
 
 enum UpdateTexts {
-    static func state(_ phase: UpdatePhase, installed: String) -> UpdateState {
+    static func state(_ phase: UpdatePhase, installed: String, calendar: Calendar) -> UpdateState {
         let installed = installed.isEmpty ? "?" : installed
         let version = phase.release?.version.description
         let banner: UpdateBanner?
@@ -320,7 +324,9 @@ enum UpdateTexts {
         case .upToDate:
             phaseName = .upToDate; status = "Up to date (\(installed))"; banner = nil
         case .checkFailed(let failure):
-            phaseName = .checkFailed; status = "Couldn't check: \(failure.text)"; banner = nil
+            phaseName = .checkFailed; banner = nil
+            let reason = failure.text(calendar: calendar)
+            if case .busy = failure { status = reason } else { status = "Couldn't check: \(reason)" }
         case .available(let release):
             phaseName = .available
             status = "gas \(release.version) is available"
@@ -336,7 +342,7 @@ enum UpdateTexts {
             banner = UpdateBanner(text: "Installing gas \(release.version)… gas will restart.", tone: .normal, busy: true, buttons: [])
         case .failed(_, let failure):
             phaseName = .failed
-            status = "Update failed: \(failure.text)"
+            status = "Update failed: \(failure.text(calendar: calendar))"
             banner = UpdateBanner(text: status, tone: .warning, busy: false, buttons: [
                 UpdateButton(id: "openReleasePage", label: "Open release page", style: .secondary),
                 UpdateButton(id: "install", label: "Try again", style: .primary)

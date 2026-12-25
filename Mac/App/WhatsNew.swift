@@ -8,7 +8,7 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 7
+    static let revision = 8
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
@@ -16,18 +16,22 @@ enum WhatsNew {
 
     static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
-                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
-            WhatsNewItem(symbol: "rectangle.on.rectangle", title: "Floating panel options",
-                         detail: "Opt in to show signed-in usernames and choose whether the panel appears on all screens or the main screen only."),
-            WhatsNewItem(symbol: "checklist", title: "Only the tools you have",
-                         detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
-            WhatsNewItem(symbol: "arrow.clockwise", title: "Refresh updates everything",
-                         detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together."),
-            WhatsNewItem(symbol: "bolt", title: "Light at login",
-                         detail: "gas stays light on CPU and memory when it starts at login."),
+            WhatsNewItem(symbol: "arrow.down.circle", title: "Clearer update check",
+                         detail: "When GitHub is busy, gas tells you when to try again."),
         ],
         history: [
+            .init(version: "1.0.45", items: [
+                WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
+                             detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
+                WhatsNewItem(symbol: "rectangle.on.rectangle", title: "Floating panel options",
+                             detail: "Opt in to show signed-in usernames and choose whether the panel appears on all screens or the main screen only."),
+                WhatsNewItem(symbol: "checklist", title: "Only the tools you have",
+                             detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
+                WhatsNewItem(symbol: "arrow.clockwise", title: "Refresh updates everything",
+                             detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together."),
+                WhatsNewItem(symbol: "bolt", title: "Light at login",
+                             detail: "gas stays light on CPU and memory when it starts at login."),
+            ]),
             .init(version: "1.0.43", items: [
                 WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Never miss a reset",
                              detail: "See your limit resets on the panel, hear when a new one lands, and click the count to use one."),
