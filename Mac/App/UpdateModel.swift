@@ -71,7 +71,7 @@ final class UpdateModel: ObservableObject {
             }
         } catch {
             UsageLog.note("update check failed: \(Self.logCategory(error))")
-            if manual { phase = .checkFailed(Self.describe(error)) }
+            if manual { phase = .checkFailed(Self.checkStatus(error)) }
         }
     }
 
@@ -115,12 +115,18 @@ final class UpdateModel: ObservableObject {
         switch error {
         case is URLError: return "network"
         case ReleaseCheckError.http: return "http"
+        case ReleaseCheckError.busy: return "rate_limit"
         case ReleaseCheckError.unreadable, is DecodingError: return "decode"
         case ReleaseCheckError.noUsableRelease: return "no_release"
         case UpdateDownloadError.checksumMismatch, UpdateDownloadError.checksumMissing: return "checksum"
         case UpdateDownloadError.download: return "download"
         default: return "other"
         }
+    }
+
+    private static func checkStatus(_ error: Error) -> String {
+        if case ReleaseCheckError.busy = error { return describe(error) }
+        return "Couldn't check: \(describe(error))"
     }
 
     private static func describe(_ error: Error) -> String {
@@ -134,6 +140,7 @@ final class UpdateModel: ObservableObject {
         if let error = error as? ReleaseCheckError {
             switch error {
             case .http(let code): return "GitHub answered HTTP \(code)"
+            case .busy(let until): return ReleaseCheckError.busyText(until: until)
             case .noUsableRelease: return "no usable release"
             case .unreadable: return "GitHub's answer could not be read"
             }
