@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItemController: StatusItemController?
     private let panelController = DesktopPanelController()
     private var defaultsObserver: NSObjectProtocol?
+    private var appliedPanel: (shown: Bool, scope: PanelSpaceScope)?
     private let noticeDialog = NoticeDialogPresenter()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -126,8 +127,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func applyPanelVisibility() {
+        let shown = UserDefaults.standard.bool(forKey: "showDesktopPanel")
+        let scope = PanelSpaceScope.current()
+        guard appliedPanel?.shown != shown || appliedPanel?.scope != scope else { return }
+        appliedPanel = (shown, scope)
         panelController.applySpaceScope()
-        if UserDefaults.standard.bool(forKey: "showDesktopPanel") {
+        if shown {
             panelController.show()
         } else {
             panelController.hide()

@@ -24,6 +24,8 @@ enum WhatsNew {
                          detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
             WhatsNewItem(symbol: "arrow.clockwise", title: "Refresh updates everything",
                          detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together."),
+            WhatsNewItem(symbol: "bolt", title: "Light at login",
+                         detail: "gas stays light on CPU and memory when it starts at login."),
         ],
         history: [
             .init(version: "1.0.43", items: [
