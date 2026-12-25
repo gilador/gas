@@ -355,6 +355,26 @@
       {
         "items" : [
           {
+            "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
+            "icon" : "gemini",
+            "title" : "Gemini & Antigravity support"
+          },
+          {
+            "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
+            "icon" : "fixes",
+            "title" : "Only the tools you have"
+          },
+          {
+            "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+            "icon" : "update",
+            "title" : "Refresh updates everything"
+          }
+        ],
+        "version" : "1.0.45"
+      },
+      {
+        "items" : [
+          {
             "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
             "icon" : "resets",
             "title" : "Never miss a reset"
@@ -405,27 +425,12 @@
     ],
     "items" : [
       {
-        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
-        "icon" : "gemini",
-        "title" : "Gemini & Antigravity support"
-      },
-      {
-        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
-        "icon" : "fixes",
-        "title" : "Only the tools you have"
-      },
-      {
-        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
-        "icon" : "update",
-        "title" : "Refresh updates everything"
-      },
-      {
         "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
         "icon" : "fixes",
         "title" : "Codex is found right away"
       }
     ],
-    "revision" : 7,
+    "revision" : 8,
     "title" : "What's new in gas",
     "unseen" : false
   }

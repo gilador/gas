@@ -21,14 +21,10 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testTheWindowsNotesAreFixedTextWithIconKeys() {
-        XCTAssertEqual(WhatsNewNotes.revision, 7)
+        XCTAssertEqual(WhatsNewNotes.revision, 8)
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
-            WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
-                         detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),
-            WhatsNewItem(icon: "fixes", title: "Only the tools you have", detail: "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini."),
-            WhatsNewItem(icon: "update", title: "Refresh updates everything", detail: "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together."),
             WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.")
         ])
     }
@@ -38,10 +34,11 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testTheHistoryHoldsEachEarlierWindowsRelease() {
-        XCTAssertEqual(WhatsNewNotes.notes.history.map(\.version), ["1.0.43", "1.0.42", "1.0.40"])
+        XCTAssertEqual(WhatsNewNotes.notes.history.map(\.version), ["1.0.45", "1.0.43", "1.0.42", "1.0.40"])
         XCTAssertEqual(WhatsNewNotes.notes.history.map { $0.items.map(\.title) },
-                       [["Never miss a reset", "Show gas some love"], ["Bug fixes"], ["Settings sidebar", "Minimized panel", "Launch at login", "Updates"]])
-        XCTAssertEqual(WhatsNewNotes.notes.history.flatMap { $0.items.map(\.icon) }, ["resets", "heart", "fixes", "sidebar", "panel", "login", "update"])
+                       [["Gemini & Antigravity support", "Only the tools you have", "Refresh updates everything"],
+                        ["Never miss a reset", "Show gas some love"], ["Bug fixes"], ["Settings sidebar", "Minimized panel", "Launch at login", "Updates"]])
+        XCTAssertEqual(WhatsNewNotes.notes.history.flatMap { $0.items.map(\.icon) }, ["gemini", "fixes", "update", "resets", "heart", "fixes", "sidebar", "panel", "login", "update"])
     }
 
     func testTheStateCarriesTheHistoryApartFromTheLatest() async {
@@ -65,7 +62,7 @@ final class WhatsNewTests: XCTestCase {
     func testTheSeasonalItemFollowsTheDateNotTheDecorationSwitch() async {
         let iso = ISO8601DateFormatter()
         for (date, icon) in [("2026-12-17T00:00:00Z", "holiday-christmas"), ("2027-01-01T08:00:00Z", "holiday-newyear"),
-                             ("2026-12-16T23:59:59Z", "gemini"), ("2027-01-02T00:00:00Z", "gemini")] {
+                             ("2026-12-16T23:59:59Z", "fixes"), ("2027-01-02T00:00:00Z", "fixes")] {
             let clock = TestClock(iso.date(from: date)!)
             let claude = ScriptedProvider(.claude) { _ in okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
             let harness = EngineHarness(providers: [claude], clock: clock) {
@@ -83,7 +80,7 @@ final class WhatsNewTests: XCTestCase {
         await harness.start()
         let whatsNew = harness.sink.lastState?.whatsNew
         XCTAssertEqual(whatsNew?.unseen, true)
-        XCTAssertEqual(whatsNew?.revision, 7)
+        XCTAssertEqual(whatsNew?.revision, 8)
         XCTAssertEqual(whatsNew?.title, "What's new in gas")
         XCTAssertEqual(whatsNew?.items, WhatsNewNotes.notes.latest)
         XCTAssertEqual(harness.sink.lastState?.tray.dot, true)
@@ -96,7 +93,7 @@ final class WhatsNewTests: XCTestCase {
         await first.send(.whatsNewSeen)
         XCTAssertEqual(first.sink.lastState?.whatsNew.unseen, false)
         XCTAssertEqual(first.sink.lastState?.tray.dot, false)
-        XCTAssertEqual(storedRevision(folder), .number(7))
+        XCTAssertEqual(storedRevision(folder), .number(8))
 
         let second = harness(folder: folder)
         await second.start()
@@ -104,7 +101,7 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testOnlyAnOlderRevisionShowsTheNotesAgain() async {
-        for (stored, unseen) in [(6.0, true), (7.0, false), (8.0, false)] {
+        for (stored, unseen) in [(7.0, true), (8.0, false), (9.0, false)] {
             let harness = harness {
                 $0.set(SettingKey.setupShown, .bool(true))
                 $0.markWhatsNewSeen(Int(stored))
@@ -118,14 +115,14 @@ final class WhatsNewTests: XCTestCase {
         let folder = temporaryDirectory()
         let harness = harness(folder: folder, configure: existingInstall)
         await harness.start()
-        await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(7)))
+        await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(8)))
         XCTAssertEqual(harness.sink.lastState?.whatsNew.unseen, true)
         XCTAssertNil(harness.sink.lastState?.settings[WhatsNewNotes.seenKey])
         XCTAssertNil(storedRevision(folder))
 
         await harness.send(.whatsNewSeen)
         await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(1)))
-        XCTAssertEqual(storedRevision(folder), .number(7))
+        XCTAssertEqual(storedRevision(folder), .number(8))
         XCTAssertEqual(harness.sink.lastState?.whatsNew.unseen, false)
     }
 
@@ -137,7 +134,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertNil(storedRevision(folder))
 
         await first.send(.setSetting(key: SettingKey.setupShown, value: .bool(true)))
-        XCTAssertEqual(storedRevision(folder), .number(7))
+        XCTAssertEqual(storedRevision(folder), .number(8))
         XCTAssertEqual(first.sink.lastState?.whatsNew.unseen, false)
 
         let second = harness(folder: folder)
