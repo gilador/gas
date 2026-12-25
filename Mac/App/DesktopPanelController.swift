@@ -34,8 +34,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     private var menuPopover: NSPopover?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     private static let size = NSSize(width: 44, height: 280)
-    private static let originXKey = "desktopPanelOriginX"
-    private static let originYKey = "desktopPanelOriginY"
+    private let originStore = PanelOriginStore()
 
     func show() {
         if panel?.isVisible == true {
@@ -255,6 +254,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = false
+        // A launch at login starts the app hidden, and a window that hides with its app never reports as visible there.
+        panel.canHide = false
 
         let pointer = PointerTracker()
         let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,
@@ -324,8 +325,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         // Set before the window moves, so `panelMoved` does not take the change for a move by someone else.
         placed = placement.frame.origin
         shownTheme = decorationTheme
-        UserDefaults.standard.set(Double(placement.home.x), forKey: Self.originXKey)
-        UserDefaults.standard.set(Double(placement.home.y), forKey: Self.originYKey)
+        originStore.save(placement.home)
         if panel.frame.size != placement.frame.size {
             panel.setFrame(placement.frame, display: true)
         } else if panel.frame.origin != placement.frame.origin {
@@ -340,8 +340,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             home = origin
             placed = origin
             topRight = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
-            UserDefaults.standard.set(Double(origin.x), forKey: Self.originXKey)
-            UserDefaults.standard.set(Double(origin.y), forKey: Self.originYKey)
+            originStore.save(origin)
         }
         decoration.follow(panel)
     }
@@ -403,12 +402,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     }
 
     private func positionPanel(_ panel: NSPanel, size: NSSize) {
-        let defaults = UserDefaults.standard
         let home: NSPoint
-        if defaults.object(forKey: Self.originXKey) != nil,
-           defaults.object(forKey: Self.originYKey) != nil {
-            let origin = NSPoint(x: defaults.double(forKey: Self.originXKey),
-                                 y: defaults.double(forKey: Self.originYKey))
+        if let origin = originStore.saved {
             home = clampedOrigin(origin, size: size)
         } else {
             home = defaultOrigin(size: size)
