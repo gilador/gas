@@ -42,6 +42,7 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/tests/run.sh
+      - run: scripts/check-e2e-parity.sh
 
   ci-mac:
     name: ci-mac
