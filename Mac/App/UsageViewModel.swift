@@ -32,11 +32,7 @@ final class UsageViewModel: ObservableObject {
     var isRefreshing: Bool { inFlight != nil }
 
     init() {
-        let env = ProcessInfo.processInfo.environment
-        let claudeBase = env["ANTHROPIC_BASE_URL"].flatMap { URL(string: $0) }
-            ?? URL(string: "https://api.anthropic.com")!
-        let openAIBase = env["CHATGPT_BASE_URL"].flatMap { URL(string: $0) }
-            ?? URL(string: "https://chatgpt.com")!
+        let endpoints = ServiceEndpoints.resolve(environment: ProcessInfo.processInfo.environment)
         let showAccount: @Sendable () -> Bool = {
             UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey)
         }
@@ -46,8 +42,8 @@ final class UsageViewModel: ObservableObject {
             grokAuthReader: FileGrokAuthReader(),
             geminiAuthReader: FileGeminiAuthReader(includeAccountEmail: showAccount),
             httpClient: URLSessionHTTPClient(),
-            claudeBaseURL: claudeBase,
-            openAIBaseURL: openAIBase,
+            claudeBaseURL: endpoints.claude,
+            openAIBaseURL: endpoints.openAI,
             claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }))
         let containerURL = StorageLocation.containerURL(appGroupID: Self.appGroupID)
         self.store = SnapshotStore(containerURL: containerURL)
