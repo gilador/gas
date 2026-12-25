@@ -47,8 +47,10 @@ struct SetupView: View {
                         Image(systemName: "checkmark.circle.fill")
                     }
                     .foregroundStyle(.green)
+                    .accessibilityIdentifier("setup.row.\(provider.rawValue)")
                 } else {
                     Text(provider.displayName).font(.headline)
+                        .accessibilityIdentifier("setup.row.\(provider.rawValue)")
                     Text(statusText(state, provider: provider))
                         .font(.caption)
                         .foregroundStyle(state == .turnedOff ? .secondary : .primary)

@@ -75,6 +75,10 @@ struct MenuContentView: View {
                 if let footer = viewModel.refreshCounter.footerText(now: context.date) {
                     Text(footer)
                         .font(.caption).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("popup.updated")
+                        #if DEBUG
+                        .modifier(DemoFetchTime(updated: viewModel.refreshCounter.updated))
+                        #endif
                 }
             }
         }
@@ -89,6 +93,7 @@ struct MenuContentView: View {
                 .buttonStyle(.plain)
                 .disabled(waiting || viewModel.isRefreshing)
                 .help(waiting ? "" : "Refresh now")
+                .accessibilityIdentifier("popup.refresh")
                 // A disabled button gets no hover, so a clear layer on top reads it while the button can't be clicked anyway.
                 .overlay {
                     if waiting {
@@ -117,6 +122,7 @@ struct MenuContentView: View {
             }
             .buttonStyle(.plain)
             .help("Preferences")
+            .accessibilityIdentifier("popup.settings")
 
             Button(action: onAbout) {
                 Image(systemName: "heart")
@@ -130,6 +136,7 @@ struct MenuContentView: View {
             }
             .buttonStyle(.plain)
             .help("Quit")
+            .accessibilityIdentifier("popup.quit")
 
             #if DEBUG
             if ResetActions.isDemo {
@@ -159,8 +166,24 @@ struct MenuContentView: View {
     }
 }
 
+#if DEBUG
+/// The time of the last fetch for a test to read; VoiceOver outside demo mode keeps reading the text.
+private struct DemoFetchTime: ViewModifier {
+    let updated: Date?
+
+    func body(content: Content) -> some View {
+        if DemoMode.isOn, let updated {
+            content.accessibilityValue(updated.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
+        } else {
+            content
+        }
+    }
+}
+#endif
+
 struct LimitRow: View {
     let limit: UsageLimit
+    let id: String
     var emptyAt: Date? = nil
     @AppStorage(UsageDisplayMode.key) private var usageDisplayRaw = UsageDisplayMode.remaining.rawValue
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
@@ -190,6 +213,7 @@ struct LimitRow: View {
                 }
                 TimelineView(.everyMinute) { context in
                     usageText(now: context.date)
+                        .accessibilityIdentifier("\(id).value")
                 }
                 .font(.callout.monospacedDigit())
                 .lineLimit(1)
@@ -200,6 +224,7 @@ struct LimitRow: View {
                 HStack(spacing: 3) {
                     TimelineView(.everyMinute) { context in
                         Text("Resets \(showResetCountdown ? ResetTime.countdown(until: reset, now: context.date) : ResetTime.text(for: reset, now: context.date))")
+                            .accessibilityIdentifier("\(id).reset")
                     }
                     Image(systemName: "info.circle")
                         .contentShape(Rectangle())

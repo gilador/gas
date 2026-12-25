@@ -47,6 +47,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 host.topAnchor.constraint(equalTo: button.topAnchor),
                 host.bottomAnchor.constraint(equalTo: button.bottomAnchor)
             ])
+            button.setAccessibilityIdentifier("gas.menubar")
             button.target = self
             button.action = #selector(togglePopover(_:))
         }
@@ -62,6 +63,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         popover.contentViewController = NSHostingController(
             rootView: MenuContentView(viewModel: viewModel, resets: viewModel.resets, onSettings: onSettings,
                                       onAbout: onAbout, onSetup: onSetup, onSignIn: onSignIn, onQuit: onQuit))
+        popover.contentViewController?.view.setAccessibilityIdentifier("popup")
         AnalyticsService.shared.recordMenuOpen()
         NSApp.activate()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)

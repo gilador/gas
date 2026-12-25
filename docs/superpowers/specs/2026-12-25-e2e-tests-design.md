@@ -158,6 +158,7 @@ The plan for phases 0 to 2 is `docs/superpowers/plans/2026-12-25-e2e-tests.md`.
 
 - **UI tests on the Mac need a one-time permission** for Xcode to control the computer. `e2e.sh` checks for it and says what to allow
 - **The Mac runner.** Whether the `xcode-27` runner can run UI tests is not known. The local spike passed; the runner part of phase 0 is still open
+- **The Mac suite needs an unlocked screen that nobody is using.** Found on 2026-12-25: with the screen locked, every test failed at its first wait, because no window of gas shows. While it runs it takes the mouse and keyboard. `e2e.sh` stops at once on a locked screen. So the suite cannot run while the developer works, and not after the Mac locks itself either
 - **Run time grows.** Past 5 minutes people stop running it. Journeys share one app launch where their state allows
 
 ## Not needed

@@ -81,6 +81,7 @@ struct PrivacyNoticeView: View {
                 Spacer()
                 Button("Done", action: onDone)
                     .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("privacy.close")
             }
             .font(.caption)
         }

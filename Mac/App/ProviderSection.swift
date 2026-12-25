@@ -10,11 +10,14 @@ struct ProviderSection: View {
     var onUseReset: () -> Void = {}
     var emptyAt: (UsageLimit) -> Date? = { _ in nil }
 
+    private var id: String { "popup.provider.\(snapshot.provider.rawValue)" }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
                 ProviderIcon(provider: snapshot.provider, size: 12)
                 Text(snapshot.provider.displayName)
+                    .accessibilityIdentifier(id)
                 if resets().countText != nil {
                     Spacer()
                     TimelineView(.everyMinute) { _ in
@@ -35,6 +38,7 @@ struct ProviderSection: View {
                 Button("Set up…", action: onSetup)
                     .buttonStyle(.link)
                     .font(.caption)
+                    .accessibilityIdentifier("popup.setup")
             }
         }
     }
@@ -85,7 +89,7 @@ struct ProviderSection: View {
     }
 
     private var rows: some View {
-        ForEach(snapshot.limits) { LimitRow(limit: $0, emptyAt: snapshot.status == .ok ? emptyAt($0) : nil) }
+        ForEach(snapshot.limits) { LimitRow(limit: $0, id: "\(id).limit.\($0.id)", emptyAt: snapshot.status == .ok ? emptyAt($0) : nil) }
     }
 
     private static let skeletonLabels = ["Session (5h)", "Weekly"]
@@ -149,6 +153,7 @@ struct ProviderSection: View {
             Button("Try again", action: onRetry)
         } else if snapshot.status.needsSetup, let onSetup {
             Button("Set up…", action: onSetup)
+                .accessibilityIdentifier("popup.setup")
         }
     }
 
