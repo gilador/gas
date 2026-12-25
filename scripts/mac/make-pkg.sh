@@ -19,7 +19,7 @@ echo "→ Creating PKG…" >&2
 # and no version check, which silently skips a bundle whose build is not newer.
 pkgbuild --analyze --root "$ROOT" dist/component.plist >/dev/null
 i=0
-while plutil -extract "$i" xml1 -o /dev/null dist/component.plist 2>/dev/null; do
+while plutil -extract "$i" xml1 -o /dev/null dist/component.plist >/dev/null 2>&1; do
   plutil -replace "$i.BundleIsRelocatable" -bool NO dist/component.plist
   plutil -replace "$i.BundleIsVersionChecked" -bool NO dist/component.plist
   plutil -replace "$i.BundleOverwriteAction" -string upgrade dist/component.plist

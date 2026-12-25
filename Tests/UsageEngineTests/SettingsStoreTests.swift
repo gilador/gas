@@ -18,7 +18,8 @@ final class SettingsStoreTests: XCTestCase {
             "renewClaudeToken": .bool(true), "checkForUpdates": .bool(true), "launchAtLogin": .bool(true),
             "holidayDecoration": .bool(true), "notifyNewReset": .bool(true),
             "setupShown": .bool(false),
-            "providerEnabled.claude": .bool(true), "providerEnabled.openai": .bool(true), "providerEnabled.xai": .bool(false)
+            "providerEnabled.claude": .bool(true), "providerEnabled.openai": .bool(true), "providerEnabled.xai": .bool(false),
+            "providerEnabled.gemini": .bool(false)
         ])
     }
 
@@ -73,7 +74,8 @@ final class SettingsStoreTests: XCTestCase {
         XCTAssertEqual(settings.set("panelTransparency", .number(1.5)), .rejected)
         XCTAssertEqual(settings.set("desktopPanelOriginX", .string("left")), .rejected)
         XCTAssertEqual(settings.set("menuBarFontSize", .number(13)), .rejected)
-        XCTAssertEqual(settings.set("providerEnabled.gemini", .bool(true)), .rejected)
+        XCTAssertEqual(settings.set("providerEnabled.copilot", .bool(true)), .rejected)
+        XCTAssertEqual(settings.set("providerEnabled.gemini", .string("yes")), .rejected)
         XCTAssertEqual(settings.warningThreshold, 65)
     }
 

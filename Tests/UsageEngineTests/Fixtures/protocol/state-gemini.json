@@ -1,0 +1,381 @@
+{
+  "alerts" : {
+    "active" : false,
+    "blinkPeriod" : 0.5,
+    "blinks" : 10
+  },
+  "availableProviders" : [
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "claude",
+      "name" : "Claude"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "id" : "openai",
+      "name" : "OpenAI"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
+      "id" : "xai",
+      "name" : "xAI (Grok)"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : true,
+      "helpText" : "Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\\.gemini to show your Gemini usage.",
+      "id" : "gemini",
+      "name" : "Gemini"
+    }
+  ],
+  "footerText" : "Updated 1m ago · Next refresh in 3 mins",
+  "generatedAt" : "2026-12-16T12:00:00Z",
+  "loading" : false,
+  "panel" : {
+
+  },
+  "providers" : [
+    {
+      "ageText" : "1m ago",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:58:00Z",
+      "headlineLimitId" : "weekly_all",
+      "helpText" : "Session (5h) · 72% left · resets in 3h\nWeekly · 59% left · resets in 5d\nData from Dec 16, 11:58 AM",
+      "id" : "claude",
+      "limits" : [
+        {
+          "barFraction" : 0.72,
+          "barLetter" : "h",
+          "displayPercent" : 72,
+          "helpText" : "Session (5h): 72% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "72% left",
+          "percentUsed" : 28,
+          "resetHint" : "Resets at 3pm",
+          "resetText" : "Resets in 3h",
+          "resetsAt" : "2026-12-16T15:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "72%"
+        },
+        {
+          "barFraction" : 0.5900000000000001,
+          "barLetter" : "w",
+          "displayPercent" : 59,
+          "helpText" : "Weekly: 59% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "59% left",
+          "percentUsed" : 41,
+          "resetHint" : "Resets on Monday at 12pm",
+          "resetText" : "Resets in 5d",
+          "resetsAt" : "2026-12-21T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "59%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Claude",
+      "nextRefreshAt" : "2026-12-16T12:03:00Z",
+      "nextRefreshText" : "in 3 mins",
+      "panel" : {
+        "backLimitId" : "session",
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "weekly_all",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "59%",
+        "percentText" : "59%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    },
+    {
+      "ageText" : "1m ago",
+      "enabled" : true,
+      "fetchedAt" : "2026-12-16T11:59:00Z",
+      "headlineLimitId" : "weekly_all",
+      "helpText" : "Session (5h) · 88% left · resets in 2h\nWeekly · 65% left · resets in 4d\nData from Dec 16, 11:59 AM",
+      "id" : "gemini",
+      "limits" : [
+        {
+          "barFraction" : 0.88,
+          "barLetter" : "h",
+          "displayPercent" : 88,
+          "helpText" : "Session (5h): 88% left",
+          "id" : "session",
+          "label" : "Session (5h)",
+          "lowFuel" : false,
+          "palette" : "green",
+          "percentText" : "88% left",
+          "percentUsed" : 12,
+          "resetHint" : "Resets at 2pm",
+          "resetText" : "Resets in 2h",
+          "resetsAt" : "2026-12-16T14:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "88%"
+        },
+        {
+          "barFraction" : 0.65,
+          "barLetter" : "w",
+          "displayPercent" : 65,
+          "helpText" : "Weekly: 65% left",
+          "id" : "weekly_all",
+          "label" : "Weekly",
+          "lowFuel" : false,
+          "palette" : "white",
+          "percentText" : "65% left",
+          "percentUsed" : 35,
+          "resetHint" : "Resets on Sunday at 12pm",
+          "resetText" : "Resets in 4d",
+          "resetsAt" : "2026-12-20T12:00:00Z",
+          "severity" : "normal",
+          "shortPercentText" : "65%"
+        }
+      ],
+      "lowFuel" : false,
+      "name" : "Gemini",
+      "nextRefreshAt" : "2026-12-16T12:04:00Z",
+      "nextRefreshText" : "in 4 mins",
+      "panel" : {
+        "doubleBarLimitIds" : [
+          "session",
+          "weekly_all"
+        ],
+        "frontLimitId" : "weekly_all",
+        "minimizedLowFuel" : false,
+        "minimizedText" : "65%",
+        "percentText" : "65%"
+      },
+      "placeholderLabels" : [
+
+      ],
+      "sessionLimitId" : "session",
+      "status" : {
+        "kind" : "ok",
+        "offersSetup" : false,
+        "offersSignIn" : false,
+        "tone" : "normal"
+      },
+      "weeklyLimitId" : "weekly_all"
+    }
+  ],
+  "refresh" : {
+    "inFlight" : false,
+    "manualAllowed" : true
+  },
+  "settings" : {
+    "checkForUpdates" : true,
+    "criticalThreshold" : 85,
+    "desktopPanelOriginX" : null,
+    "desktopPanelOriginY" : null,
+    "holidayDecoration" : true,
+    "launchAtLogin" : true,
+    "notifyNewReset" : true,
+    "panelExtended" : false,
+    "panelHorizontal" : false,
+    "panelMinimized" : false,
+    "panelTransparency" : 0.05,
+    "providerEnabled.claude" : true,
+    "providerEnabled.gemini" : true,
+    "providerEnabled.openai" : true,
+    "providerEnabled.xai" : false,
+    "renewClaudeToken" : true,
+    "setupShown" : true,
+    "showDesktopPanel" : true,
+    "showResetCountdown" : true,
+    "showTimeToEmpty" : true,
+    "usageDisplay" : "remaining",
+    "warningThreshold" : 65
+  },
+  "setup" : {
+    "busy" : false,
+    "doneLabel" : "Done",
+    "needsAttention" : true,
+    "openRequest" : 0,
+    "rows" : [
+      {
+        "busy" : false,
+        "buttons" : [
+
+        ],
+        "kind" : "ready",
+        "name" : "Claude",
+        "needsAttention" : false,
+        "provider" : "claude",
+        "statusText" : "Ready",
+        "title" : "Claude — ready",
+        "tone" : "ready"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+
+        ],
+        "kind" : "ready",
+        "name" : "OpenAI",
+        "needsAttention" : false,
+        "provider" : "openai",
+        "statusText" : "Ready",
+        "title" : "OpenAI — ready",
+        "tone" : "ready"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Set up",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "cliMissing",
+        "name" : "xAI",
+        "needsAttention" : false,
+        "provider" : "xai",
+        "statusText" : "Grok CLI is not installed. Set up downloads xAI's official installer and opens the sign-in page.",
+        "title" : "xAI",
+        "tone" : "normal"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "setUp",
+            "label" : "Set up",
+            "style" : "primary"
+          },
+          {
+            "id" : "dontUse",
+            "label" : "Don't use",
+            "style" : "link"
+          }
+        ],
+        "kind" : "cliMissing",
+        "name" : "Gemini",
+        "needsAttention" : true,
+        "provider" : "gemini",
+        "statusText" : "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.",
+        "title" : "Gemini",
+        "tone" : "normal"
+      }
+    ],
+    "subtitle" : "Connect the tools gas uses to read your usage.",
+    "title" : "Set up providers"
+  },
+  "tray" : {
+    "dot" : false,
+    "lowFuel" : false,
+    "providerId" : "claude",
+    "severity" : "normal",
+    "text" : "59",
+    "tooltip" : "gas\nClaude: 59% left\nOpenAI: —\nGemini: 65% left"
+  },
+  "type" : "state",
+  "update" : {
+    "checkEnabled" : true,
+    "checkLabel" : "Check for updates",
+    "dot" : false,
+    "phase" : "idle",
+    "releasePageUrl" : "https://github.com/gilador/gas/releases/latest",
+    "statusText" : "Version 1.0.40"
+  },
+  "whatsNew" : {
+    "history" : [
+      {
+        "items" : [
+          {
+            "detail" : "See your limit resets on the panel, hear when a new one lands, and click the count to use one.",
+            "icon" : "resets",
+            "title" : "Never miss a reset"
+          },
+          {
+            "detail" : "The heart at the bottom of the menu opens About.",
+            "icon" : "heart",
+            "title" : "Show gas some love"
+          }
+        ],
+        "version" : "1.0.43"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Copy diagnostics in Settings now shows why setting up a tool failed.",
+            "icon" : "fixes",
+            "title" : "Bug fixes"
+          }
+        ],
+        "version" : "1.0.42"
+      },
+      {
+        "items" : [
+          {
+            "detail" : "Jump to any section from the list on the left.",
+            "icon" : "sidebar",
+            "title" : "Settings sidebar"
+          },
+          {
+            "detail" : "Click the pill at the top of the floating panel to hide the bars.",
+            "icon" : "panel",
+            "title" : "Minimized panel"
+          },
+          {
+            "detail" : "gas now starts with Windows. Turn it off in Settings → General.",
+            "icon" : "login",
+            "title" : "Launch at login"
+          },
+          {
+            "detail" : "gas tells you when a new version is out and installs it for you.",
+            "icon" : "update",
+            "title" : "Updates"
+          }
+        ],
+        "version" : "1.0.40"
+      }
+    ],
+    "items" : [
+      {
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
+        "icon" : "gemini",
+        "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
+        "icon" : "fixes",
+        "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
+      },
+      {
+        "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
+        "icon" : "fixes",
+        "title" : "Codex is found right away"
+      }
+    ],
+    "revision" : 7,
+    "title" : "What's new in gas",
+    "unseen" : false
+  }
+}

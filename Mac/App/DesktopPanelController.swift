@@ -17,6 +17,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     private var screenObserver: NSObjectProtocol?
     private var defaultsObserver: NSObjectProtocol?
     private var themeObserver: AnyCancellable?
+    private var spaceObserver: NSObjectProtocol?
+    private var appliedScope: PanelSpaceScope?
     private var reportedSize: NSSize?
     private var topRight: NSPoint?
     /// Where the panel sits without the holiday decoration's push; this is what gets saved.
@@ -32,8 +34,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     private var menuPopover: NSPopover?
     private var dragStart: (mouse: NSPoint, origin: NSPoint)?
     private static let size = NSSize(width: 44, height: 280)
-    private static let originXKey = "desktopPanelOriginX"
-    private static let originYKey = "desktopPanelOriginY"
+    private let originStore = PanelOriginStore()
 
     func show() {
         if panel?.isVisible == true {
@@ -57,6 +58,22 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     func hide() {
         if let panel { decoration.detach(from: panel) }
         panel?.orderOut(nil)
+    }
+
+    func applySpaceScope() {
+        let scope = PanelSpaceScope.current()
+        guard let panel, scope != appliedScope else { return }
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
+        if let primary = scopedVisibleFrame, let home {
+            place(panel, home: PanelOverhang.none.fit(home, size: panel.frame.size, in: primary), size: panel.frame.size)
+        }
+        if panel.isVisible {
+            // Re-ordering makes WindowServer apply the updated space/full-screen behavior immediately.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+            decoration.attach(to: panel)
+        }
     }
 
     func showForAlert() {
@@ -228,13 +245,17 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             backing: .buffered,
             defer: false)
         panel.level = .floating   // always on top of normal windows
-        panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenAuxiliary]
+        let scope = PanelSpaceScope.current()
+        appliedScope = scope
+        panel.collectionBehavior = scope.collectionBehavior
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.hasShadow = false
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = false
+        // A launch at login starts the app hidden, and a window that hides with its app never reports as visible there.
+        panel.canHide = false
 
         let pointer = PointerTracker()
         let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,
@@ -266,7 +287,20 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         themeObserver = HolidayClock.shared.$theme
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in MainActor.assumeIsolated { self?.decorationChanged() } }
+        spaceObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.handleActiveSpaceChange() }
+        }
         return panel
+    }
+
+    private func handleActiveSpaceChange() {
+        guard let panel, panel.isVisible, PanelSpaceScope.current() == .allScreens else { return }
+        panel.orderFrontRegardless()
+    }
+
+    private var scopedVisibleFrame: NSRect? {
+        PanelSpaceScope.current() == .mainScreenOnly ? NSScreen.screens.first?.visibleFrame : nil
     }
 
     private var decorationTheme: SeasonalTheme? {
@@ -291,8 +325,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         // Set before the window moves, so `panelMoved` does not take the change for a move by someone else.
         placed = placement.frame.origin
         shownTheme = decorationTheme
-        UserDefaults.standard.set(Double(placement.home.x), forKey: Self.originXKey)
-        UserDefaults.standard.set(Double(placement.home.y), forKey: Self.originYKey)
+        originStore.save(placement.home)
         if panel.frame.size != placement.frame.size {
             panel.setFrame(placement.frame, display: true)
         } else if panel.frame.origin != placement.frame.origin {
@@ -307,8 +340,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             home = origin
             placed = origin
             topRight = NSPoint(x: panel.frame.maxX, y: panel.frame.maxY)
-            UserDefaults.standard.set(Double(origin.x), forKey: Self.originXKey)
-            UserDefaults.standard.set(Double(origin.y), forKey: Self.originYKey)
+            originStore.save(origin)
         }
         decoration.follow(panel)
     }
@@ -325,7 +357,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     }
 
     private func visibleFrame(for rect: NSRect) -> NSRect? {
-        (NSScreen.screens.first { $0.visibleFrame.intersects(rect) } ?? NSScreen.main)?.visibleFrame
+        if let primary = scopedVisibleFrame { return primary }
+        return (NSScreen.screens.first { $0.visibleFrame.intersects(rect) } ?? NSScreen.main)?.visibleFrame
     }
 
     /// The drag starts after some movement, so the press point is the pointer minus that movement (screen y points up).
@@ -343,7 +376,9 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
                              y: dragStart.origin.y + mouse.y - dragStart.mouse.y)
         let size = panel.frame.size
         let overhang = overhang(for: size)
-        if overhang != .none,
+        if let primary = scopedVisibleFrame {
+            origin = overhang.fit(origin, size: size, in: primary)
+        } else if overhang != .none,
            let visible = (NSScreen.screens.first { NSMouseInRect(mouse, $0.frame, false) } ?? panel.screen)?.visibleFrame {
             origin = overhang.fit(origin, size: size, in: visible)
         }
@@ -362,17 +397,13 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         guard let size = reportedSize else { return }
         reportedSize = nil
         guard let panel, let topRight, size != panel.frame.size else { return }
-        let visible = (panel.screen ?? NSScreen.main)?.visibleFrame
+        let visible = scopedVisibleFrame ?? (panel.screen ?? NSScreen.main)?.visibleFrame
         place(panel, at: PanelPlacement(topRight: topRight, size: size, overhang: overhang(for: size), in: visible))
     }
 
     private func positionPanel(_ panel: NSPanel, size: NSSize) {
-        let defaults = UserDefaults.standard
         let home: NSPoint
-        if defaults.object(forKey: Self.originXKey) != nil,
-           defaults.object(forKey: Self.originYKey) != nil {
-            let origin = NSPoint(x: defaults.double(forKey: Self.originXKey),
-                                 y: defaults.double(forKey: Self.originYKey))
+        if let origin = originStore.saved {
             home = clampedOrigin(origin, size: size)
         } else {
             home = defaultOrigin(size: size)
@@ -381,6 +412,9 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     }
 
     private func clampedOrigin(_ origin: NSPoint, size: NSSize) -> NSPoint {
+        if let primary = scopedVisibleFrame {
+            return PanelOverhang.none.fit(origin, size: size, in: primary)
+        }
         let rect = NSRect(origin: origin, size: size)
         if let screen = NSScreen.screens.first(where: { $0.visibleFrame.intersects(rect) }) {
             return PanelOverhang.none.fit(origin, size: size, in: screen.visibleFrame)
@@ -389,7 +423,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
     }
 
     private func defaultOrigin(size: NSSize) -> NSPoint {
-        guard let vf = NSScreen.main?.visibleFrame else { return .zero }
+        let targetScreen = PanelSpaceScope.current() == .mainScreenOnly ? NSScreen.screens.first : NSScreen.main
+        guard let vf = (targetScreen ?? NSScreen.main)?.visibleFrame else { return .zero }
         return NSPoint(x: vf.maxX - size.width - 20,
                        y: vf.maxY - size.height - 20)
     }

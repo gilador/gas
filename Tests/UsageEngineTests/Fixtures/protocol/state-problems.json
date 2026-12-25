@@ -24,6 +24,13 @@
       "helpText" : "Reads the Grok CLI's sign-in from ~/.grok/auth.json to show your Grok usage.",
       "id" : "xai",
       "name" : "xAI (Grok)"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Antigravity (agy) or Gemini CLI sign-in from ~/.gemini to show your Gemini usage.",
+      "id" : "gemini",
+      "name" : "Gemini"
     }
   ],
   "footerText" : "Updated now · Next refresh in 2 mins",
@@ -34,7 +41,7 @@
   },
   "providers" : [
     {
-      "ageText" : "30s ago",
+      "ageText" : "now",
       "dataFromText" : "Data from Dec 16, 11:59 AM",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:59:30Z",
@@ -146,7 +153,7 @@
       "weeklyLimitId" : "weekly_all"
     },
     {
-      "ageText" : "1h ago",
+      "ageText" : "now",
       "dataFromText" : "Data from Dec 16, 11:00 AM",
       "enabled" : true,
       "fetchedAt" : "2026-12-16T11:00:00Z",
@@ -216,6 +223,7 @@
     "panelMinimized" : false,
     "panelTransparency" : 0.05,
     "providerEnabled.claude" : true,
+    "providerEnabled.gemini" : false,
     "providerEnabled.openai" : true,
     "providerEnabled.xai" : true,
     "renewClaudeToken" : true,
@@ -298,9 +306,19 @@
     ],
     "items" : [
       {
-        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
+        "icon" : "gemini",
+        "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
         "icon" : "fixes",
         "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
       },
       {
         "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",

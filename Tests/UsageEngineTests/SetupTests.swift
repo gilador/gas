@@ -124,9 +124,9 @@ final class SetupEngineTests: XCTestCase {
         await harness.start()
         let state = harness.sink.lastState
         XCTAssertEqual(state?.providers.map(\.id), ["claude"])
-        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: false])
-        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai"])
-        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["ready", "cliMissing", "cliMissing"])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: false, .gemini: false])
+        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
+        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["ready", "cliMissing", "cliMissing", "cliMissing"])
         XCTAssertEqual(row(harness, .openai)?.buttons.map(\.id), ["setUp"])
         XCTAssertEqual(row(harness, .xai)?.buttons.map(\.id), ["setUp"])
         XCTAssertEqual(state?.setup?.needsAttention, false)
@@ -140,8 +140,8 @@ final class SetupEngineTests: XCTestCase {
         let state = harness.sink.lastState
         XCTAssertEqual(storedFlags(harness), [:])
         XCTAssertEqual(state?.providers.map(\.id), ["claude", "openai"])
-        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "cliMissing"])
-        XCTAssertEqual(state?.setup?.rows.map(\.needsAttention), [true, true, false])
+        XCTAssertEqual(state?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "cliMissing", "cliMissing"])
+        XCTAssertEqual(state?.setup?.rows.map(\.needsAttention), [true, true, false, false])
         XCTAssertEqual(state?.firstRun, FirstRunState(ready: true, openSetup: true))
     }
 
@@ -157,6 +157,22 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.firstRun?.openSetup, false)
     }
 
+    func testAnInstalledGeminiToolIsTurnedOnAndRead() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude, .gemini], loggedIn: [.claude, .gemini])
+        let providers = allProviders(clock, ok: [.claude, .gemini])
+        let harness = EngineHarness(providers: providers, clock: clock, setupBackend: backend)
+        await harness.start()
+        XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "gemini"])
+        XCTAssertEqual(providers[3].fetches, 1)
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: false, .gemini: true])
+        await harness.send(.setProviderEnabled(provider: .gemini, enabled: false))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "turnedOff")
+        XCTAssertEqual(row(harness, .gemini)?.statusText, "Not used")
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["use"])
+    }
+
     func testALaterLaunchFollowsTheInstalledToolsOnlyForFlagsNobodyChose() async {
         let clock = TestClock()
         let backend = StubSetupBackend(installed: [.claude, .codex, .grok], loggedIn: [.claude, .codex, .grok])
@@ -165,7 +181,7 @@ final class SetupEngineTests: XCTestCase {
             $0.set(SettingKey.providerEnabled(.openai), .bool(false))
         }
         await harness.start()
-        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true, .gemini: false])
         XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["claude", "xai"])
         XCTAssertFalse(backend.log.contains("locate codex"))
     }
@@ -177,7 +193,7 @@ final class SetupEngineTests: XCTestCase {
             $0.set(SettingKey.setupShown, .bool(true))
         }
         await harness.start()
-        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false, .gemini: false])
     }
 
     func testAStaleOrRateLimitedProviderStaysOnWhenItsCLIIsNotFound() async {
@@ -190,7 +206,7 @@ final class SetupEngineTests: XCTestCase {
                 $0.set(SettingKey.setupShown, .bool(true))
             }
             await harness.start()
-            XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true], "\(status)")
+            XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: false, .xai: true, .gemini: false], "\(status)")
         }
     }
 
@@ -209,9 +225,9 @@ final class SetupEngineTests: XCTestCase {
     func testAToolInstalledAfterAnEarlierLaunchTurnsOnAtTheNextStart() async {
         let folder = temporaryDirectory()
         let first = await launch(folder, installed: [.claude], ok: [.claude])
-        XCTAssertEqual(storedFlags(first), [.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(storedFlags(first), [.claude: true, .openai: false, .xai: false, .gemini: false])
         let second = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
-        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false, .gemini: false])
         XCTAssertEqual(second.sink.lastState?.providers.map(\.id), ["claude", "openai"])
         XCTAssertEqual(second.sink.lastState?.providers.last?.status.kind, .ok)
         XCTAssertEqual(row(second, .openai)?.kind, "ready")
@@ -223,7 +239,7 @@ final class SetupEngineTests: XCTestCase {
         let working = await launch(folder, installed: [.claude], ok: [.claude, .openai])
         XCTAssertEqual(storedFlags(working)[.openai], true)
         let gone = await launch(folder, installed: [.claude], ok: [.claude])
-        XCTAssertEqual(storedFlags(gone), [.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(storedFlags(gone), [.claude: true, .openai: false, .xai: false, .gemini: false])
         XCTAssertEqual(gone.sink.lastState?.providers.map(\.id), ["claude"])
         XCTAssertFalse(gone.sink.lastState?.tray.tooltip.contains("OpenAI") ?? true)
         XCTAssertEqual(row(gone, .openai)?.kind, "cliMissing")
@@ -236,11 +252,11 @@ final class SetupEngineTests: XCTestCase {
         await first.send(.setup(provider: .openai, action: .dontUse))
         await first.send(.setProviderEnabled(provider: .xai, enabled: true))
         let second = await launch(folder, installed: [.claude, .codex], ok: [.claude, .openai])
-        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: false, .xai: true])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: false, .xai: true, .gemini: false])
         await second.send(.setup(provider: .openai, action: .use))
         await second.send(.setProviderEnabled(provider: .xai, enabled: false))
         let third = await launch(folder, installed: [.claude, .grok], ok: [.claude])
-        XCTAssertEqual(storedFlags(third), [.claude: true, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(third), [.claude: true, .openai: true, .xai: false, .gemini: false])
     }
 
     func testAToolSetUpInGasStaysOnWhenItIsRemovedLater() async {
@@ -248,7 +264,7 @@ final class SetupEngineTests: XCTestCase {
         let first = await launch(folder, installed: [.claude], ok: [.claude])
         await first.send(.setup(provider: .openai, action: .setUp))
         let second = await launch(folder, installed: [.claude], ok: [.claude])
-        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(second), [.claude: true, .openai: true, .xai: false, .gemini: false])
     }
 
     func testAFlagFromAnOlderVersionIsTheUsersChoice() async throws {
@@ -256,17 +272,17 @@ final class SetupEngineTests: XCTestCase {
         try Data(#"{"setupShown":true,"providerEnabled.openai":true,"providerEnabled.xai":false}"#.utf8)
             .write(to: folder.appendingPathComponent("settings.json"))
         let harness = await launch(folder, installed: [.claude, .grok], ok: [.claude])
-        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(harness), [.claude: true, .openai: true, .xai: false, .gemini: false])
     }
 
     func testAStartThatWouldTurnEverythingOffChangesNothing() async {
         let folder = temporaryDirectory()
         _ = await launch(folder, installed: [.claude], ok: [.claude])
         let nothing = await launch(folder, installed: [])
-        XCTAssertEqual(storedFlags(nothing), [.claude: true, .openai: false, .xai: false])
+        XCTAssertEqual(storedFlags(nothing), [.claude: true, .openai: false, .xai: false, .gemini: false])
         XCTAssertEqual(nothing.sink.lastState?.providers.map(\.id), ["claude"])
         let later = await launch(folder, installed: [.codex], ok: [.openai])
-        XCTAssertEqual(storedFlags(later), [.claude: false, .openai: true, .xai: false])
+        XCTAssertEqual(storedFlags(later), [.claude: false, .openai: true, .xai: false, .gemini: false])
     }
 
     func testSettingUpTheFirstToolTurnsTheMissingOnesOff() async {
@@ -279,9 +295,9 @@ final class SetupEngineTests: XCTestCase {
         await harness.send(.setup(provider: .xai, action: .setUp))
         XCTAssertEqual(row(harness, .xai)?.kind, "ready")
         XCTAssertGreaterThan(providers[2].fetches, 0)
-        XCTAssertEqual(storedFlags(harness), [.claude: false, .openai: false, .xai: true])
+        XCTAssertEqual(storedFlags(harness), [.claude: false, .openai: false, .xai: true, .gemini: false])
         XCTAssertEqual(harness.sink.lastState?.providers.map(\.id), ["xai"])
-        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "ready"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cliMissing", "cliMissing", "ready", "cliMissing"])
         XCTAssertEqual(harness.sink.lastState?.setup?.needsAttention, false)
     }
 
@@ -324,7 +340,7 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(row(harness, .claude)?.buttons.map(\.id), ["setUp", "dontUse"])
         XCTAssertEqual(row(harness, .openai)?.kind, "ready")
         XCTAssertEqual(row(harness, .openai)?.title, "OpenAI — ready")
-        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai"])
+        XCTAssertEqual(state?.setup?.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
         XCTAssertEqual(harness.sink.states.first?.firstRun, FirstRunState(ready: false, openSetup: false))
 
         await harness.send(.setSetting(key: SettingKey.setupShown, value: .bool(true)))
@@ -358,7 +374,7 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.setup?.busy, true)
 
         await harness.send(.setupInspect)
-        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["ready", "ready", "cliMissing", "cliMissing"])
         XCTAssertEqual(harness.sink.lastState?.setup?.busy, false)
     }
 
@@ -435,6 +451,25 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(record?.method, "irm | iex")
         XCTAssertEqual(record?.shellVersion, "5.1.26100.1")
         XCTAssertEqual(backend.log.filter { $0.hasPrefix("install") || $0 == "shellVersion" }, ["install codex", "shellVersion"])
+    }
+
+    func testGeminisInstallIsRecordedLikeTheOthers() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installable: [.gemini], installOutput: ProcessOutput(exitCode: 1, output: InstallText.failed))
+        backend.version = "5.1.26100.1"
+        let store = SetupTraceStore()
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock)], clock: clock,
+                                    setupBackend: backend, traceStore: store) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        let record = store.installs[.gemini]
+        XCTAssertEqual(record?.method, "irm | iex")
+        XCTAssertEqual(record?.exitCode, 1)
+        XCTAssertEqual(record?.outcome, .failed)
+        XCTAssertEqual(record?.shellVersion, "5.1.26100.1")
     }
 
     func testInstallSecondsCoverTheInstallOnly() async {
@@ -528,7 +563,7 @@ final class SetupEngineTests: XCTestCase {
                                     setupBackend: backend)
         await harness.start()
         await harness.send(.setup(provider: nil, action: .cancel))
-        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cancelled", "cancelled", "cancelled"])
+        XCTAssertEqual(harness.sink.lastState?.setup?.rows.map(\.kind), ["cancelled", "cancelled", "cancelled", "cancelled"])
         XCTAssertEqual(row(harness, .claude)?.statusText, "Setup stopped")
         XCTAssertEqual(row(harness, .claude)?.buttons.map(\.id), ["tryAgain", "dontUse"])
     }
@@ -600,6 +635,72 @@ final class SetupEngineTests: XCTestCase {
         await harness.send(.setup(provider: .xai, action: .dontUse))
         XCTAssertEqual(row(harness, .xai)?.kind, "turnedOff")
         XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.xai"], .bool(false))
+    }
+
+    func testGeminiInstallsThenOpensItsSignIn() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installable: [.claude, .codex, .gemini], installs: [.claude, .codex, .gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock)],
+                                    clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["setUp", "dontUse"])
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        let sink = harness.sink
+        let waiting = RowBox()
+        backend.onStartLogin = {
+            for _ in 0..<10_000 {
+                if let row = sink.states.compactMap({ $0.setup?.rows.first { $0.provider == "gemini" } })
+                    .last(where: { $0.kind == "waitingForSignIn" }) {
+                    waiting.row = row
+                    return
+                }
+                await Task.yield()
+            }
+        }
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        XCTAssertTrue(backend.log.contains("install gemini"))
+        XCTAssertTrue(backend.log.contains("startLogin gemini"))
+        XCTAssertEqual(waiting.row?.statusText, "Waiting for sign-in in PowerShell and your browser…")
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+    }
+
+    func testGeminiCanBeSetUpWhileItIsOff() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.claude], installable: [.gemini], installs: [.gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock)], clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .gemini)?.kind, "cliMissing")
+        XCTAssertEqual(row(harness, .gemini)?.statusText,
+                       "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.")
+        XCTAssertEqual(row(harness, .gemini)?.buttons.map(\.id), ["setUp"])
+        XCTAssertEqual(row(harness, .gemini)?.needsAttention, false)
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        await harness.send(.setup(provider: .gemini, action: .setUp))
+        XCTAssertTrue(backend.log.contains("install gemini"))
+        XCTAssertEqual(row(harness, .gemini)?.kind, "ready")
+        XCTAssertEqual(harness.sink.lastState?.settings["providerEnabled.gemini"], .bool(true))
+    }
+
+    func testGeminiSignInOpensItsConsoleLikeTheOthers() async {
+        let clock = TestClock()
+        let backend = StubSetupBackend(installed: [.gemini])
+        let harness = EngineHarness(providers: [provider(.claude, clock), provider(.gemini, clock, status: .needsSignIn)],
+                                    clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+            $0.set(SettingKey.providerEnabled(.gemini), .bool(true))
+        }
+        await harness.start()
+        backend.answerLogins(.gemini, [.loggedOut, .loggedIn])
+        await harness.send(.signIn(provider: .gemini))
+        XCTAssertTrue(backend.log.contains("openSignIn gemini"))
+        XCTAssertTrue(backend.log.contains("checkLogin gemini"))
     }
 
     func testGrokSignInOpensItsConsoleLikeTheOthers() async {
@@ -708,12 +809,38 @@ final class SetupRowsTests: XCTestCase {
         }
     }
 
+    func testGeminiRowsOnWindowsNameAntigravityCLIAndPowerShell() {
+        let on = ProtocolFixtures.settings(.windows, [SettingKey.providerEnabled(.gemini): .bool(true)])
+        let page = URL(string: "https://antigravity.google/download")!
+        func gemini(_ state: SetupState) -> SetupRow {
+            SetupRows.block(SetupInput(rows: [.gemini: state], canInstall: [.claude, .openai, .gemini],
+                                       installPages: [.gemini: page]),
+                            settings: on, platform: .windows, now: now, calendar: utcCalendar).rows[3]
+        }
+        XCTAssertEqual(gemini(.cliMissing).provider, "gemini")
+        XCTAssertEqual(gemini(.cliMissing).statusText,
+                       "Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.")
+        XCTAssertEqual(gemini(.cliMissing).buttons.map(\.id), ["setUp", "dontUse"])
+        XCTAssertNil(gemini(.cliMissing).installPageUrl)
+        XCTAssertEqual(gemini(.notLoggedIn).statusText,
+                       "Not logged in. Sign in opens agy or Gemini CLI in PowerShell so you can sign in with Google.")
+        XCTAssertEqual(gemini(.notLoggedIn).buttons.map(\.label), ["Sign in", "Don't use"])
+        XCTAssertEqual(gemini(.waitingForSignIn).statusText, "Waiting for sign-in in PowerShell and your browser…")
+        XCTAssertEqual(gemini(.installFailed(InstallText.failed)).buttons.map(\.id), ["tryAgain", "openInstallPage", "dontUse"])
+        XCTAssertEqual(gemini(.installFailed(InstallText.failed)).installPageUrl, "https://antigravity.google/download")
+        XCTAssertEqual(gemini(.readError("Open agy to renew its sign-in")).statusText, "Can't read usage: Open agy to renew its sign-in")
+        XCTAssertEqual(gemini(.ready).title, "Gemini — ready")
+        for state: SetupState in [.cliMissing, .notLoggedIn, .waitingForSignIn, .ready, .loginCheckFailed] {
+            XCTAssertFalse(gemini(state).statusText.contains("Terminal"), "\(state)")
+        }
+    }
+
     func testEveryProviderHasARowWhetherItIsOnOrOff() {
         let block = rows([.claude: .ready, .openai: .ready, .xai: .turnedOff])
-        XCTAssertEqual(block.rows.map(\.provider), ["claude", "openai", "xai"])
+        XCTAssertEqual(block.rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
         XCTAssertEqual(block.rows[2].buttons.map(\.id), ["use"])
         let off = ProtocolFixtures.settings(.windows, [SettingKey.providerEnabled(.openai): .bool(false)])
-        XCTAssertEqual(rows([.openai: .turnedOff], settings: off).rows.map(\.provider), ["claude", "openai", "xai"])
+        XCTAssertEqual(rows([.openai: .turnedOff], settings: off).rows.map(\.provider), ["claude", "openai", "xai", "gemini"])
     }
 
     func testAnOffProviderWithoutItsToolOffersSetUpAndNeedsNoAttention() {
@@ -745,9 +872,12 @@ final class SetupCommandDecodingTests: XCTestCase {
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setup","action":"cancel"}"#), .setup(provider: nil, action: .cancel))
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setupInspect"}"#), .setupInspect)
         XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"signIn","provider":"claude"}"#), .signIn(provider: .claude))
+        XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"setup","provider":"gemini","action":"setUp"}"#),
+                       .setup(provider: .gemini, action: .setUp))
+        XCTAssertEqual(MessageCodec.decodeInbound(#"{"type":"signIn","provider":"gemini"}"#), .signIn(provider: .gemini))
         for line in [#"{"type":"setup","action":"setUp"}"#, #"{"type":"setup","provider":"claude"}"#,
                      #"{"type":"setup","provider":"claude","action":"install"}"#,
-                     #"{"type":"setup","provider":"gemini","action":"cancel"}"#,
+                     #"{"type":"setup","provider":"copilot","action":"cancel"}"#,
                      #"{"type":"signIn"}"#, #"{"type":"signIn","provider":"C:\\evil.exe"}"#] {
             XCTAssertNil(MessageCodec.decodeInbound(line), line)
         }

@@ -1,4 +1,4 @@
-# 0027. Explorer starts gas after an install on Windows
+# 0029. Explorer starts gas after an install on Windows
 
 - **Status:** Proposed
 - **Date:** 2026-12-24

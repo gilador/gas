@@ -24,7 +24,9 @@ public struct DemoProvider: UsageProvider {
                                                ("weekly_all", "Weekly", 41, 4 * 86_400 + 5 * 3600)], clock: clock),
             DemoProvider(id: .openai, limits: [("session", "Session (5h)", 91, 47 * 60),
                                                ("weekly_all", "Weekly", 88, 2 * 86_400 + 3 * 3600)], clock: clock),
-            DemoProvider(id: .xai, limits: [("monthly", "Monthly (Grok CLI)", 23, 12 * 86_400)], clock: clock)
+            DemoProvider(id: .xai, limits: [("monthly", "Monthly (Grok CLI)", 23, 12 * 86_400)], clock: clock),
+            DemoProvider(id: .gemini, limits: [("session", "Session (5h)", 18, 3 * 3600 + 20 * 60),
+                                               ("weekly_all", "Weekly", 52, 3 * 86_400 + 2 * 3600)], clock: clock)
         ]
         return providers.filter { platform.providers.contains($0.id) }
     }

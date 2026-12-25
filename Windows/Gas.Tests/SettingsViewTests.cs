@@ -72,7 +72,7 @@ public class SettingsViewTests
         Assert.Equal(new HashSet<string>
         {
             SettingKeys.LaunchAtLogin, SettingKeys.CheckForUpdates, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
-            SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.RenewClaudeToken,
+            SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.ProviderEnabled("gemini"), SettingKeys.RenewClaudeToken,
             SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold, SettingKeys.NotifyNewReset,
             SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency, SettingKeys.HolidayDecoration,
         }, keys);
@@ -95,13 +95,13 @@ public class SettingsViewTests
                 {
                     Checked("Launch at login"), Checked("Check for updates automatically"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
                     Checked("Renew Claude token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
-                    Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"),
+                    Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"), Checked("Gemini"),
                     Checked("Tell me when I get a reset"),
                 },
                 DoubleBarsEnabled: Named<CheckBox>(view, "Double bars").IsEnabled,
                 Sliders: new[] { Named<Slider>(view, "Warning %").Value, Named<Slider>(view, "Critical %").Value, Named<Slider>(view, "Transparency").Value });
         });
-        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false, false], shown.Toggles);
+        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false, false, false], shown.Toggles);
         Assert.False(shown.DoubleBarsEnabled);
         Assert.Equal([40, 90, 0.75], shown.Sliders);
     }
@@ -216,6 +216,7 @@ public class SettingsViewTests
                 ["Show pace forecast"] = Of("Show pace forecast"),
                 ["Claude"] = Of("Claude"),
                 ["xAI (Grok)"] = Of("xAI (Grok)"),
+                ["Gemini"] = Of("Gemini"),
                 ["Renew Claude token automatically"] = Of("Renew Claude token automatically"),
                 ["Set up providers…"] = Of("Set up providers…"),
                 ["Warning %"] = Of("Warning %"),
@@ -248,6 +249,7 @@ public class SettingsViewTests
             ["Show pace forecast"] = 1,
             ["Claude"] = 2,
             ["xAI (Grok)"] = 2,
+            ["Gemini"] = 2,
             ["Renew Claude token automatically"] = 2,
             ["Set up providers…"] = 2,
             ["Warning %"] = 3,

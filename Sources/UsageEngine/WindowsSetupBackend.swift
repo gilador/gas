@@ -49,7 +49,11 @@ public struct WindowsSetupBackend: SetupBackend {
     }
 
     public func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupLoginProcess)? {
-        HiddenChild.start(executable: executable, arguments: tool.loginArguments, environment: nil, captureOutput: false)
+        if tool == .gemini {
+            // agy and Gemini CLI talk to the user while signing in, so they need a visible console, as on the Mac.
+            return await openSignIn(tool, executable: executable).map { _ in ConsoleLogin() }
+        }
+        return HiddenChild.start(executable: executable, arguments: tool.loginArguments, environment: nil, captureOutput: false)
             .map(RunningLogin.init)
     }
 
@@ -59,6 +63,11 @@ public struct WindowsSetupBackend: SetupBackend {
         case .grokSignIn:
             let reader = FileGrokAuthReader(fileURL: FileGrokAuthReader.defaultURL(environment: environment))
             return await Task.detached { CLITool.grokLoginStatus(reader: reader) }.value
+        case .geminiSignIn:
+            let reader = FileGeminiAuthReader(fileURL: FileGeminiAuthReader.defaultURL(environment: environment),
+                                              antigravityFileURL: FileGeminiAuthReader.defaultAntigravityURL(environment: environment),
+                                              keychainRunner: nil)
+            return await Task.detached { CLITool.geminiLoginStatus(reader: reader) }.value
         case .command(let command):
             arguments = command
         }
@@ -82,6 +91,11 @@ public struct WindowsSetupBackend: SetupBackend {
     public static let renewRunner: ClaudeCodeRenewer.Runner = { executable, arguments in
         await HiddenChild.run(executable: executable, arguments: arguments, timeout: 90).exitCode
     }
+}
+
+/// The sign-in console outlives the engine, so there is nothing to end.
+private struct ConsoleLogin: SetupLoginProcess {
+    func terminate() {}
 }
 
 private final class RunningLogin: SetupLoginProcess, @unchecked Sendable {

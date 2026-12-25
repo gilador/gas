@@ -209,7 +209,7 @@
                 <StackPanel Margin="16,12,16,12">
                     <TextBlock Text="gas is free and open source, made for the community 🫶" Style="{StaticResource Gas.RowHelp}" Margin="0"
                                FontFamily="Segoe UI Variable Text, Segoe UI, Segoe UI Emoji" />
-                    <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI or xAI. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
+                    <TextBlock Text="Unofficial. gas is not affiliated with Anthropic, OpenAI, xAI or Google. It reads endpoints that are not documented, so a provider change can stop it until gas is updated."
                                Style="{StaticResource Gas.RowHelp}" Margin="0,6,0,0" />
                     <Button Style="{StaticResource Gas.LinkButton}" Margin="0,10,0,0" Click="OnRepo" AutomationProperties.Name="gilador/gas on GitHub">
                         <StackPanel Orientation="Horizontal">

@@ -25,7 +25,7 @@ public class SetupTests
         Assert.False(setup.Busy);
         Assert.True(setup.NeedsAttention);
         Assert.Equal(1, setup.OpenRequest);
-        Assert.Equal(["claude", "openai", "xai"], setup.Rows.Select(row => row.Provider));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], setup.Rows.Select(row => row.Provider));
 
         var claude = setup.Rows[0];
         Assert.Equal("installFailed", claude.Kind);
@@ -47,6 +47,11 @@ public class SetupTests
         Assert.False(xai.NeedsAttention);
         Assert.Equal(["setUp"], xai.Buttons.Select(button => button.Id));
 
+        var gemini = setup.Rows[3];
+        Assert.Equal("cliMissing", gemini.Kind);
+        Assert.False(gemini.NeedsAttention);
+        Assert.Equal(["setUp"], gemini.Buttons.Select(button => button.Id));
+
         Assert.True(state.FirstRun!.Ready);
         Assert.True(state.FirstRun.OpenSetup);
         Assert.False(state.Settings[SettingKeys.SetupShown].GetBoolean());
@@ -56,7 +61,7 @@ public class SetupTests
     public void GrokSetupRowDecodes()
     {
         var setup = Fixture("state-grok.json").Setup!;
-        Assert.Equal(["claude", "openai", "xai"], setup.Rows.Select(row => row.Provider));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], setup.Rows.Select(row => row.Provider));
         var xai = setup.Rows[2];
         Assert.Equal("cliMissing", xai.Kind);
         Assert.Equal("xAI", xai.Title);
@@ -64,6 +69,25 @@ public class SetupTests
         Assert.Equal(["setUp", "dontUse"], xai.Buttons.Select(button => button.Id));
         Assert.DoesNotContain("Terminal", xai.StatusText);
         Assert.IsType<SetupButtonAction.Send>(SetupButtons.For(xai, "setUp"));
+    }
+
+    [Fact]
+    public void GeminiSetupRowDecodes()
+    {
+        var gemini = Fixture("state-gemini.json").Setup!.Rows.Single(row => row.Provider == "gemini");
+        Assert.Equal("cliMissing", gemini.Kind);
+        Assert.Equal("Gemini", gemini.Title);
+        Assert.Equal("Antigravity CLI is not installed. Set up downloads Google's official installer and opens the sign-in page.", gemini.StatusText);
+        Assert.Equal(["setUp", "dontUse"], gemini.Buttons.Select(button => button.Id));
+        Assert.IsType<SetupButtonAction.Send>(SetupButtons.For(gemini, "setUp"));
+    }
+
+    [Fact]
+    public void AFailedAntigravityInstallOffersGooglesDownloadPage()
+    {
+        var row = new SetupRow { Provider = "gemini", InstallPageUrl = "https://antigravity.google/download" };
+        var page = Assert.IsType<SetupButtonAction.OpenPage>(SetupButtons.For(row, "openInstallPage"));
+        Assert.Equal("https://antigravity.google/download", page.Url);
     }
 
     [Fact]
@@ -85,6 +109,7 @@ public class SetupTests
         var xai = setup.Rows[2];
         Assert.Equal("muted", xai.Tone);
         Assert.Equal(["use"], xai.Buttons.Select(button => button.Id));
+        Assert.Equal("turnedOff", setup.Rows[3].Kind);
     }
 
     [Fact]
@@ -234,6 +259,7 @@ public class SetupTests
     [InlineData("https://github.com/openai/codex")]
     [InlineData("https://github.com/openai/codex/blob/main/README.md")]
     [InlineData("https://x.ai/cli")]
+    [InlineData("https://antigravity.google/download")]
     public void AllowedInstallPages(string url)
     {
         Assert.NotNull(InstallPages.Allowed(url));
@@ -263,6 +289,10 @@ public class SetupTests
     [InlineData("https://github.com/openai/codex-evil")]
     [InlineData("https://github.com/")]
     [InlineData("https://x.ai/other")]
+    [InlineData("https://github.com/google-gemini/gemini-cli")]
+    [InlineData("https://antigravity.google/")]
+    [InlineData("https://antigravity.google/download-evil")]
+    [InlineData("https://antigravity.google.evil.example/download")]
     [InlineData("https://code.claude.com/docs en/setup")]
     [InlineData("https://code.claude.com/\ndocs")]
     [InlineData("https://xn--cde-0na.claude.com/")]

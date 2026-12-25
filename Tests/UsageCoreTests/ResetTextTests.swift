@@ -37,6 +37,7 @@ final class ResetTextTests: XCTestCase {
     func testConfirmation() {
         XCTAssertEqual(ResetText.confirmationTitle(.openai), "Use a Codex reset?")
         XCTAssertEqual(ResetText.confirmationDetail(.openai), "It refills your Codex limits now. This can't be undone.")
+        XCTAssertEqual(ResetText.confirmationTitle(.gemini), "Use a Gemini reset?")
         XCTAssertEqual(ResetText.use, "Use reset")
         XCTAssertEqual(ResetText.checking, "Checking your limits…")
         XCTAssertEqual(ResetText.openPage(.openai), "Open Codex")

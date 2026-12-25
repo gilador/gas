@@ -422,6 +422,18 @@ final class ResetEngineTests: XCTestCase {
         XCTAssertEqual(codex.fetches, 2)
     }
 
+    func testTheRefreshAfterAUseDoesNotWaitForAnotherProvidersRequest() async {
+        let codex = codex(1)
+        let gemini = ScriptedProvider(.gemini) { [self] _ in outcome(nil, .gemini) }
+        let harness = makeHarness([codex, gemini]) { $0.set(SettingKey.providerEnabled(.gemini), .bool(false)) }
+        await harness.start()
+        await harness.advance(50)
+        await harness.send(.setProviderEnabled(provider: .gemini, enabled: true))
+        await harness.advance(20)
+        await harness.send(use(harness))
+        XCTAssertEqual([codex.fetches, gemini.fetches], [2, 1])
+    }
+
     func testTheRefreshAfterAUseWaitsForARateLimit() async {
         let codex = codex(1)
         let harness = makeHarness([codex])
@@ -744,7 +756,7 @@ final class ResetEngineTests: XCTestCase {
         for message in messages {
             XCTAssertEqual(MessageCodec.decodeInbound(MessageCodec.encodeInbound(message)), message)
         }
-        for line in [#"{"type":"useReset","confirmed":true}"#, #"{"type":"useReset","provider":"gemini","confirmed":true}"#,
+        for line in [#"{"type":"useReset","confirmed":true}"#, #"{"type":"useReset","provider":"copilot","confirmed":true}"#,
                      #"{"type":"resetsSeen"}"#] {
             XCTAssertNil(MessageCodec.decodeInbound(line), line)
         }

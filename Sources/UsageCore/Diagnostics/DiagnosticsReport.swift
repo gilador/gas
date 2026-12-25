@@ -136,12 +136,13 @@ public enum DiagnosticsReport {
                 DiagnosticsPath.keepingName(path, home: home, windows: windows, known: known.contains(path))
             }
             if let trace {
-                lines.append(trace.used.map { "\(name) · found at \(display($0))" } ?? "\(name) · not found")
+                lines.append(trace.used.map { "\(tool.displayName(for: $0)) · found at \(display($0))" } ?? "\(name) · not found")
             } else {
                 lines.append("\(name) · not checked yet")
             }
             for step in trace?.steps ?? [] {
-                lines.append("  " + (step.source == "PATH" ? "PATH · " : "") + stepText(step, display: display))
+                let source = step.source == "PATH" ? (step.name.map { "PATH \($0) · " } ?? "PATH · ") : ""
+                lines.append("  " + source + stepText(step, display: display))
             }
             if let install = installs[tool] {
                 let shell = install.shellVersion.map { "PowerShell \($0) " } ?? ""

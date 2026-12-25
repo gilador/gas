@@ -368,10 +368,10 @@ public enum MessageCodec {
         case "setup":
             guard let action = object["action"]?.stringValue.flatMap(SetupAction.init(rawValue:)) else { return nil }
             guard let raw = object["provider"]?.stringValue else { return action == .cancel ? .setup(provider: nil, action: action) : nil }
-            guard let provider = ProviderID(rawValue: raw) else { return nil }
+            guard let provider = offeredProvider(raw) else { return nil }
             return .setup(provider: provider, action: action)
         case "signIn":
-            guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw) else { return nil }
+            guard let provider = offeredProvider(object["provider"]?.stringValue) else { return nil }
             return .signIn(provider: provider)
         case "update":
             guard let action = object["action"]?.stringValue.flatMap(UpdateAction.init(rawValue:)) else { return nil }
@@ -387,7 +387,7 @@ public enum MessageCodec {
             guard let key = object["key"]?.stringValue, let value = object["value"] else { return nil }
             return .setSetting(key: key, value: value)
         case "setProviderEnabled":
-            guard let raw = object["provider"]?.stringValue, let provider = ProviderID(rawValue: raw),
+            guard let provider = offeredProvider(object["provider"]?.stringValue),
                   let enabled = object["enabled"]?.boolValue else { return nil }
             return .setProviderEnabled(provider: provider, enabled: enabled)
         case "networkChanged":
@@ -396,6 +396,10 @@ public enum MessageCodec {
         default:
             return nil
         }
+    }
+
+    private static func offeredProvider(_ raw: String?) -> ProviderID? {
+        raw.flatMap(ProviderID.init(rawValue:)).flatMap { EnginePlatform.current.providers.contains($0) ? $0 : nil }
     }
 
     public static func encodeInbound(_ message: InboundMessage) -> String {

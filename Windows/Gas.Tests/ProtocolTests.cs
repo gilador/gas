@@ -53,7 +53,7 @@ public class ProtocolTests
         Assert.False(state.Loading);
         Assert.Equal("Updated now · Next refresh in 3 mins", state.FooterText);
         Assert.Equal(["claude", "openai"], state.Providers.Select(p => p.Id));
-        Assert.Equal(["claude", "openai", "xai"], state.AvailableProviders.Select(p => p.Id));
+        Assert.Equal(["claude", "openai", "xai", "gemini"], state.AvailableProviders.Select(p => p.Id));
         Assert.False(state.AvailableProviders[2].Enabled);
         Assert.True(state.AvailableProviders[0].CanDisable);
 
@@ -61,7 +61,7 @@ public class ProtocolTests
         Assert.Equal("Claude", claude.Name);
         Assert.Equal("ok", claude.Status.Kind);
         Assert.Equal("normal", claude.Status.Tone);
-        Assert.Equal("2m ago", claude.AgeText);
+        Assert.Equal("now", claude.AgeText);
         Assert.Equal("in 3 mins", claude.NextRefreshText);
         Assert.Equal("weekly_all", claude.HeadlineLimitId);
         Assert.Equal("weekly_scoped#Opus", claude.ScopedLimitId);

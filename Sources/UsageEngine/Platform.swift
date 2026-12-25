@@ -68,37 +68,6 @@ public struct EngineOptions: Equatable, Sendable {
     }
 }
 
-public struct ServiceEndpoints: Equatable, Sendable {
-    public static let production = ServiceEndpoints(claude: URL(string: "https://api.anthropic.com")!,
-                                                    openAI: URL(string: "https://chatgpt.com")!)
-
-    public var claude: URL
-    public var openAI: URL
-
-    #if DEBUG
-    public static let isDebugBuild = true
-    #else
-    public static let isDebugBuild = false
-    #endif
-
-    /// The bearer token goes to these hosts, so a release build never takes them from the environment.
-    public static func resolve(environment: [String: String], isDebug: Bool = isDebugBuild) -> ServiceEndpoints {
-        guard isDebug else { return production }
-        return ServiceEndpoints(claude: developmentOverride(environment["ANTHROPIC_BASE_URL"]) ?? production.claude,
-                                openAI: developmentOverride(environment["CHATGPT_BASE_URL"]) ?? production.openAI)
-    }
-
-    static func developmentOverride(_ value: String?) -> URL? {
-        guard let value, let url = URL(string: value), let scheme = url.scheme?.lowercased(),
-              let host = url.host?.lowercased(), !host.isEmpty, url.user == nil, url.password == nil else { return nil }
-        switch scheme {
-        case "https": return url
-        case "http": return host == "127.0.0.1" || host == "localhost" ? url : nil
-        default: return nil
-        }
-    }
-}
-
 public enum ProviderFactory {
     /// The real providers for this system, in display order, without the ones it does not offer.
     public static func live(environment: [String: String], platform: EnginePlatform = .current,
@@ -126,13 +95,15 @@ public enum ProviderFactory {
     /// Where each provider's sign-in lives, for diagnostics; only whether the file exists is reported.
     public static func credentialFiles(environment: [String: String], platform: EnginePlatform,
                                        home: String = FileManager.default.homeDirectoryForCurrentUser.path) -> [CredentialFileSummary] {
-        let files: [(ProviderID, URL)] = [
-            (.claude, FileClaudeTokenReader.defaultURL(environment: environment)),
-            (.openai, FileCodexAuthReader.defaultURL(environment: environment)),
-            (.xai, FileGrokAuthReader.defaultURL(environment: environment))
+        let files: [(ProviderID, String, URL)] = [
+            (.claude, ProviderID.claude.clientName, FileClaudeTokenReader.defaultURL(environment: environment)),
+            (.openai, ProviderID.openai.clientName, FileCodexAuthReader.defaultURL(environment: environment)),
+            (.xai, ProviderID.xai.clientName, FileGrokAuthReader.defaultURL(environment: environment)),
+            (.gemini, "Antigravity (agy)", FileGeminiAuthReader.defaultAntigravityURL(environment: environment)),
+            (.gemini, "Gemini CLI", FileGeminiAuthReader.defaultURL(environment: environment))
         ].filter { platform.providers.contains($0.0) }
-        return files.map { provider, url in
-            CredentialFileSummary(client: provider.clientName, path: displayPath(url.path, home: home, platform: platform),
+        return files.map { _, client, url in
+            CredentialFileSummary(client: client, path: displayPath(url.path, home: home, platform: platform),
                                   exists: FileManager.default.fileExists(atPath: url.path))
         }
     }

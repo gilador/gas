@@ -130,6 +130,20 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(flow.state, .ready)
     }
 
+    func testTryAgainAfterCancelRestartsSetup() async {
+        let runner = FakeRunner()
+        runner.checks = [.loggedOut, .loggedOut, .loggedOut, .loggedIn]
+        let flow = SetupFlow(tool: .gemini, runner: runner, pollLimit: 10)
+        runner.onSleep = { flow.cancel() }
+        await flow.setUp()
+        XCTAssertEqual(flow.state, .cancelled)
+
+        runner.onSleep = nil
+        await flow.tryAgain()
+        XCTAssertEqual(flow.state, .ready)
+        XCTAssertEqual(runner.loginCalls, 2)
+    }
+
     func testAnOffProviderSaysWhetherItsCLIIsInstalled() async {
         let runner = FakeRunner()
         let flow = SetupFlow(tool: .claude, runner: runner)

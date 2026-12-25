@@ -99,7 +99,7 @@ Settings → Display: "Show pace forecast", on by default. Off hides the text, t
 ### Fast sampling
 
 - A provider is **urgent** when one of its provider-wide limits is in low fuel, or when its session limit has less than 15% left and rose in the last 10 minutes. Weekly limits count only through low fuel, because a weekly limit can stay under 15% for days. Per-model limits never make a provider urgent.
-- xAI is never urgent. Its manual refresh is already held to 4.5 minutes, and fast sampling must not be quicker than a manual refresh.
+- xAI is never urgent. Its billing changes slowly, and the endpoint is undocumented.
 - An urgent provider may be requested every 2 minutes (floor: 110 seconds) instead of every 5. Other providers keep their normal schedule.
 - A rate-limit wait always wins. After a 429, fast sampling is off for that provider for 6 hours.
 - The manual refresh debounce does not change.

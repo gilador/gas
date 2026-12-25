@@ -23,6 +23,13 @@
       "helpText" : "Reads the Grok CLI's sign-in from %USERPROFILE%\\.grok\\auth.json to show your Grok usage.",
       "id" : "xai",
       "name" : "xAI (Grok)"
+    },
+    {
+      "canDisable" : true,
+      "enabled" : false,
+      "helpText" : "Reads the Antigravity (agy) or Gemini CLI sign-in from %USERPROFILE%\\.gemini to show your Gemini usage.",
+      "id" : "gemini",
+      "name" : "Gemini"
     }
   ],
   "footerText" : "Updated now · Next refresh in 5 mins",
@@ -97,6 +104,7 @@
     "panelMinimized" : false,
     "panelTransparency" : 0.05,
     "providerEnabled.claude" : true,
+    "providerEnabled.gemini" : false,
     "providerEnabled.openai" : true,
     "providerEnabled.xai" : false,
     "renewClaudeToken" : true,
@@ -154,6 +162,23 @@
         "provider" : "xai",
         "statusText" : "Not used",
         "title" : "xAI",
+        "tone" : "muted"
+      },
+      {
+        "busy" : false,
+        "buttons" : [
+          {
+            "id" : "use",
+            "label" : "Use",
+            "style" : "primary"
+          }
+        ],
+        "kind" : "turnedOff",
+        "name" : "Gemini",
+        "needsAttention" : false,
+        "provider" : "gemini",
+        "statusText" : "Not used",
+        "title" : "Gemini",
         "tone" : "muted"
       }
     ],
@@ -232,9 +257,19 @@
     ],
     "items" : [
       {
-        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI and xAI.",
+        "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
+        "icon" : "gemini",
+        "title" : "Gemini & Antigravity support"
+      },
+      {
+        "detail" : "gas shows the tools you have installed, and Set up now lists Claude, OpenAI, xAI and Gemini.",
         "icon" : "fixes",
         "title" : "Only the tools you have"
+      },
+      {
+        "detail" : "A click, or the 5-minute timer, now refreshes Claude, OpenAI, xAI and Gemini together.",
+        "icon" : "update",
+        "title" : "Refresh updates everything"
       },
       {
         "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",

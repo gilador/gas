@@ -57,7 +57,8 @@ struct UsageWidgetView: View {
     private func displayLimits(_ snapshot: UsageSnapshot) -> [UsageLimit] {
         let session = snapshot.limits.first { $0.id == "session" }
         let weekly = snapshot.limits.first { $0.id == "weekly_all" }
-        return [session, weekly].compactMap { $0 }
+        let primary = [session, weekly].compactMap { $0 }
+        return primary.isEmpty ? Array(snapshot.limits.prefix(2)) : primary
     }
 
     private func isStale(_ date: Date) -> Bool {
