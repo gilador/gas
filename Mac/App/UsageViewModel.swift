@@ -32,19 +32,7 @@ final class UsageViewModel: ObservableObject {
     var isRefreshing: Bool { inFlight != nil }
 
     init() {
-        let endpoints = ServiceEndpoints.resolve(environment: ProcessInfo.processInfo.environment)
-        let showAccount: @Sendable () -> Bool = {
-            UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey)
-        }
-        self.registry = ProviderRegistry.makeDefault(
-            tokenReader: SecurityCLITokenReader(),
-            codexAuthReader: FileCodexAuthReader(includeAccountEmail: showAccount),
-            grokAuthReader: FileGrokAuthReader(),
-            geminiAuthReader: FileGeminiAuthReader(includeAccountEmail: showAccount),
-            httpClient: URLSessionHTTPClient(),
-            claudeBaseURL: endpoints.claude,
-            openAIBaseURL: endpoints.openAI,
-            claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }))
+        self.registry = Self.makeRegistry()
         let containerURL = StorageLocation.containerURL(appGroupID: Self.appGroupID)
         self.store = SnapshotStore(containerURL: containerURL)
         self.resets = ResetActions(containerURL: containerURL)
@@ -54,7 +42,26 @@ final class UsageViewModel: ObservableObject {
         resets.viewModel = self
         notifications.requestAuthorization()
         start()
-        startNetworkMonitoring()
+        if !DemoMode.isOn { startNetworkMonitoring() }
+    }
+
+    private static func makeRegistry() -> ProviderRegistry {
+        #if DEBUG
+        if DemoMode.isOn { return ProviderRegistry(providers: DemoProvider.all()) }
+        #endif
+        let endpoints = ServiceEndpoints.resolve(environment: ProcessInfo.processInfo.environment)
+        let showAccount: @Sendable () -> Bool = {
+            UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey)
+        }
+        return ProviderRegistry.makeDefault(
+            tokenReader: SecurityCLITokenReader(),
+            codexAuthReader: FileCodexAuthReader(includeAccountEmail: showAccount),
+            grokAuthReader: FileGrokAuthReader(),
+            geminiAuthReader: FileGeminiAuthReader(includeAccountEmail: showAccount),
+            httpClient: URLSessionHTTPClient(),
+            claudeBaseURL: endpoints.claude,
+            openAIBaseURL: endpoints.openAI,
+            claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }))
     }
 
     private func startNetworkMonitoring() {
@@ -205,11 +212,12 @@ final class UsageViewModel: ObservableObject {
     func diagnosticsReport(now: Date = Date()) -> String {
         let info = Bundle.main.infoDictionary
         let version = "\(info?["CFBundleShortVersionString"] as? String ?? "?") (\(info?["CFBundleVersion"] as? String ?? "?"))"
-        let token = Result(catching: { try SecurityCLITokenReader().readClaudeToken() })
+        let token = DemoMode.isOn ? .failure(TokenReaderError.notFound)
+            : Result(catching: { try SecurityCLITokenReader().readClaudeToken() })
         return DiagnosticsReport.render(appVersion: version,
                                         osVersion: ProcessInfo.processInfo.operatingSystemVersionString,
                                         now: now,
-                                        keychainEntries: ClaudeKeychainEntries.list(),
+                                        keychainEntries: DemoMode.isOn ? [] : ClaudeKeychainEntries.list(),
                                         tokenStatus: DiagnosticsReport.tokenStatus(token, now: now),
                                         board: board,
                                         recentLog: UsageLog.recentLines(),

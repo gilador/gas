@@ -45,6 +45,7 @@ final class UpdateModel: ObservableObject {
     }
 
     func start() {
+        guard !DemoMode.isOn else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
             Task { @MainActor in await self?.check(manual: false) }
         }
@@ -56,6 +57,10 @@ final class UpdateModel: ObservableObject {
 
     func check(manual: Bool) async {
         guard manual || Self.autoCheckEnabled, let installed else { return }
+        guard !DemoMode.isOn else {
+            if manual { phase = .upToDate }
+            return
+        }
         switch phase {
         case .checking, .downloading: return
         default: break
@@ -76,6 +81,7 @@ final class UpdateModel: ObservableObject {
     }
 
     func update() async {
+        guard !DemoMode.isOn else { return }
         let release: ReleaseInfo
         switch phase {
         case .available(let candidate), .failed(let candidate, _): release = candidate

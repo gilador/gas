@@ -4,6 +4,13 @@ enum StorageLocation {
     /// Without the App Groups entitlement, reading the group container blocks on a privacy prompt.
     static func containerURL(appGroupID: String) -> URL {
         let fm = FileManager.default
+        #if DEBUG
+        if let folder = DemoMode.run.storage {
+            precondition(!DemoMode.isOn || !isReal(folder, appGroupID: appGroupID), "a demo run needs its own storage folder")
+            try? fm.createDirectory(at: folder, withIntermediateDirectories: true)
+            return folder
+        }
+        #endif
         if CodeSignature.hasAppGroupEntitlement(appGroupID),
            let group = fm.containerURL(forSecurityApplicationGroupIdentifier: appGroupID) {
             return group
@@ -22,4 +29,15 @@ enum StorageLocation {
         try? fm.createDirectory(at: support, withIntermediateDirectories: true)
         return support
     }
+
+    #if DEBUG
+    private static func isReal(_ folder: URL, appGroupID: String) -> Bool {
+        let library = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        // The disk ignores case by default.
+        let path = folder.resolvingSymlinksInPath().path.lowercased() + "/"
+        return ["Application Support/gas", "Group Containers/\(appGroupID)"].contains {
+            path.hasPrefix(library.appendingPathComponent($0).resolvingSymlinksInPath().path.lowercased() + "/")
+        }
+    }
+    #endif
 }

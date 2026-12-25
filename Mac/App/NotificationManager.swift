@@ -17,12 +17,13 @@ final class NotificationManager: NSObject, ObservableObject, UNUserNotificationC
     private let log = Logger(subsystem: "com.gilad.agentusage", category: "notifications")
 
     override init() {
-        center = CodeSignature.isTeamSigned ? UNUserNotificationCenter.current() : nil
+        center = CodeSignature.isTeamSigned && !DemoMode.isOn ? UNUserNotificationCenter.current() : nil
         super.init()
         center?.delegate = self
     }
 
     func requestAuthorization() {
+        guard !DemoMode.isOn else { return }
         guard let center else {
             log.notice("notifications unavailable: build is not team-signed")
             return

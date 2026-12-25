@@ -30,7 +30,7 @@ final class AnalyticsService {
     }
 
     func start() {
-        guard timer == nil else { return }
+        guard timer == nil, !DemoMode.isOn else { return }
         consentChanged()
         Task { await checkNow() }
         timer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { _ in
@@ -64,7 +64,7 @@ final class AnalyticsService {
     }
 
     func checkNow() async {
-        guard !checking else { return }
+        guard !checking, !DemoMode.isOn else { return }
         checking = true
         defer { checking = false }
         consentChanged()

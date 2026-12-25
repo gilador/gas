@@ -31,7 +31,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
     @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @StateObject private var scroller = SettingsScroller()
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = !DemoMode.isOn && SMAppService.mainApp.status == .enabled
     @State private var copiedDiagnostics = false
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
     @ObservedObject private var updates = UpdateModel.shared
@@ -85,6 +85,7 @@ struct PreferencesView: View {
                 }
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
+                        guard !DemoMode.isOn else { return }
                         try? (enabled ? SMAppService.mainApp.register()
                                       : SMAppService.mainApp.unregister())
                     }
@@ -124,6 +125,7 @@ struct PreferencesView: View {
                     .disabled(!claudeEnabled)
                     .help("When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out.")
                 Button("Set up providers…", action: onSetup)
+                    .accessibilityIdentifier("settings.setup")
             }
             section(.notifications) {
                 NotificationPermissionRow(notifications: viewModel.notifications)

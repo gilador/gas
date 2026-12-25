@@ -22,8 +22,11 @@ final class SetupModel: ObservableObject {
         }
     }
 
-    private func makeRunner() -> AppSetupRunner {
-        AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
+    private func makeRunner() -> any SetupRunner {
+        #if DEBUG
+        if DemoMode.isOn { return DemoSetupRunner(viewModel: viewModel) }
+        #endif
+        return AppSetupRunner(viewModel: viewModel, geminiAuthReader: geminiAuthReader)
     }
 
     var needsAttention: Bool {
@@ -43,7 +46,10 @@ final class SetupModel: ObservableObject {
     func followInstalled() async {
         let chosen = ProviderSettings.chosen()
         guard chosen.count < ProviderID.displayOrder.count else { return }
-        let working = ProviderID.displayOrder.filter { ProviderSeed.works(viewModel.board.snapshot(for: $0)?.status) }
+        // Every demo provider counts as installed, so nothing is looked up on this Mac.
+        let working = ProviderID.displayOrder.filter {
+            DemoMode.isOn || ProviderSeed.works(viewModel.board.snapshot(for: $0)?.status)
+        }
         let unknown = ProviderID.displayOrder.filter { chosen[$0] == nil && !working.contains($0) }
         let installed = await ProviderSeed.installed(among: unknown) { provider in
             await CLITool.allCases.first { $0.provider == provider }?.locate() != nil
@@ -115,7 +121,7 @@ final class SetupModel: ObservableObject {
     }
 
     func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
-        guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
+        guard !DemoMode.isOn, let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
         if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
         let runner = makeRunner()
         Task {
