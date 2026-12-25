@@ -254,6 +254,8 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         panel.isMovableByWindowBackground = false
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = false
+        // A launch at login starts the app hidden, and a window that hides with its app never reports as visible there.
+        panel.canHide = false
 
         let pointer = PointerTracker()
         let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,
