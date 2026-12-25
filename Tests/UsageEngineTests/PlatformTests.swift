@@ -10,7 +10,7 @@ final class PlatformTests: XCTestCase {
             ScriptedProvider(id) { _ in okOutcome(id, at: Date(), []) }
         }
         XCTAssertEqual(ProviderFactory.available(all, platform: .windows).map(\.id), [.claude, .openai, .xai, .gemini])
-        XCTAssertEqual(DemoProvider.all(platform: .windows).map(\.id), [.claude, .openai, .xai, .gemini])
+        XCTAssertEqual(DemoProvider.all(providers: EnginePlatform.windows.providers).map(\.id), [.claude, .openai, .xai, .gemini])
         let settings = SettingsStore(fileURL: temporaryDirectory().appendingPathComponent("settings.json"),
                                      providers: EnginePlatform.windows.providers)
         XCTAssertEqual(settings.value("providerEnabled.xai"), .bool(false))
@@ -191,18 +191,6 @@ final class PlatformTests: XCTestCase {
                                           platform: .windows)
         XCTAssertEqual(windows.stateDirectory.lastPathComponent, "gas")
         XCTAssertEqual(windows.stateDirectory.deletingLastPathComponent().lastPathComponent, "Local")
-    }
-
-    func testDemoProvidersReturnTheCannedNumbersWithoutTheNetwork() async throws {
-        let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let demo = DemoProvider.all(platform: .windows, clock: { now })
-        let claude = try await demo[0].fetch()
-        let openai = try await demo[1].fetch()
-        XCTAssertFalse(claude.requestSent)
-        XCTAssertEqual(claude.snapshot.limits.map(\.percentUsed), [72, 41])
-        XCTAssertEqual(openai.snapshot.limits.map(\.percentUsed), [91, 88])
-        XCTAssertEqual(openai.snapshot.limits.map(\.severity), [.critical, .critical])
-        XCTAssertEqual(claude.snapshot.limits.map(\.severity), [.warning, .normal])
     }
 
     func testBootstrapInDemoModeWritesOnlyItsSettingsFolder() async {

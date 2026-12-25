@@ -1,5 +1,4 @@
 import Foundation
-import UsageCore
 
 /// Canned providers for UI work and screenshots (`GAS_DEBUG_DEMO`): no network, no sign-in files.
 public struct DemoProvider: UsageProvider {
@@ -17,9 +16,9 @@ public struct DemoProvider: UsageProvider {
         self.clock = clock
     }
 
-    public static func all(platform: EnginePlatform = .current,
+    public static func all(providers: [ProviderID] = ProviderID.displayOrder,
                            clock: @escaping @Sendable () -> Date = { Date() }) -> [any UsageProvider] {
-        let providers: [DemoProvider] = [
+        let demo: [DemoProvider] = [
             DemoProvider(id: .claude, limits: [("session", "Session (5h)", 72, 2 * 3600 + 10 * 60),
                                                ("weekly_all", "Weekly", 41, 4 * 86_400 + 5 * 3600)], clock: clock),
             DemoProvider(id: .openai, limits: [("session", "Session (5h)", 91, 47 * 60),
@@ -28,7 +27,7 @@ public struct DemoProvider: UsageProvider {
             DemoProvider(id: .gemini, limits: [("session", "Session (5h)", 18, 3 * 3600 + 20 * 60),
                                                ("weekly_all", "Weekly", 52, 3 * 86_400 + 2 * 3600)], clock: clock)
         ]
-        return providers.filter { platform.providers.contains($0.id) }
+        return demo.filter { providers.contains($0.id) }
     }
 
     public func fetch() async throws -> FetchOutcome {

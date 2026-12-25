@@ -23,7 +23,7 @@ public enum EngineBootstrap {
         let settings = SettingsStore(fileURL: settingsURL, providers: platform.providers)
         let backend: any SetupBackend = options.demo ? DemoSetupBackend() : liveSetupBackend(folder: folder, environment: environment)
         let providers = options.demo
-            ? DemoProvider.all(platform: platform)
+            ? DemoProvider.all(providers: platform.providers)
             : ProviderFactory.live(environment: environment, platform: platform,
                                    claudeRenewer: claudeRenewer(backend: backend, settingsURL: settingsURL, platform: platform))
         return Engine(EngineDependencies(
