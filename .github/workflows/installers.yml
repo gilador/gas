@@ -1,35 +1,8 @@
 name: installers
 
 on:
-  workflow_call:
-    inputs:
-      version:
-        description: Version of the calling run's Windows files
-        type: string
-        required: true
-  workflow_dispatch:
-    inputs:
-      from:
-        description: Release to update from, for example v1.0.44, empty for the latest
-        type: string
-        default: ''
-  pull_request:
-    paths:
-      - .github/workflows/installers.yml
-      - Windows/Installer/**
-      - Windows/Gas.InstallTests/**
-      - Windows/Gas.E2E/Desktop.cs
-      - Sources/UsageCore/Update/**
-      - Sources/UsageEngine/Updates.swift
-      - scripts/e2e/**
-      - scripts/windows/make-installer.ps1
-      - scripts/windows/install-tests.ps1
   push:
-    branches: [claude/project-thread-qo7v3t]
-    paths:
-      - .github/workflows/installers.yml
-      - Windows/Gas.InstallTests/**
-      - scripts/windows/install-tests.ps1
+    branches: [spike/installers]
 
 permissions:
   contents: read
@@ -39,9 +12,13 @@ env:
 
 jobs:
   windows:
-    name: installers-windows
+    name: ${{ matrix.case }}
     runs-on: windows-2022
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [I01-old-build, I02-settings, I02-started-by-setup, I03-no-feed, I04-good-download, I05-no-uninstall, all-a, all-b, all-c]
     permissions:
       contents: read
     env:
@@ -86,6 +63,10 @@ jobs:
         with:
           swift-version: swift-${{ env.SWIFT_VERSION }}-release
           swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Mutate the source
+        if: matrix.case != 'I01-old-build'
+        shell: bash
+        run: git checkout -q project.yml && bash spike-mutate.sh ${{ matrix.case }} && bash scripts/set-version.sh "$NEW" 99
       - name: Build
         if: env.BUILD_NEW == '1'
         shell: pwsh
@@ -94,14 +75,18 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force new | Out-Null
           Copy-Item "$env:GAS_BUILD_ROOT\dist\gas-$env:NEW-windows-x64.exe*" new
+      - name: Swap the build
+        if: matrix.case == 'I01-old-build'
+        shell: bash
+        run: bash spike-mutate.sh I01-old-build
       - name: Install, update, break and remove gas
         shell: pwsh
         env:
           GAS_INSTALL_TESTS: "1"
-        run: pwsh -File scripts/windows/install-tests.ps1 -New new -NewVersion $env:NEW -Old old -OldVersion $env:OLD -BuildRoot $env:GAS_BUILD_ROOT
+        run: pwsh -File scripts/windows/install-tests.ps1 -New new -NewVersion $env:NEW -Old old -OldVersion $env:OLD -BuildRoot $env:GAS_BUILD_ROOT -Filter ('${{ startsWith(matrix.case, 'I') && matrix.case || '_' }}'.Split('-')[0])
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: installers-windows
+          name: ${{ matrix.case }}
           path: ${{ env.GAS_BUILD_ROOT }}\install-tests
           retention-days: 7
