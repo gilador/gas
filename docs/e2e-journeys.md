@@ -19,6 +19,14 @@ This is the list of what a person does in gas, each journey with a test that cli
 | J13 | Issue #1: while the critical dialog is open, a refresh still finishes | Mac only: Windows shows a notification and no dialog | `dialog`, `popup.refresh`, `popup.updated` |
 | J14 | Issue #17: a larger menu bar size makes the menu bar item wider | Mac only: Windows sizes tray icons itself | `settings.menuBarFontSize`, `gas.menubar` |
 
+## Adding a journey
+
+1. Add a row with the next number, what the user does and sees, the apps, and the ids it uses. A journey for one app gives the reason, such as `Mac only: <reason>`
+2. Give each new control the same id in both apps and add it to the list below: `accessibilityIdentifier` on the Mac, `AutomationProperties.AutomationId` on Windows
+3. Write `testJ<nn>_…` in `Mac/E2E` and `J<nn>_…` in `Windows/Gas.E2E`. Find controls by id and wait for a condition, never for a fixed time
+4. Break what the journey checks on purpose and see each test fail
+5. Run `scripts/check-e2e-parity.sh`, then `scripts/mac/e2e.sh J<nn>` and `scripts/windows/e2e.ps1 -Filter J<nn>`
+
 ## Control ids
 
 An id is the same string in both apps and never holds account text. `<id>` is the provider id and `<limit>` is the limit id (`session`, `weekly_all` or `monthly`)
