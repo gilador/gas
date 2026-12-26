@@ -96,6 +96,7 @@ struct ProviderStripItem: View {
 
     private var icon: some View {
         ProviderIcon(provider: snapshot.provider, size: 14)
+            .accessibilityIdentifier("panel.provider.\(snapshot.provider.rawValue)")
             .overlay(alignment: .topTrailing) {
                 if let alert {
                     let fuel = alert.lowFuel && !alert.critical

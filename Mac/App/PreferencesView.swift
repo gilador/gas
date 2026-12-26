@@ -31,7 +31,7 @@ struct PreferencesView: View {
     @AppStorage(ProviderSettings.key(.xai)) private var xaiEnabled = ProviderID.xai.isEnabledByDefault
     @AppStorage(ProviderSettings.key(.gemini)) private var geminiEnabled = ProviderID.gemini.isEnabledByDefault
     @StateObject private var scroller = SettingsScroller()
-    @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
+    @State private var launchAtLogin = !DemoMode.isOn && SMAppService.mainApp.status == .enabled
     @State private var copiedDiagnostics = false
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
     @ObservedObject private var updates = UpdateModel.shared
@@ -85,6 +85,7 @@ struct PreferencesView: View {
                 }
                 Toggle("Launch at login", isOn: $launchAtLogin)
                     .onChange(of: launchAtLogin) { _, enabled in
+                        guard !DemoMode.isOn else { return }
                         try? (enabled ? SMAppService.mainApp.register()
                                       : SMAppService.mainApp.unregister())
                     }
@@ -93,6 +94,7 @@ struct PreferencesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Slider(value: $menuBarFontSize, in: MenuBarSize.range, step: 1) { Text("Menu bar size") }
+                            .accessibilityIdentifier("settings.menuBarFontSize")
                         Text("\(Int(MenuBarSize.fontSize(menuBarFontSize))) pt")
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -106,8 +108,11 @@ struct PreferencesView: View {
                 Toggle("Show remaining", isOn: Binding(
                     get: { UsageDisplayMode.current(usageDisplayRaw) == .remaining },
                     set: { usageDisplayRaw = ($0 ? UsageDisplayMode.remaining : .used).rawValue }))
+                    .accessibilityIdentifier("settings.usageDisplay")
                 Toggle("Show time left until reset", isOn: $showResetCountdown)
+                    .accessibilityIdentifier("settings.showResetCountdown")
                 Toggle("Show pace forecast", isOn: $showTimeToEmpty)
+                    .accessibilityIdentifier("settings.showTimeToEmpty")
             }
             section(.providers) {
                 ForEach(ProviderID.displayOrder, id: \.self) { provider in
@@ -119,11 +124,13 @@ struct PreferencesView: View {
                     }
                     .disabled(isOnlyEnabled(provider))
                     .help(providerHelp(for: provider))
+                    .accessibilityIdentifier("settings.provider.\(provider.rawValue)")
                 }
                 Toggle("Renew Claude token automatically", isOn: $renewClaudeToken)
                     .disabled(!claudeEnabled)
                     .help("When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out.")
                 Button("Set up providers…", action: onSetup)
+                    .accessibilityIdentifier("settings.setup")
             }
             section(.notifications) {
                 NotificationPermissionRow(notifications: viewModel.notifications)
@@ -148,12 +155,16 @@ struct PreferencesView: View {
             section(.floatingPanel) {
                 Toggle("Minimized panel", isOn: $panelMinimized)
                     .help("Floating panel: only the icon, the number and the age for each provider, without bars.")
+                    .accessibilityIdentifier("settings.panelMinimized")
                 Toggle("Double bars", isOn: $panelExtended)
                     .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
                     .disabled(panelMinimized)
+                    .accessibilityIdentifier("settings.panelExtended")
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
+                    .accessibilityIdentifier("settings.panelHorizontal")
                 Toggle("Holiday decoration", isOn: $holidayDecoration)
                     .help("A festive hat on the floating panel from December 17 to January 1.")
+                    .accessibilityIdentifier("settings.holidayDecoration")
                 Toggle("Show signed-in username", isOn: $panelShowAccount)
                     .help("Show the signed-in account name under each provider icon on the floating panel.")
                     .onChange(of: panelShowAccount) { _, enabled in
@@ -247,6 +258,7 @@ struct PreferencesView: View {
             content()
         } header: {
             Text(section.title)
+                .accessibilityIdentifier("settings.section.\(section.rawValue)")
                 .background(SettingsSectionMarker(section: section, scroller: scroller))
         }
     }

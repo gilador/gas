@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -18,6 +19,7 @@ public sealed class PanelWindow : Window
     {
         Glass = glass;
         Title = "gas panel";
+        AutomationProperties.SetAutomationId(this, "panel");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = !glass;
