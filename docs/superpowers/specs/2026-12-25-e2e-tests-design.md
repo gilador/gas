@@ -70,9 +70,9 @@ What the harness must do because of this:
 - Place the test panel away from the default corner with launch arguments, so it never sits on the developer's own panel. A value given this way wins over a saved one, so a journey that checks the saved position (J10) writes the start position to the test copy's settings instead
 - A second, unnamed dialog (64 by 56, at the panel's top edge) is in the tree, most likely the holiday decoration. Tests find the panel by id
 
-### Windows spike, 2026-12-26
+### Windows spike, 2026-12-26 and 27
 
-Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. **Windows 11 is still open:** there only the position of the tray icon was read, nothing was clicked.
+Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. On the owner's Windows 11 PC they also passed three times in a row, 14 to 16 seconds a run. The owner's gas kept running, and its settings and startup entry did not change.
 
 | Question | Result |
 | --- | --- |
