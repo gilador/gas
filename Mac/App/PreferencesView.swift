@@ -94,6 +94,7 @@ struct PreferencesView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
                         Slider(value: $menuBarFontSize, in: MenuBarSize.range, step: 1) { Text("Menu bar size") }
+                            .accessibilityIdentifier("settings.menuBarFontSize")
                         Text("\(Int(MenuBarSize.fontSize(menuBarFontSize))) pt")
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -107,8 +108,11 @@ struct PreferencesView: View {
                 Toggle("Show remaining", isOn: Binding(
                     get: { UsageDisplayMode.current(usageDisplayRaw) == .remaining },
                     set: { usageDisplayRaw = ($0 ? UsageDisplayMode.remaining : .used).rawValue }))
+                    .accessibilityIdentifier("settings.usageDisplay")
                 Toggle("Show time left until reset", isOn: $showResetCountdown)
+                    .accessibilityIdentifier("settings.showResetCountdown")
                 Toggle("Show pace forecast", isOn: $showTimeToEmpty)
+                    .accessibilityIdentifier("settings.showTimeToEmpty")
             }
             section(.providers) {
                 ForEach(ProviderID.displayOrder, id: \.self) { provider in
@@ -120,6 +124,7 @@ struct PreferencesView: View {
                     }
                     .disabled(isOnlyEnabled(provider))
                     .help(providerHelp(for: provider))
+                    .accessibilityIdentifier("settings.provider.\(provider.rawValue)")
                 }
                 Toggle("Renew Claude token automatically", isOn: $renewClaudeToken)
                     .disabled(!claudeEnabled)
@@ -150,12 +155,16 @@ struct PreferencesView: View {
             section(.floatingPanel) {
                 Toggle("Minimized panel", isOn: $panelMinimized)
                     .help("Floating panel: only the icon, the number and the age for each provider, without bars.")
+                    .accessibilityIdentifier("settings.panelMinimized")
                 Toggle("Double bars", isOn: $panelExtended)
                     .help("Floating panel: a session bar and a weekly bar side by side for each provider.")
                     .disabled(panelMinimized)
+                    .accessibilityIdentifier("settings.panelExtended")
                 Toggle("Horizontal panel", isOn: $panelHorizontal)
+                    .accessibilityIdentifier("settings.panelHorizontal")
                 Toggle("Holiday decoration", isOn: $holidayDecoration)
                     .help("A festive hat on the floating panel from December 17 to January 1.")
+                    .accessibilityIdentifier("settings.holidayDecoration")
                 Toggle("Show signed-in username", isOn: $panelShowAccount)
                     .help("Show the signed-in account name under each provider icon on the floating panel.")
                     .onChange(of: panelShowAccount) { _, enabled in
@@ -249,6 +258,7 @@ struct PreferencesView: View {
             content()
         } header: {
             Text(section.title)
+                .accessibilityIdentifier("settings.section.\(section.rawValue)")
                 .background(SettingsSectionMarker(section: section, scroller: scroller))
         }
     }

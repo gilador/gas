@@ -23,7 +23,7 @@ final class J02_PopupTests: GasTestCase {
             let value = Ids.limitValue(provider, limit)
             gas.waitUntilShown(value, inside: Ids.popup)
             // A fresh install shows what is left.
-            XCTAssertEqual(Int(gas.text(value).prefix(while: \.isNumber)), 100 - used, value)
+            XCTAssertEqual(gas.percent(provider, limit), 100 - used, value)
 
             let reset = Ids.limitReset(provider, limit)
             gas.waitUntilShown(reset, inside: Ids.popup)

@@ -87,6 +87,9 @@ struct HolidayDecorationView: View {
             if enabled, let theme = clock.theme {
                 decoration(theme)
                     .opacity(1 - 0.9 * panelTransparency)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityIdentifier("panel.holiday")
+                    .accessibilityHidden(!DemoMode.isOn)
             }
         }
         .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .topLeading)

@@ -10,6 +10,7 @@ struct SettingsSidebar: View {
     var body: some View {
         List(SettingsSection.allCases, selection: Binding(get: { scroller.highlighted }, set: { open($0) })) { section in
             Label(section.title, systemImage: section.symbol)
+                .accessibilityIdentifier("settings.sidebar.\(section.rawValue)")
                 .background {
                     if section == scroller.highlighted { SelectedRowClick { open(section) } }
                 }
