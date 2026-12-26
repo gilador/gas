@@ -1,41 +1,5 @@
 [
  {
-  "journey": "J03",
-  "file": "Windows/Gas/Settings/SettingsView.xaml.cs",
-  "find": "_model.SetShowRemaining(ShowRemaining.IsChecked == true);",
-  "replace": "_model.ExpirePending();"
- },
- {
-  "journey": "J03",
-  "file": "Windows/Gas/Settings/SettingsView.xaml",
-  "find": "Tag=\"showResetCountdown\"",
-  "replace": "Tag=\"showTimeToEmpty\""
- },
- {
-  "journey": "J04",
-  "file": "Windows/Gas/Settings/SettingsView.xaml.cs",
-  "find": "_model.SetProviderEnabled(id, box.IsChecked == true);",
-  "replace": "_model.ExpirePending();"
- },
- {
-  "journey": "J04",
-  "file": "Windows/Gas/Settings/SettingsView.xaml.cs",
-  "find": "IsEnabled = provider.CanDisable || !provider.Enabled",
-  "replace": "IsEnabled = true"
- },
- {
-  "journey": "J05",
-  "file": "Windows/Gas/Settings/SettingsView.xaml",
-  "find": "Tag=\"panelHorizontal\"",
-  "replace": "Tag=\"showTimeToEmpty\""
- },
- {
-  "journey": "J05",
-  "file": "Windows/Gas/Panel/PanelPlacement.cs",
-  "find": "var x = Math.Max(areaPx.Left - reach.Left,",
-  "replace": "var x = Math.Max(-9999, "
- },
- {
   "journey": "J06",
   "file": "Windows/Gas/Panel/PanelWindow.cs",
   "find": "if (_drag.Move(NativeMethods.CursorPosition()) is { } origin) MoveTo(Constrain(origin));",
@@ -50,61 +14,13 @@
  {
   "journey": "J07",
   "file": "Windows/Gas/Settings/SectionNavigator.cs",
-  "find": "if (index < 0 || index >= sections.Count) return;",
-  "replace": "if (index < 99) return;"
+  "find": "if (index >= 0) _sidebar.Highlighted = index;",
+  "replace": "_sidebar.Highlighted = 0;"
  },
  {
-  "journey": "J07",
-  "file": "Windows/Gas/Settings/SectionHighlight.cs",
-  "find": "if (clicked is { } chosen && !scrolledByHand)",
-  "replace": "if (clicked is { } chosen && chosen > 99)"
- },
- {
-  "journey": "J08",
-  "file": "Windows/Gas/TrayApp.cs",
-  "find": "if (QuitConfirmation.Ask(ThemePalette.For(SystemTheme.Apps))) Quit();",
-  "replace": "Quit();"
- },
- {
-  "journey": "J08",
-  "file": "Windows/Gas/Popup/QuitConfirmation.cs",
-  "find": "dialog.ShowDialog() == true",
-  "replace": "dialog.ShowDialog() is not null"
- },
- {
-  "journey": "J09",
+  "journey": "J03",
   "file": "Windows/Gas/Popup/PopupModel.cs",
-  "find": "state is { WhatsNew.Unseen: true } && !whatsNewOpen",
-  "replace": "state is not null && !whatsNewOpen"
- },
- {
-  "journey": "J09",
-  "file": "Windows/Gas/WhatsNew/WhatsNewView.xaml.cs",
-  "find": "ShowEarlier(!EarlierOpen)",
-  "replace": "ShowEarlier(false)"
- },
- {
-  "journey": "J10",
-  "file": "Windows/Gas/Popup/PopupModel.cs",
-  "find": "state?.Update.Banner is { } update ? UpdateBannerView.Build(update, theme) : null",
-  "replace": "null"
- },
- {
-  "journey": "J11",
-  "file": "Windows/Gas/Popup/ResetConfirmation.cs",
-  "find": "if (_armed && !_dismissed) Confirmed?.Invoke();",
-  "replace": "if (_armed && !_dismissed) Close();"
- },
- {
-  "journey": "J11",
-  "file": "Windows/Gas/Popup/ResetUse.cs",
-  "find": "prompt.Open();",
-  "replace": "_send(new UseResetCommand(provider, offer));"
- },
- {
-  "journey": "J12",
-  "file": "Windows/Gas/Panel/HolidayDecoration.cs",
-  "find": "_window?.Hide();",
-  "replace": ""
+  "find": "ResetText = limit.ResetText,",
+  "replace": "ResetText = \"same\","
  }
 ]
