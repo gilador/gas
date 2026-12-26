@@ -70,13 +70,13 @@
 - Test: `scripts/tests/test-update-feed.sh` (runs in `ci-scripts`)
 
 **Interfaces:**
-- `scripts/e2e/make-feed-cert.sh [--ca DIR] <out dir>` writes `ca.pem`, `ca.crl`, `server.pem`, `server.key`. Valid 7 days, server names are the four hosts above, extended key usage `serverAuth`, revocation list at `http://127.0.0.1:8080/ca.crl`. It deletes the authority's key before it exits, unless `--ca` names an existing authority to sign with (the one inside the Mac machine). Runs in Git Bash on Windows too
+- `scripts/e2e/make-feed-cert.sh <out dir>` writes `ca.pem`, `ca.crl`, `server.pem`, `server.key`. Valid 7 days, server names are the four hosts above, extended key usage `serverAuth`, revocation list at `http://127.0.0.1:8080/ca.crl`. It deletes the authority's key before it exits. Runs in Git Bash on Windows too
 - `scripts/e2e/update-feed.py --version V --installed OLD --files DIR --cert DIR --log FILE [--port 443] [--crl-port 8080] [--corrupt]`
   - `GET /repos/gilador/gas/releases/latest` on `api.github.com`: JSON with `tag_name: v<V>`, `html_url`, `draft: false`, `prerelease: false`, and one asset per file in `DIR`
   - `GET /gilador/gas/releases/download/v<V>/<name>` on `github.com`: 302 to `https://release-assets.githubusercontent.com/<name>`, which serves the file
   - `--corrupt` changes the last byte of the `.pkg` or `.exe` it serves, never the `.sha256`
   - Every other path is 404. The log has one line per request: `<host> <method> <path> <user agent>`
-  - Exits 2 when `V` is not newer than `OLD`, or when a file for `V` or its `.sha256` is missing
+  - Exits 1 when `V` is not newer than `OLD`, or when a file for `V` or its `.sha256` is missing
 
 - [ ] **Step 1: Failing tests**, on a free port with `curl --cacert ca.pem --resolve`: `test_latest_names_every_file`, `test_a_download_goes_through_one_https_redirect`, `test_corrupt_changes_the_installer_and_not_its_checksum`, `test_other_paths_are_not_found`, `test_every_request_is_logged_with_its_host`, `test_refuses_a_version_that_is_not_newer`, `test_refuses_a_folder_without_the_checksum`, `test_the_authority_key_is_gone`
 - [ ] **Step 2: Run, expect failures.** `scripts/tests/run.sh update-feed`
@@ -91,7 +91,7 @@
 - Test: `scripts/tests/test-install-tests-vm.sh`, `scripts/tests/test-install-tests-guest.sh`, with a stub `scripts/tests/stubs/tart`
 
 **Interfaces:**
-- `scripts/mac/install-tests-vm.sh prepare`: makes `gas-install-base` from the image pinned by digest, creates the authority inside it and trusts it, and grants what Task 1 found is needed. When a person must approve something it opens the window and says what to click
+- `scripts/mac/install-tests-vm.sh prepare`: clones the image to `gas-install-base` when it is not there. The trial showed that a clone trusts its own certificate and allows clicks without a person, so nothing is prepared inside
 - `scripts/mac/install-tests-vm.sh run (--files DIR | --run ID | --build) --version V [--from TAG] [--only I01]`
   - `--files` uses built files, `--run` downloads the artifact `mac-files` of a release run, `--build` builds the branch in a temporary git worktree with `GAS_POSTHOG_KEY=e2e-not-a-key`
   - Downloads the previous release (`--from`, or the latest) on the Mac, before any machine starts

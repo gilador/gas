@@ -1,6 +1,6 @@
 # Installer and update tests for the Mac and Windows apps
 
-Status: proposed, 2026-12-26. Not built
+Status: phases 0 to 3 built, 2026-12-27. Blocking (phase 4) is open
 
 This is phase 3 of the end-to-end tests. It replaces the section "Installers and a real update (phase 3)" of `2026-12-25-e2e-tests-design.md` (on the branch `test/e2e-harness`) and designs the part that was open there: how an old gas finds a test build
 
@@ -91,7 +91,7 @@ A is the plan. If the spike shows that the virtual Mac refuses the certificate, 
 
 `scripts/e2e/update-feed.py` serves the answers gas asks for: the latest-release JSON, the installer and its `.sha256`. Downloads go through one redirect, as on GitHub. It writes every request to a log. `eu.i.posthog.com` also points at it: a request for that host fails the run
 
-On Windows a certificate authority is made for each run, valid for 7 days, and its key is deleted once the server certificate is signed. On the Mac the authority is made once inside the prepared virtual machine and never leaves it, because trusting it may need a person's click. Nothing outside that machine trusts it. The server certificate names a revocation list the feed serves over plain HTTP, so Windows can check it
+A certificate authority is made for each run, valid for 7 days, and its key is deleted once the server certificate is signed. Only the test machine trusts it. The server certificate names a revocation list the feed serves over plain HTTP, so Windows can check it
 
 The previous release is downloaded from the real GitHub **before** the hosts file changes. On Windows the hosts file and the trust are put back at the end, also after a failure. On the Mac the whole virtual machine is deleted
 
@@ -115,7 +115,7 @@ After Update, gas opens the `.pkg` in Apple's Installer, which wants clicks and 
 
 The owner chose this on 2026-12-26: the Mac on their own Mac, Windows on GitHub
 
-**Mac: a virtual machine on the owner's Mac.** `scripts/mac/install-tests-vm.sh` clones a prepared machine for each journey, runs the journey inside it without a window, and deletes the clone. So every journey starts from a truly clean Mac, the owner's gas and settings are not touched, and the mouse and keyboard stay free. The prepared machine is made once, from a ready-made macOS 26 image
+**Mac: a virtual machine on the owner's Mac.** `scripts/mac/install-tests-vm.sh` clones a prepared machine for each journey, runs the journey inside it without a window, and deletes the clone. So every journey starts from a truly clean Mac, the owner's gas and settings are not touched, and the mouse and keyboard stay free. The prepared machine is a ready-made macOS 26 image, downloaded once and never started itself
 
 - **In a release:** the release skill runs it on the Mac files the release run built, before it asks for approval
 - **Before a pull request that changes the Mac installer or the updater:** by hand, on files built from the branch
