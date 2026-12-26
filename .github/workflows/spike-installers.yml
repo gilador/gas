@@ -34,9 +34,11 @@ jobs:
           spike/cert.sh "$(cygpath -u "$RUNNER_TEMP")/cert" ${{ matrix.crl }}
           ls "$(cygpath -u "$RUNNER_TEMP")/cert"
       - name: Trust, hosts and feed
+        timeout-minutes: 7
         shell: pwsh
         run: |
           Import-Certificate -FilePath "$env:RUNNER_TEMP\cert\ca.pem" -CertStoreLocation Cert:\LocalMachine\Root | Out-String
+          "trusted $(Get-Date -Format T)"
           Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object LocalPort -in 80,443,8080 | Format-Table LocalAddress,LocalPort,OwningProcess
           $lines = foreach ($h in 'api.github.com','github.com','release-assets.githubusercontent.com','eu.i.posthog.com') { "127.0.0.1 $h" }
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" ("`r`n" + ($lines -join "`r`n"))
@@ -49,14 +51,21 @@ jobs:
           New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\gas" | Out-Null
           '{"setupShown":true}' | Set-Content "$env:LOCALAPPDATA\gas\settings.json"
           $t = Get-Date
-          $i = Start-Process "$env:RUNNER_TEMP\old\gas-1.0.44-windows-x64.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=$env:RUNNER_TEMP\setup.log" -PassThru -Wait
+          $i = Start-Process "$env:RUNNER_TEMP\old\gas-1.0.44-windows-x64.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/LOG=$env:RUNNER_TEMP\setup.log" -PassThru
+          $null = $i.Handle
+          $done = $i.WaitForExit(90000)
+          "installer finished by itself: $done"
+          if (-not $done) { Get-Content "$env:RUNNER_TEMP\setup.log" -Tail 25 }
           "installer exit $($i.ExitCode) in $([int]((Get-Date) - $t).TotalSeconds) s"
-          Start-Sleep 5
+          Start-Sleep 8
           Get-CimInstance Win32_Process | Where-Object Name -in 'Gas.exe','gas-engine.exe' | ForEach-Object { "$($_.Name) pid $($_.ProcessId) parent $((Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).ProcessName)" }
           (Get-Item "$env:LOCALAPPDATA\Programs\gas\Gas.exe").VersionInfo.FileVersion
           New-Item -ItemType Directory -Force "$env:RUNNER_TEMP\shots" | Out-Null
-          & "$env:RUNNER_TEMP\ui\ui.exe" "$env:RUNNER_TEMP\shots"
-          "clicker exit $LASTEXITCODE"
+          $c = Start-Process "$env:RUNNER_TEMP\ui\ui.exe" -ArgumentList "$env:RUNNER_TEMP\shots" -PassThru -NoNewWindow -RedirectStandardOutput "$env:RUNNER_TEMP\ui.log" -RedirectStandardError "$env:RUNNER_TEMP\ui.err"
+          $null = $c.Handle
+          $done = $c.WaitForExit(200000)
+          Get-Content "$env:RUNNER_TEMP\ui.log", "$env:RUNNER_TEMP\ui.err"
+          "clicker finished: $done, exit $($c.ExitCode)"
           '--- feed log'
           Get-Content "$env:RUNNER_TEMP\feed.log"
           Get-Process | Where-Object Name -like 'gas*' | Format-Table Name,Id
