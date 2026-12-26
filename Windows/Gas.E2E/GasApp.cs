@@ -19,7 +19,12 @@ public sealed class GasApp : IDisposable
     public static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
     public static readonly string[] Providers = ["claude", "openai", "xai", "gemini"];
 
+    // The panel starts at the left edge: clear of the default corner, where the developer's own panel may be, and of gas's centered windows.
+    // No demo number reaches 100, so no notification covers the tray and the popup.
+    private const string StartSettings = """{"desktopPanelOriginX":40,"desktopPanelOriginY":200,"warningThreshold":100,"criticalThreshold":100}""";
+
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan LostClick = TimeSpan.FromSeconds(3);
 
     private readonly UIA3Automation _automation = new();
     private Process? _process;
@@ -32,8 +37,8 @@ public sealed class GasApp : IDisposable
         {
             DeleteState();
             _stateFolder = Directory.CreateTempSubdirectory("gas-e2e-").FullName;
-            // The left edge: clear of the default corner, where the developer's own panel may be, and of gas's centered windows.
-            File.WriteAllText(SettingsFile, """{"desktopPanelOriginX":40,"desktopPanelOriginY":200}""");
+            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
+            File.WriteAllText(SettingsFile, StartSettings);
         }
         var app = Setting("GAS_E2E_APP");
         var start = new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app)! };
@@ -84,12 +89,14 @@ public sealed class GasApp : IDisposable
     public void OpenPopup()
     {
         Rectangle? clicked = null;
+        var sinceClick = Stopwatch.StartNew();
         WaitUntil("the popup opens from the tray icon", () =>
         {
             if (Shown(Ids.Popup)) return true;
             // An icon in the overflow flyout moves once the first click has opened the flyout.
-            if (Desktop.TrayIcon(_process!) is not { } icon || icon == clicked) return false;
+            if (Desktop.TrayIcon(_process!) is not { } icon || (icon == clicked && sinceClick.Elapsed < LostClick)) return false;
             clicked = icon;
+            sinceClick.Restart();
             Mouse.Click(Center(icon));
             return false;
         });
@@ -154,7 +161,7 @@ public sealed class GasApp : IDisposable
         _automation.Dispose();
     }
 
-    private string SettingsFile => Path.Combine(_stateFolder!, "settings.json");
+    private string SettingsFile => Path.Combine(_stateFolder!, "demo", "settings.json");
 
     private string LogFile => Path.Combine(_stateFolder!, "ui.log");
 
