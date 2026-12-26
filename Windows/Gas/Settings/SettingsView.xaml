@@ -102,7 +102,7 @@
                     <StackPanel x:Name="SetupRow">
                         <Border Style="{StaticResource Gas.RowDivider}" />
                         <Grid Style="{StaticResource Row}">
-                            <Button Content="Set up providers…" Style="{StaticResource Gas.Button}" Click="OnSetup" />
+                            <Button AutomationProperties.AutomationId="settings.setup" Content="Set up providers…" Style="{StaticResource Gas.Button}" Click="OnSetup" />
                         </Grid>
                     </StackPanel>
                 </StackPanel>

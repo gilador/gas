@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -17,6 +18,7 @@ public sealed class PopupWindow : Window
     public PopupWindow()
     {
         Title = "gas";
+        AutomationProperties.SetAutomationId(this, "popup");
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = Brushes.Transparent;
