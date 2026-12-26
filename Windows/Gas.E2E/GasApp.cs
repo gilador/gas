@@ -97,7 +97,9 @@ public sealed class GasApp : IDisposable
             if (Desktop.TrayIcon(_process!) is not { } icon || (icon == clicked && sinceClick.Elapsed < LostClick)) return false;
             clicked = icon;
             sinceClick.Restart();
+            Console.Error.WriteLine($"TRACE click {icon}");
             Mouse.Click(Center(icon));
+            Desktop.Trace(_process!);
             return false;
         });
         WaitUntilShown(Ids.Popup);
