@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
@@ -74,6 +75,7 @@ public partial class PopupView : UserControl
         ProviderList.ItemsSource = model.Providers;
         FooterText.Text = model.FooterText ?? "";
         FooterText.Visibility = string.IsNullOrEmpty(model.FooterText) ? Visibility.Collapsed : Visibility.Visible;
+        AutomationProperties.SetItemStatus(FooterText, model.DemoFetchedAt?.UtcDateTime.ToString("O", CultureInfo.InvariantCulture) ?? "");
         RefreshButton.IsEnabled = model.RefreshEnabled;
         RefreshButton.ToolTip = model.RefreshTip;
         SettingsHolder.Visibility = model.SettingsAvailable ? Visibility.Visible : Visibility.Collapsed;

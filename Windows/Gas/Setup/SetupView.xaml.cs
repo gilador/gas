@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
+using Gas.Core;
 using Gas.Popup;
 using Gas.Protocol;
 using Gas.Theme;
@@ -106,8 +107,10 @@ public partial class SetupView : UserControl
         }
         Grid.SetColumn(actions, 2);
         grid.Children.Add(actions);
-        AutomationProperties.SetName(grid, row.Name);
-        return grid;
+        var group = new AutomationGroup { Child = grid };
+        AutomationProperties.SetAutomationId(group, $"setup.row.{row.Provider}");
+        AutomationProperties.SetName(group, row.Name);
+        return group;
     }
 
     private FrameworkElement TitleLine(SetupRow row)

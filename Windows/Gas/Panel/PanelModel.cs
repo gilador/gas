@@ -56,6 +56,7 @@ public sealed record PanelBar
 public sealed record PanelItem
 {
     public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
     public ImageSource? IconMask { get; init; }
     public string? IconGlyph { get; init; }
     public Brush IconBrush { get; init; } = Brushes.Transparent;
@@ -115,6 +116,7 @@ public sealed record PanelItem
         return new PanelItem
         {
             Id = provider.Id,
+            Name = provider.Name,
             IconMask = ProviderIcons.Mask(provider.Id),
             IconGlyph = ProviderIcons.Mask(provider.Id) is null ? ProviderIcons.Glyph(provider.Id, provider.Name) : null,
             IconBrush = provider.Id == "claude" ? theme.ClaudeTint : theme.PanelText,

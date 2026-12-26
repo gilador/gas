@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Documents;
@@ -6,6 +7,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
+using Gas.Core;
 using Gas.Theme;
 
 namespace Gas.Panel;
@@ -344,7 +346,10 @@ public sealed class PanelView : UserControl
             cell.ToolTip = item.HelpText;
             ToolTipService.SetInitialShowDelay(cell, 500);
         }
-        return cell;
+        var group = new AutomationGroup { Child = cell };
+        AutomationProperties.SetAutomationId(group, $"panel.provider.{item.Id}");
+        AutomationProperties.SetName(group, item.Name);
+        return group;
     }
 
     private FrameworkElement Icon(PanelItem item)
