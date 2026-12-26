@@ -23,10 +23,8 @@ internal static class Desktop
             GetWindowThreadProcessId(window, out var owner);
             if (owner != process.Id || !ClassName(window).StartsWith("WindowsForms", StringComparison.Ordinal)) return true;
             var icon = new IconId { Size = (uint)Marshal.SizeOf<IconId>(), Window = window, Id = 1 };
-            var result = Shell_NotifyIconGetRect(ref icon, out var rect);
-            var line = $"TRACE rect hr=0x{result:X} {rect.ToRectangle()} {ClassName(window)}";
-            if (line != _lastRect) Console.Error.WriteLine(_lastRect = line);
-            if (result < 0) return true;
+            // S_FALSE is a success too: the icon is hidden, and the rectangle is the arrow's.
+            if (Shell_NotifyIconGetRect(ref icon, out var rect) < 0) return true;
             found = rect.ToRectangle();
             return false;
         }, 0);
@@ -44,39 +42,6 @@ internal static class Desktop
         }, 0);
         return !bounds.IsEmpty && fits;
     }
-
-    private static string _lastRect = "";
-
-    public static void Trace(Process process)
-    {
-        var watch = Stopwatch.StartNew();
-        var last = "";
-        while (watch.ElapsedMilliseconds < 1500)
-        {
-            var windows = "";
-            EnumWindows((window, _) =>
-            {
-                GetWindowThreadProcessId(window, out var owner);
-                var title = new StringBuilder(64);
-                GetWindowText(window, title, 64);
-                if (IsWindowVisible(window) && (owner == process.Id || ClassName(window).Contains("Overflow"))) windows += $"[{ClassName(window).Split(';')[0]} '{title}']";
-                return true;
-            }, 0);
-            var line = $"icon={TrayIcon(process)} foreground={ClassName(GetForegroundWindow()).Split(';')[0]} visible={windows}";
-            if (line != last) Console.Error.WriteLine($"TRACE {watch.ElapsedMilliseconds} {line}");
-            last = line;
-            Thread.Sleep(10);
-        }
-    }
-
-    [DllImport("user32.dll")]
-    private static extern nint GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern bool IsWindowVisible(nint window);
-
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    private static extern int GetWindowText(nint window, StringBuilder name, int length);
 
     private static string ClassName(nint window)
     {
