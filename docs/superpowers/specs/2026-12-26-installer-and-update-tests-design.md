@@ -47,7 +47,19 @@ Every installed gas updates itself from the newest release. If an installer or t
 | Apple tightened `security add-trusted-cert`: from a script it can fail without a person's approval | [Apple forum](https://developer.apple.com/forums/thread/671582) |
 | Windows' own TLS checks whether a certificate was revoked, and can refuse one that gives no place to check | [curl manual](https://man.archlinux.org/man/CURLOPT_SSL_OPTIONS.3.en) |
 
-Not known yet, and answered by the spike: whether a virtual Mac and a GitHub Windows runner let the test trust its own certificate and click in gas
+### Trial on GitHub's Windows machine, 2026-12-26
+
+[Run 51991731768](https://github.com/gilador/gas/actions/runs/51991731768), `windows-2022`, public gas 1.0.44, unchanged. The machine started in 2 seconds and the whole job took about 2 minutes
+
+| Question | Result |
+| --- | --- |
+| Does gas accept the test certificate? | Yes, when the certificate names a revocation list that the feed serves. Without one gas never reached the feed |
+| Does the old gas find the made-up release? | Yes: `GET /repos/gilador/gas/releases/latest` with the user agent `gas/1.0.44`, and both downloads through the redirect |
+| Can a test click there? | Yes. The desktop is a real one. The tray icon was clicked in the taskbar in one job and in the overflow in the other, and Update was found by its text and clicked |
+| Is a bad download refused? | Yes: "Update failed: the checksum does not match", the updates folder was empty and the old gas kept running |
+| How long does the silent install take? | 12 to 16 seconds. A test must wait for the installer itself, not for its child processes: gas is one of them on this machine and never ends |
+
+Not known yet: whether a virtual Mac lets the test trust its own certificate and click in gas
 
 ## Approaches for the test feed
 

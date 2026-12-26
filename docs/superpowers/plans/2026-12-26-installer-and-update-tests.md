@@ -53,8 +53,8 @@
 
 **On GitHub's Windows machine**
 
-- [ ] **Step 6: Certificate and gas.** `Import-Certificate` into `Cert:\LocalMachine\Root`, check that port 443 is free, then the same as Step 4 with the public 1.0.44 installer run with `/VERYSILENT`. Try with and without the revocation list in the certificate, and record which one works
-- [ ] **Step 7: Tray click.** Click the tray icon with FlaUI and read the popup's Update button
+- [x] **Step 6: Certificate and gas.** `Import-Certificate` into `Cert:\LocalMachine\Root`, check that port 443 is free, then the same as Step 4 with the public 1.0.44 installer run with `/VERYSILENT`. Try with and without the revocation list in the certificate, and record which one works
+- [x] **Step 7: Tray click.** Click the tray icon with FlaUI and read the popup's Update button
 - [ ] **Step 8:** Write the results into the spec's "What was checked" table and delete the branch. Keep `gas-install-base` only if the owner goes on with phase 1
 
 **Gate:** the owner sees the results. If Step 3 or 4 fails, the Mac half of Task 5 uses approach C of the spec. If Step 5 fails every way, stop: I03 and I04 need another design on the Mac
@@ -121,7 +121,7 @@
 **Interfaces:**
 - Not in `Gas.sln`. It links the tray-click file of `Windows/Gas.E2E` instead of copying it, and uses the same FlaUI version. No parallel tests
 - `scripts/windows/install-tests.ps1 -New DIR -NewVersion V -Old DIR -OldVersion V [-Filter I01]`: the same two checks before it starts, sets up the certificate and the hosts file, runs `dotnet test`, and puts both back in a `finally`. Screenshots, the feed's log and the installers' `/LOG` files go to `<BuildRoot>\install-tests`
-- `InstalledGas`: `Install(string setupExe)` (runs with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>`, the arguments gas itself uses plus the log), `Uninstall()`, `Processes()`, `Version()` from `Gas.exe`, `SeedSettings()`, `CheckSettings()`, `OpenPopup()`, `ParentOf(Process)`
+- `InstalledGas`: `Install(string setupExe)` (runs with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>`, the arguments gas itself uses plus the log; waits for the installer process only, 120 s, never for its children), `Uninstall()`, `Processes()`, `Version()` from `Gas.exe`, `SeedSettings()`, `CheckSettings()`, `OpenPopup()` (the icon can be in the taskbar or in the overflow), `ParentOf(Process)`
 - `Feed`: `Start(bool corrupt = false)`, `Requests()`, `Dispose()`
 - The real installer is used, not `-TestBuild`
 - `SeedSettings` writes the same keys and values as on the Mac, except the analytics one, to `%LOCALAPPDATA%\gas\settings.json` while gas is not running
