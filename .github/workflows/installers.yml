@@ -1,0 +1,107 @@
+name: installers
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: Version of the calling run's Windows files
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      from:
+        description: Release to update from, for example v1.0.44, empty for the latest
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - .github/workflows/installers.yml
+      - Windows/Installer/**
+      - Windows/Gas.InstallTests/**
+      - Windows/Gas.E2E/Desktop.cs
+      - Sources/UsageCore/Update/**
+      - Sources/UsageEngine/Updates.swift
+      - scripts/e2e/**
+      - scripts/windows/make-installer.ps1
+      - scripts/windows/install-tests.ps1
+  push:
+    branches: [claude/project-thread-qo7v3t]
+    paths:
+      - .github/workflows/installers.yml
+      - Windows/Gas.InstallTests/**
+      - scripts/windows/install-tests.ps1
+
+permissions:
+  contents: read
+
+env:
+  SWIFT_VERSION: "6.4.4"
+
+jobs:
+  windows:
+    name: installers-windows
+    runs-on: windows-2022
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      NEW: ${{ inputs.version }}
+      FROM: ${{ inputs.from }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set build root
+        shell: pwsh
+        run: '"GAS_BUILD_ROOT=$env:USERPROFILE\gas-build" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8'
+      - name: Download the previous release
+        shell: bash
+        run: |
+          [ -n "$FROM" ] || FROM="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
+          if ! [[ "$FROM" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "the release must look like v1.2.3" >&2
+            exit 1
+          fi
+          OLD="${FROM#v}"
+          gh release download "$FROM" --repo "$GITHUB_REPOSITORY" -p "gas-$OLD-windows-x64.exe*" -D old
+          echo "OLD=$OLD" >> "$GITHUB_ENV"
+          if [ -z "$NEW" ]; then
+            echo "NEW=${OLD%.*}.$((${OLD##*.} + 1))" >> "$GITHUB_ENV"
+            echo "BUILD_NEW=1" >> "$GITHUB_ENV"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.BUILD_NEW != '1'
+        with:
+          name: windows-files
+          path: new
+      - name: Set the version
+        if: env.BUILD_NEW == '1'
+        shell: bash
+        run: |
+          build="$(sed -n 's/.*CURRENT_PROJECT_VERSION: "\(.*\)"/\1/p' project.yml | head -1)"
+          bash scripts/set-version.sh "$NEW" "$((build + 1))"
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        if: env.BUILD_NEW == '1'
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Build
+        if: env.BUILD_NEW == '1'
+        shell: pwsh
+        run: |
+          pwsh -File scripts/windows/build.ps1 -BuildRoot $env:GAS_BUILD_ROOT -SkipTests
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force new | Out-Null
+          Copy-Item "$env:GAS_BUILD_ROOT\dist\gas-$env:NEW-windows-x64.exe*" new
+      - name: Install, update, break and remove gas
+        shell: pwsh
+        env:
+          GAS_INSTALL_TESTS: "1"
+        run: pwsh -File scripts/windows/install-tests.ps1 -New new -NewVersion $env:NEW -Old old -OldVersion $env:OLD -BuildRoot $env:GAS_BUILD_ROOT
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: installers-windows
+          path: ${{ env.GAS_BUILD_ROOT }}\install-tests
+          retention-days: 7
