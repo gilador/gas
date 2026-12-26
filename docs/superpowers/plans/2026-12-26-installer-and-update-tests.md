@@ -120,7 +120,7 @@
 - Create: `scripts/windows/install-tests.ps1`
 
 **Interfaces:**
-- Not in `Gas.sln`. It links the tray-click file of `Windows/Gas.E2E` instead of copying it, and uses the same FlaUI version. No parallel tests
+- Not in `Gas.sln`. It links `Windows/Gas.E2E/Desktop.cs` (`TrayIcon`, the icon's position; on `claude/project-thread-6818k0` until it is merged) instead of copying it, with its own short click loop: `Shell_NotifyIconGetRect` returns 1 with the arrow's position for a hidden icon, so only a negative result is a failure and a second click follows, and uses the same FlaUI version. No parallel tests
 - `scripts/windows/install-tests.ps1 -New DIR -NewVersion V -Old DIR -OldVersion V [-Filter I01]`: the same two checks before it starts, sets up the certificate and the hosts file, runs `dotnet test`, and puts both back in a `finally`. Screenshots, the feed's log and the installers' `/LOG` files go to `<BuildRoot>\install-tests`
 - `InstalledGas`: `Install(string setupExe)` (runs with `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /LOG=<file>`, the arguments gas itself uses plus the log; waits for the installer process only, 120 s, never for its children), `Uninstall()`, `Processes()`, `Version()` from `Gas.exe`, `SeedSettings()`, `CheckSettings()`, `OpenPopup()` (the icon can be in the taskbar or in the overflow), `ParentOf(Process)`
 - `Feed`: `Start(bool corrupt = false)`, `Requests()`, `Dispose()`
