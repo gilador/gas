@@ -70,6 +70,25 @@ What the harness must do because of this:
 - Place the test panel away from the default corner with launch arguments, so it never sits on the developer's own panel. A value given this way wins over a saved one, so a journey that checks the saved position (J10) writes the start position to the test copy's settings instead
 - A second, unnamed dialog (64 by 56, at the panel's top edge) is in the tree, most likely the holiday decoration. Tests find the panel by id
 
+### Windows spike, 2026-12-26
+
+Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. **Windows 11 is still open:** there only the position of the tray icon was read, nothing was clicked.
+
+| Question | Result |
+| --- | --- |
+| Can a test click the tray icon? | Yes, with a real click. `Shell_NotifyIconGetRect` gives its position without reading Explorer's tree |
+| What if the icon is behind the arrow? | The call returns `S_FALSE` and the arrow's position. A first click opens the flyout, then the icon has its own position for the second click. Both places happened on the runner |
+| Can a test see the popup and the panel? | Yes, both are top-level windows of the process, found by id. WPF layout panels are not in the tree, so groups that need an id are wrapped in `AutomationGroup` |
+| What does a demo launch show at 91%? | Two Windows notifications, Claude at 72% and OpenAI at 91%, and no dialog |
+| Can a test drag the panel? | Not tried. It belongs to phase 2 |
+
+What the harness must do because of this:
+
+- Treat only negative results of `Shell_NotifyIconGetRect` as a failure
+- Set both alert limits to 100 in the start settings, so no notification covers the tray and the popup
+- Write the start settings to `demo\settings.json` in the state folder: the demo engine does not read the file above it
+- Click the tray icon again after 3 seconds if nothing opened
+
 ## Design
 
 ### The journey list
