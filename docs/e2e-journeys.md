@@ -16,7 +16,7 @@ This is the list of what a person does in gas, each journey with a test that cli
 | J10 | The update banner shows each phase: available, downloading and failed | Both | `popup.update` |
 | J11 | A reset shows its count, Use reset asks first, Cancel changes nothing, and the count drops after a yes | Both | `popup.provider.<id>.resets`, `popup.provider.<id>.useReset`, `dialog`, `dialog.primary`, `dialog.secondary` |
 | J12 | The holiday decoration shows on a forced date and goes away with its setting | Both | `panel.holiday`, `settings.holidayDecoration` |
-| J13 | Issue #1: while the critical dialog is open, a refresh still finishes | Both | `dialog`, `popup.refresh`, `popup.updated` |
+| J13 | Issue #1: while the critical dialog is open, a refresh still finishes | Mac only: Windows shows a notification and no dialog | `dialog`, `popup.refresh`, `popup.updated` |
 | J14 | Issue #17: a larger menu bar size makes the menu bar item wider | Mac only: Windows sizes tray icons itself | `settings.menuBarFontSize`, `gas.menubar` |
 
 ## Control ids
@@ -34,7 +34,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `popup.setup`: the Setup button of a provider that needs setup
 - `popup.quit`: the Quit button
 - `popup.whatsnew`: the What's new button, there while something is unseen
-- `popup.update`: the message of the update banner. In a demo run its value is the phase: `available`, `downloading` or `failed`
+- `popup.update`: the message of the update banner. In a demo run its value is the phase: `available`, `downloading`, `failed`, or `installing`, Windows only
 - `popup.provider.<id>.resets`: the reset badge. In a demo run its value is the count
 - `popup.provider.<id>.useReset`: the Use reset button
 - `panel`: the floating panel
@@ -42,7 +42,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `panel.holiday`: the holiday decoration, there only while it is drawn
 - `settings`: the Settings window
 - `settings.setup`: the button in Settings that opens Setup
-- `settings.sidebar.<section>`, `settings.section.<section>`: a sidebar item and the header of its section. `<section>` is `general`, `display`, `providers`, `notifications`, `floatingPanel`, `privacy` or `about`
+- `settings.sidebar.<section>`, `settings.section.<section>`: a sidebar item and the header of its section. `<section>` is `general`, `display`, `providers`, `notifications`, `floatingPanel`, `about`, or `privacy`, Mac only
 - `settings.<setting>`: a control, named after the setting it changes: `usageDisplay`, `showResetCountdown`, `showTimeToEmpty`, `panelMinimized`, `panelExtended`, `panelHorizontal`, `holidayDecoration`, and `menuBarFontSize`, Mac only
 - `settings.provider.<id>`: the switch of a provider
 - `dialog`: the dialog card

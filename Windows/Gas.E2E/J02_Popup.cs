@@ -25,7 +25,7 @@ public class J02_Popup : GasTestCase
             var value = Ids.LimitValue(provider, limit);
             gas.WaitUntilShown(value, Ids.Popup);
             // A fresh install shows what is left.
-            Assert.Equal((100 - used).ToString(), string.Concat(gas.Text(value).TakeWhile(char.IsAsciiDigit)));
+            Assert.Equal(100 - used, gas.Percent(provider, limit));
 
             var reset = Ids.LimitReset(provider, limit);
             gas.WaitUntilShown(reset, Ids.Popup);
