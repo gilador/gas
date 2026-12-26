@@ -17,7 +17,7 @@ enum WhatsNew {
     static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
             WhatsNewItem(symbol: "person.crop.circle.badge.checkmark", title: "Sign in again from gas",
-                         detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need."),
+                         detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
         ],
         history: [
             .init(version: "1.0.45", items: [

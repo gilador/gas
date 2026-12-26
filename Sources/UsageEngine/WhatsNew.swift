@@ -40,7 +40,7 @@ public enum WhatsNewNotes {
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
             WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error."),
-            WhatsNewItem(icon: "login", title: "Sign in again from gas", detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need.")
+            WhatsNewItem(icon: "login", title: "Sign in again from gas", detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after.")
         ],
         history: [
             .init(version: "1.0.45", items: [
