@@ -73,6 +73,11 @@ struct SetupView: View {
             Button("Set up") { model.setUp(provider) }
         case .notLoggedIn, .loginTimedOut:
             Button("Sign in") { model.setUp(provider) }
+        case .signInNeeded:
+            VStack(alignment: .trailing, spacing: 6) {
+                Button("Sign in") { model.signInAgain(provider) }
+                Button("Try again") { model.tryAgain(provider) }
+            }
         case .readError, .installFailed, .binaryNotFound, .loginCheckFailed, .cancelled:
             Button("Try again") { model.tryAgain(provider) }
         case .turnedOff:
@@ -108,7 +113,7 @@ struct SetupView: View {
             return "Not logged in. Sign in opens the sign-in page in your browser."
         case .rateLimited(let until):
             return "Server busy — next try at \(until.formatted(date: .omitted, time: .shortened))"
-        case .readError(let reason): return "Can't read usage: \(reason)"
+        case .readError(let reason), .signInNeeded(let reason): return "Can't read usage: \(reason)"
         case .turnedOff: return "Not used"
         case .installing: return "Installing…"
         case .waitingForSignIn:

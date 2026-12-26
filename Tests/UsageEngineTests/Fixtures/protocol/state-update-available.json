@@ -252,6 +252,11 @@
         "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
         "icon" : "fixes",
         "title" : "Codex is found right away"
+      },
+      {
+        "detail" : "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need.",
+        "icon" : "login",
+        "title" : "Sign in again from gas"
       }
     ],
     "revision" : 8,

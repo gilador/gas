@@ -738,6 +738,8 @@ public actor Engine {
             await inspect(followInstalled(center: center), center: center)
         case .inspect(let providers):
             await inspect(providers, center: center)
+        case .setUp(let provider) where setupBoard.rows[provider]?.needsFreshSignIn == true:
+            await signIn(provider, center: center)
         case .setUp(let provider):
             await center.setUp(provider)
             await setupEnded(provider, center: center)
@@ -754,14 +756,18 @@ public actor Engine {
         case .cancel(let provider):
             await center.cancel(provider)
         case .signIn(let provider):
-            let result = await center.signIn(provider, refresh: refreshCallback())
-            if result.opened {
-                _ = await result.watch?.value
-            } else {
-                openSetupRequest += 1
-                emitState()
-                await inspect(settings.providers, center: center)
-            }
+            await signIn(provider, center: center)
+        }
+    }
+
+    private func signIn(_ provider: ProviderID, center: SetupCenter) async {
+        let result = await center.signIn(provider, refresh: refreshCallback())
+        if result.opened {
+            if await result.watch?.value == .signedIn { await inspect([provider], center: center) }
+        } else {
+            openSetupRequest += 1
+            emitState()
+            await inspect(settings.providers, center: center)
         }
     }
 

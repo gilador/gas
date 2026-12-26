@@ -105,12 +105,12 @@ final class ClaudeUsageProviderTests: XCTestCase {
         XCTAssertTrue(spy.calls.isEmpty)
     }
 
-    func testUnavailableRenewalAsksToOpenClaudeCode() async throws {
+    func testUnavailableRenewalAsksToSignIn() async throws {
         let spy = SpyHTTPClient()
         let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired)]),
                                          httpClient: spy, baseURL: base, renewer: StubRenewer(result: .unavailable))
         let snap = try await claude.fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — open Claude Code"))
+        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
         XCTAssertTrue(spy.calls.isEmpty)
     }
 
@@ -119,7 +119,7 @@ final class ClaudeUsageProviderTests: XCTestCase {
         let claude = ClaudeUsageProvider(tokenReader: SequenceTokenReader([.success(expired)]),
                                          httpClient: spy, baseURL: base, renewer: StubRenewer(result: .renewed))
         let snap = try await claude.fetch().snapshot
-        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — open Claude Code"))
+        XCTAssertEqual(snap.status, .stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
         XCTAssertTrue(spy.calls.isEmpty)
     }
 

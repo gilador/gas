@@ -114,6 +114,10 @@ final class SetupModel: ObservableObject {
         tasks.removeAll()
     }
 
+    func signInAgain(_ provider: ProviderID) {
+        signIn(provider, orSetUp: { [weak self] in Task { await self?.inspect([provider]) } })
+    }
+
     func signIn(_ provider: ProviderID, orSetUp setUp: @escaping () -> Void) {
         guard let tool = CLITool.allCases.first(where: { $0.provider == provider }) else { return }
         if provider == .gemini { geminiAuthReader.resetKeychainDenial() }
@@ -135,7 +139,8 @@ final class SetupModel: ObservableObject {
                           check: { await runner.checkLogin(tool, executable: executable) },
                           onSignedIn: {
                 try? FileManager.default.removeItem(at: marker)
-                _ = await runner.refresh(provider)
+                let status = await runner.refresh(provider)
+                await self.flows[provider]?.inspect(enabled: ProviderSettings.isEnabled(provider), fetchStatus: status)
             })
         }
     }

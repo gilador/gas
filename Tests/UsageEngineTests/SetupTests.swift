@@ -614,6 +614,29 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.providers.first?.status.kind, .ok)
     }
 
+    func testTheSetupRowSignsInAgainWhileTheCLIStillReportsTheOldAccount() async {
+        let clock = TestClock()
+        let status = StatusBox(.stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
+        let claude = ScriptedProvider(.claude, manualMinimumInterval: 0) { _ in
+            FetchOutcome(snapshot: UsageSnapshot(provider: .claude, fetchedAt: clock.now, limits: [], status: status.value),
+                         requestSent: true)
+        }
+        let backend = StubSetupBackend(installed: [.claude, .codex])
+        let harness = EngineHarness(providers: [claude, provider(.openai, clock)], clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+        }
+        await harness.start()
+        await harness.send(.setupInspect)
+        XCTAssertEqual(row(harness, .claude)?.kind, "signInNeeded")
+        XCTAssertEqual(row(harness, .claude)?.buttons.map(\.label), ["Sign in", "Try again", "Don't use"])
+        backend.answerLogins(.claude, [.loggedIn, .loggedOut, .loggedIn, .loggedIn])
+        status.value = .ok
+        await harness.send(.setup(provider: .claude, action: .setUp))
+        XCTAssertTrue(backend.log.contains("openSignIn claude"))
+        XCTAssertFalse(backend.log.contains("startLogin claude"))
+        XCTAssertEqual(row(harness, .claude)?.kind, "ready")
+    }
+
     func testGrokCanBeSetUpWhileItIsOff() async {
         let clock = TestClock()
         let backend = StubSetupBackend(installable: [.claude, .codex, .grok], installs: [.claude, .codex, .grok])
@@ -757,6 +780,9 @@ final class SetupRowsTests: XCTestCase {
             (.readError("Network unavailable — retrying"), "Can't read usage: Network unavailable — retrying", ["tryAgain", "dontUse"]),
             (.readError("LEAKSERVERTEXT"), "Can't read usage: Couldn't read usage data", ["tryAgain", "dontUse"]),
             (.readError("Keychain access denied"), "Can't read usage: Sign-in file access denied", ["tryAgain", "dontUse"]),
+            (.signInNeeded("Couldn't renew — sign in to Claude Code"), "Can't read usage: Couldn't renew — sign in to Claude Code",
+             ["setUp", "tryAgain", "dontUse"]),
+            (.signInNeeded("LEAKSERVERTEXT"), "Can't read usage: Couldn't read usage data", ["setUp", "tryAgain", "dontUse"]),
             (.turnedOff, "Not used", ["use"]),
             (.installing, "Installing…", []),
             (.waitingForSignIn, "Waiting for sign-in in your browser…", []),

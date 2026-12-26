@@ -213,9 +213,18 @@ final class SetupStateTests: XCTestCase {
         XCTAssertNil(bad)
     }
 
+    func testAProblemThatASignInFixesIsNotAPlainReadError() {
+        func resolve(_ status: FetchStatus) -> SetupState {
+            .resolve(installed: true, loggedIn: true, enabled: true, fetchStatus: status)
+        }
+        XCTAssertEqual(resolve(.stale(reason: "Expired", fix: .signIn)), .signInNeeded("Expired"))
+        XCTAssertEqual(resolve(.stale(reason: "Offline")), .readError("Offline"))
+        XCTAssertEqual(resolve(.needsSignIn), .signInNeeded(SetupState.rejectedSignIn))
+    }
+
     func testOnlyStatesTheUserCanFixNeedAction() {
         let fixable: [SetupState] = [.cliMissing, .notLoggedIn, .loginTimedOut, .installFailed("x"),
-                                     .binaryNotFound, .loginCheckFailed]
+                                     .binaryNotFound, .loginCheckFailed, .signInNeeded("x")]
         let notFixable: [SetupState] = [.ready, .rateLimited(Date()), .readError("x"), .turnedOff,
                                         .installing, .waitingForSignIn, .readingUsage, .cancelled]
         for state in fixable { XCTAssertTrue(state.needsUserAction, "\(state)") }
