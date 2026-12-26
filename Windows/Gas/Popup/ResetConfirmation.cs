@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -32,6 +33,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
     {
         _schedule = schedule ?? After;
         Title = "gas";
+        AutomationProperties.SetAutomationId(this, "dialog");
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -51,6 +53,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
             IsTabStop = false,
             Style = (Style)FindResource("Gas.AccentButton"),
         };
+        AutomationProperties.SetAutomationId(UseButton, "dialog.primary");
         UseButton.PreviewMouseLeftButtonDown += (_, e) =>
         {
             if (!Fresh(e)) e.Handled = true;
@@ -60,6 +63,7 @@ public sealed class ResetConfirmation : Window, IResetPrompt
             if (_armed && !_dismissed) Confirmed?.Invoke();
         };
         CancelButton = new Button { Content = resets.CancelText, IsCancel = true, Margin = new Thickness(8, 0, 0, 0), Style = (Style)FindResource("Gas.Button") };
+        AutomationProperties.SetAutomationId(CancelButton, "dialog.secondary");
         CancelButton.Click += (_, _) => Close();
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 24, 0, 0) };
         buttons.Children.Add(UseButton);
@@ -67,7 +71,9 @@ public sealed class ResetConfirmation : Window, IResetPrompt
 
         var body = new StackPanel { Margin = new Thickness(24, 20, 24, 20), Width = 340 };
         body.Children.Add(new TextBlock { Text = resets.ConfirmTitle, FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Foreground = theme.Text });
-        body.Children.Add(new TextBlock { Text = resets.ConfirmDetail, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Foreground = theme.Text });
+        var message = new TextBlock { Text = resets.ConfirmDetail, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Foreground = theme.Text };
+        AutomationProperties.SetAutomationId(message, "dialog.message");
+        body.Children.Add(message);
         body.Children.Add(buttons);
         Content = body;
         PreviewKeyDown += (_, e) =>

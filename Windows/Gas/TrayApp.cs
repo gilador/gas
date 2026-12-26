@@ -350,7 +350,13 @@ public sealed class TrayApp : IDisposable
         var model = PopupModel.Build(Session, ThemePalette.For(theme), DateTimeOffset.UtcNow, _whatsNew.SectionOpen);
 #if DEBUG
         if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GAS_DEBUG_DEMO")))
-            model = model with { DemoFetchedAt = Session.State?.Providers.Max(provider => provider.FetchedAt) };
+        {
+            model = model with
+            {
+                DemoFetchedAt = Session.State?.Providers.Max(provider => provider.FetchedAt),
+                Update = model.Update is { } update ? update with { DemoPhase = Session.State?.Update.Phase } : null,
+            };
+        }
 #endif
         _popup.View.Show(model);
     }

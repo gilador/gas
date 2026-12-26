@@ -1,17 +1,17 @@
 namespace Gas.Settings;
 
-public sealed record SettingsSection(string Name, string Glyph);
+public sealed record SettingsSection(string Id, string Name, string Glyph);
 
 public static class SettingsSections
 {
     public static readonly IReadOnlyList<SettingsSection> All =
     [
-        new("General", ""),
-        new("Display", ""),
-        new("Providers", ""),
-        new("Notifications", ""),
-        new("Floating panel", ""),
-        new("About", ""),
+        new("general", "General", ""),
+        new("display", "Display", ""),
+        new("providers", "Providers", ""),
+        new("notifications", "Notifications", ""),
+        new("floatingPanel", "Floating panel", ""),
+        new("about", "About", ""),
     ];
 
     public static int About => All.Count - 1;

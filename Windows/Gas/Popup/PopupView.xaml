@@ -188,7 +188,8 @@
                                 </StackPanel.Style>
                                 <TextBlock Text="{x:Static local:ResetsView.Glyph}" FontFamily="{StaticResource IconFont}" FontSize="11"
                                            FontWeight="Bold" Foreground="{Binding Resets.Brush}" VerticalAlignment="Center" />
-                                <TextBlock Text="{Binding Resets.CountText}" Margin="3,0,0,0" FontSize="12" FontWeight="SemiBold"
+                                <TextBlock AutomationProperties.AutomationId="{Binding Id, StringFormat=popup.provider.{0}.resets}"
+                                           Text="{Binding Resets.CountText}" Margin="3,0,0,0" FontSize="12" FontWeight="SemiBold"
                                            Foreground="{Binding Resets.Brush}" VerticalAlignment="Center"
                                            Typography.NumeralAlignment="Tabular" />
                             </StackPanel>
@@ -257,6 +258,7 @@
                         <StackPanel Margin="0,4,0,0" Visibility="{Binding Resets, Converter={StaticResource NotNull}}">
                             <DockPanel Visibility="{Binding Resets.RowText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource BannerButton}" Margin="8,0,0,0"
+                                        AutomationProperties.AutomationId="{Binding Id, StringFormat=popup.provider.{0}.useReset}"
                                         Content="{Binding Resets.ButtonText}" IsEnabled="{Binding Resets.ButtonEnabled}"
                                         Tag="{Binding Id}" Click="OnUseReset"
                                         Visibility="{Binding Resets.ButtonText, Converter={StaticResource NotNull}, FallbackValue=Collapsed}" />
@@ -291,7 +293,7 @@
             <Grid>
                 <TextBlock Text="g · a · s" HorizontalAlignment="Center" FontSize="11" FontWeight="Bold"
                            Foreground="{DynamicResource Gas.SecondaryText}" />
-                <Button x:Name="WhatsNewButton" Content="What's new" Style="{StaticResource LinkButton}"
+                <Button x:Name="WhatsNewButton" AutomationProperties.AutomationId="popup.whatsnew" Content="What's new" Style="{StaticResource LinkButton}"
                         Foreground="{DynamicResource Gas.Accent}" FontSize="11" FontWeight="Bold"
                         VerticalAlignment="Center" Click="OnWhatsNew" />
             </Grid>
@@ -310,7 +312,7 @@
                                 </Path.RenderTransform>
                             </Path>
                         </Grid>
-                        <TextBlock x:Name="UpdateText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                        <TextBlock x:Name="UpdateText" AutomationProperties.AutomationId="popup.update" TextWrapping="Wrap" VerticalAlignment="Center" />
                     </DockPanel>
                     <DockPanel x:Name="UpdateButtons" LastChildFill="False" Margin="0,8,0,0" />
                     <Border Style="{StaticResource Divider}" />

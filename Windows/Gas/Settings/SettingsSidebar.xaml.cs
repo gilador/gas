@@ -27,6 +27,7 @@ public partial class SettingsSidebar : UserControl
             });
             content.Children.Add(new TextBlock { Text = section.Name, Margin = new Thickness(12, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center });
             var item = new ListBoxItem { Content = content };
+            AutomationProperties.SetAutomationId(item, $"settings.sidebar.{section.Id}");
             AutomationProperties.SetName(item, section.Name);
             item.PreviewMouseLeftButtonDown += OnItemPressed;
             Items.Items.Add(item);
