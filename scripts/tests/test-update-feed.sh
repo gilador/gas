@@ -88,6 +88,13 @@ test_the_revocation_list_is_served() {
   assert_eq "$(curl -s --noproxy '*' -o /dev/null -w '%{http_code}' "http://127.0.0.1:$CRL_PORT/server.key")" 404
 }
 
+test_starts_without_a_name_lookup() {
+  mkdir "$TEST_TMP/python"
+  echo 'import socket, time; socket.getfqdn = lambda name="": time.sleep(60)' > "$TEST_TMP/python/sitecustomize.py"
+  export PYTHONPATH="$TEST_TMP/python"
+  start_feed
+}
+
 test_refuses_a_version_that_is_not_newer() {
   make_files
   local old

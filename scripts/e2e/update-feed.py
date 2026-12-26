@@ -7,6 +7,7 @@ import sys
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 REPO = "https://github.com/gilador/gas"
 
@@ -94,6 +95,10 @@ def make_crl_handler(crl):
 class Server(ThreadingHTTPServer):
     daemon_threads = True
     log = None
+
+    def server_bind(self):
+        # HTTPServer also looks up this machine's name, which can take many seconds on a Mac.
+        TCPServer.server_bind(self)
 
     def finish_request(self, request, address):
         request.settimeout(20)
