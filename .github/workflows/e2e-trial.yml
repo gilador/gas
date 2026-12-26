@@ -1,0 +1,87 @@
+name: e2e-trial
+
+on:
+  push:
+    branches: [claude/project-thread-hz4xcb]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-trial
+  cancel-in-progress: true
+
+env:
+  SWIFT_VERSION: "6.4.4"
+
+jobs:
+  journeys:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Journeys
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force "$env:USERPROFILE\out" | Out-Null
+          foreach ($run in 1..5) {
+            Write-Host "RUN $run"
+            pwsh -File scripts/windows/e2e.ps1 -BuildRoot "$env:USERPROFILE\gas-build"
+            if ($LASTEXITCODE -ne 0) { $bad = 1; Copy-Item -Recurse "$env:USERPROFILE\gas-build\e2e" "$env:USERPROFILE\out\$run" }
+          }
+          exit [int]$bad
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: journeys
+          path: ~\out
+          retention-days: 3
+
+  broken:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Each journey fails when what it checks is broken
+        shell: pwsh
+        run: |
+          foreach ($case in Get-Content -Raw .github/e2e-trial.json | ConvertFrom-Json) {
+            $text = [IO.File]::ReadAllText($case.file)
+            if (-not $text.Contains($case.find)) { throw "not in $($case.file): $($case.find)" }
+            [IO.File]::WriteAllText($case.file, $text.Replace($case.find, $case.replace))
+            $log = pwsh -File scripts/windows/e2e.ps1 -BuildRoot "$env:USERPROFILE\gas-build" -Filter $case.journey 2>&1
+            $code = $LASTEXITCODE
+            git checkout -q -- $case.file
+            $trx = "$env:USERPROFILE\gas-build\e2e\windows.trx"
+            $why = if (Test-Path $trx) { ([xml](Get-Content -Raw $trx)).TestRun.Results.UnitTestResult.Output.ErrorInfo.Message } else { '' }
+            if ($code -ne 0 -and $why) { Write-Host "NOTICED $($case.journey) $($case.file): $why" }
+            else { $bad = 1; Write-Host "MISSED $($case.journey) $($case.file) [$($case.replace)]"; $log | Select-Object -Last 15 | Write-Host }
+          }
+          exit [int]$bad
+
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: compnerd/gha-setup-swift@9ff1ee4c44888c5817fc14d1b257ac8cabb4935f # v0.5.1
+        with:
+          swift-version: swift-${{ env.SWIFT_VERSION }}-release
+          swift-build: ${{ env.SWIFT_VERSION }}-RELEASE
+      - name: Build and test
+        shell: pwsh
+        run: pwsh -File scripts/windows/build.ps1 -BuildRoot "$env:USERPROFILE\gas-build"
