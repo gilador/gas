@@ -10,7 +10,7 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-26-installer-and-update-tests-design.md`
 
-**Status:** draft, 2026-12-26. Nothing is built. Waits for the owner's go for Task 1
+**Status:** draft, 2026-12-26. Task 1 is done: both trials worked, results in the spec. Phases 1 to 3 wait for the owner's go
 
 ## Global Constraints
 
@@ -45,17 +45,17 @@
 
 **On the owner's Mac.** Needs their yes first: it installs Tart with Homebrew and downloads a 25 to 35 GB image
 
-- [ ] **Step 1: Room.** Check macOS 13 or later and at least 100 GB free. With less, stop and say so
-- [ ] **Step 2: The machine.** `brew install openai/tools/tart` (the publisher's own tap, not the old `cirruslabs/cli` one; `brew info` must name `github.com/openai/tart`), `tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest gas-install-base`, start it with `--no-graphics`, and reach it over SSH. Record the download size, the disk it takes and the time from clone to SSH. Check that `sysctl -n kern.hv_vmm_present` prints 1 inside and 0 on the Mac
-- [ ] **Step 3: Certificate.** Inside: make an authority and a server certificate for `api.github.com`, add it with `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem`, with a 60 s limit. If it is refused, open the machine's window once, approve it there and check that a clone keeps it
-- [ ] **Step 4: Does gas accept it.** Install public 1.0.44 with `sudo installer`, change the hosts file, serve a release JSON for 9.9.9, start gas. Pass: the feed's log has `GET /repos/gilador/gas/releases/latest` with the user agent `gas/1.0.44`
-- [ ] **Step 5: Clicks.** Over SSH, with `osascript` and System Events: click the menu bar item of the process `AgentUsageApp`, list the popup's buttons, click Update. If a permission is missing, approve it once in the window and check that a clone keeps it. If that fails, try a small XCUITest bundle that opens the app by bundle id
+- [x] **Step 1: Room.** Check macOS 13 or later and at least 100 GB free. With less, stop and say so
+- [x] **Step 2: The machine.** `brew install openai/tools/tart` (the publisher's own tap, not the old `cirruslabs/cli` one; `brew info` must name `github.com/openai/tart`), `tart clone ghcr.io/cirruslabs/macos-tahoe-base:latest gas-install-base`, start it with `--no-graphics`, and reach it over SSH. Record the download size, the disk it takes and the time from clone to SSH. Check that `sysctl -n kern.hv_vmm_present` prints 1 inside and 0 on the Mac
+- [x] **Step 3: Certificate.** Inside: make an authority and a server certificate for `api.github.com`, add it with `sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain ca.pem`, with a 60 s limit. If it is refused, open the machine's window once, approve it there and check that a clone keeps it
+- [x] **Step 4: Does gas accept it.** Install public 1.0.44 with `sudo installer`, change the hosts file, serve a release JSON for 9.9.9, start gas. Pass: the feed's log has `GET /repos/gilador/gas/releases/latest` with the user agent `gas/1.0.44`
+- [x] **Step 5: Clicks.** Over SSH, with `osascript` and System Events: click the menu bar item of the process `AgentUsageApp`, list the popup's buttons, click Update. If a permission is missing, approve it once in the window and check that a clone keeps it. If that fails, try a small XCUITest bundle that opens the app by bundle id
 
 **On GitHub's Windows machine**
 
 - [x] **Step 6: Certificate and gas.** `Import-Certificate` into `Cert:\LocalMachine\Root`, check that port 443 is free, then the same as Step 4 with the public 1.0.44 installer run with `/VERYSILENT`. Try with and without the revocation list in the certificate, and record which one works
 - [x] **Step 7: Tray click.** Click the tray icon with FlaUI and read the popup's Update button
-- [ ] **Step 8:** Write the results into the spec's "What was checked" table and delete the branch. Keep `gas-install-base` only if the owner goes on with phase 1
+- [x] **Step 8:** Write the results into the spec's "What was checked" table and delete the branch. Keep `gas-install-base` only if the owner goes on with phase 1
 
 **Gate:** the owner sees the results. If Step 3 or 4 fails, the Mac half of Task 5 uses approach C of the spec. If Step 5 fails every way, stop: I03 and I04 need another design on the Mac
 
@@ -95,12 +95,13 @@
 - `scripts/mac/install-tests-vm.sh run (--files DIR | --run ID | --build) --version V [--from TAG] [--only I01]`
   - `--files` uses built files, `--run` downloads the artifact `mac-files` of a release run, `--build` builds the branch in a temporary git worktree with `GAS_POSTHOG_KEY=e2e-not-a-key`
   - Downloads the previous release (`--from`, or the latest) on the Mac, before any machine starts
-  - For each journey: clone `gas-install-base` to `gas-install-<journey>-<pid>`, start it with `--no-graphics` and the files shared read-only, run the guest script, copy its results to `build/install-tests/`, stop and delete the clone in a `trap … EXIT`
+  - For each journey: clone `gas-install-base` to `gas-install-<journey>-<pid>`, start it with `--no-graphics` and the files shared read-only, run the guest script with `tart exec` (not SSH from the Mac, which failed in the trial), copy its results to `build/install-tests/`, stop and delete the clone in a `trap … EXIT`
   - Prints `ok I01` or `FAIL I01: <reason>` per journey. Exit 0 when all pass, 1 on a failed journey, 3 when it could not run (no Tart, no prepared machine, no room), so the release skill can tell the two apart
 - `scripts/mac/install-tests-guest.sh <journey> --new DIR --new-version V --old DIR --old-version V`: one journey. On a failure it saves a screenshot, the feed's log and `/var/log/install.log`
-- `scripts/mac/gas-ui.sh open-popup | wait-text <text> | click <button>`: exit 0 when done, 1 after 10 s (`--timeout <s>` changes it)
+- The guest script calls `gas-ui.sh` through `ssh admin@localhost`: that session may control System Events in this image, `tart exec` may not and hangs on a prompt
+- `scripts/mac/gas-ui.sh open-popup | wait-text <text> | click <button>`: exit 0 when done, 1 after 10 s (`--timeout <s>` changes it). A button without a name, as in releases up to 1.0.45, is clicked by its place in the popup
 - Helpers in the guest script: `feed_start [--corrupt]`, `feed_stop`, `hosts_add`, `seed_settings`, `check_settings`. Nothing is put back: the clone is deleted
-- `seed_settings` writes to `com.gilad.agentusage` while gas is not running: `panelExtended` true, `usageDisplay` `used` (not the default), `desktopPanelOriginX` 120, `desktopPanelOriginY` 240, `setupShown` true, `analyticsDisabled` true
+- `seed_settings` writes to `com.gilad.agentusage` while gas is not running: `panelExtended` true, `usageDisplay` `used` (not the default), `desktopPanelOriginX` 120, `desktopPanelOriginY` 240, `setupShown` true, `analyticsDisabled` true, `privacyNoticeSeenRevision` 1000 (without it the privacy window opens)
 
 **Journeys:**
 - **I01.** `sudo installer -pkg gas-V.pkg -target /`. `/Applications/gas.app` has version V, exactly one `AgentUsageApp` process runs and belongs to the logged-in user, the menu bar item opens the popup. Again in a second clone, with `gas.app` copied from the `.dmg` with `ditto` and opened

@@ -42,7 +42,7 @@ Every installed gas updates itself from the newest release. If an installer or t
 | GitHub's Mac machines are the slow part. Of the 26 `ci-mac` jobs since December 23 that were not stopped early, 13 never got a machine and gave up after 15 minutes, and 4 waited 5 to 10 minutes. Windows machines started within 3 seconds | `gh api …/actions/runs/<id>/jobs` |
 | [Tart](https://github.com/openai/tart) runs macOS virtual machines on Apple silicon, without a window if asked. OpenAI has maintained it since June 2026, before that Cirrus Labs did. The license is source-available, FSL-1.1-ALv2: free for any use except offering a competing product. Its ready-made macOS images are a 25 to 35 GB download and sign in to a desktop by themselves | [license](https://github.com/openai/tart/blob/main/LICENSE), [Tart's own site](https://tart.run/blog/), [Tart overview](https://cirunners.org/runners/tart/), [guide](https://www.starryhope.com/mac/tart-macos-linux-vms/), [GUI tests in Tart](https://github.com/jonnyzzz/tart-skills) |
 | Apple's own advice for permissions in tests is a virtual machine that is approved once and then cloned | [Apple forum](https://developer.apple.com/forums/thread/834560) |
-| The owner's Mac has Apple silicon. Its free disk space and macOS version are not checked yet | device info |
+| The owner's Mac has Apple silicon. It runs macOS 27.0.1 and had 266 GB free | device info |
 | The public Mac build has a PostHog key and would send a check-in from a test machine. The Windows app has no analytics | `scripts/mac/build-release.sh`, `Mac/App/AnalyticsService.swift` |
 | Apple tightened `security add-trusted-cert`: from a script it can fail without a person's approval | [Apple forum](https://developer.apple.com/forums/thread/671582) |
 | Windows' own TLS checks whether a certificate was revoked, and can refuse one that gives no place to check | [curl manual](https://man.archlinux.org/man/CURLOPT_SSL_OPTIONS.3.en) |
@@ -59,7 +59,21 @@ Every installed gas updates itself from the newest release. If an installer or t
 | Is a bad download refused? | Yes: "Update failed: the checksum does not match", the updates folder was empty and the old gas kept running |
 | How long does the silent install take? | 12 to 16 seconds. A test must wait for the installer itself, not for its child processes: gas is one of them on this machine and never ends |
 
-Not known yet: whether a virtual Mac lets the test trust its own certificate and click in gas
+### Trial in a virtual Mac on the owner's Mac, 2026-12-26
+
+Host macOS 27.0.1, Tart 2.43.0, image `macos-tahoe-base` (macOS 26.6.2), public gas 1.0.44, unchanged. No window opened on the Mac. From clone to result: 4 minutes 21 seconds
+
+| Question | Result |
+| --- | --- |
+| What does the setup cost? | 27.1 GB to download, once, in 34 minutes. About 28.6 GB of disk |
+| How fast is a clean machine? | Usable in 26 seconds, signed in to a desktop |
+| Can it be reached? | With `tart exec`. SSH from the Mac to the machine failed with "No route to host", cause not confirmed |
+| Does it trust the test certificate? | Yes, `security add-trusted-cert` worked at once, without a click |
+| Does the old gas find the made-up release? | Yes, 62 seconds after the install, with the user agent `gas/1.0.44` |
+| Can a test click there? | Yes, when the script runs through SSH from the machine to itself, which the image already allows. Through `tart exec` directly it hangs on a permission prompt. The popup's buttons have no accessible names in 1.0.44, so Update was clicked by position |
+| Is a bad download refused? | Yes: "Update failed: the checksum does not match", nothing was saved and 1.0.44 kept running |
+
+The image has System Integrity Protection off, unlike a user's Mac. A fault that only shows with it on would be missed
 
 ## Approaches for the test feed
 
@@ -130,10 +144,10 @@ Phases 1 to 3 are one pull request with both apps. The Windows side reuses the t
 
 ## Risks
 
-- **The virtual Mac may refuse the certificate or the clicks.** A person can approve both once and the state is kept, so this is less likely than on GitHub's machines. The spike answers it. Fallbacks: approach C for the feed, XCUITest for the clicks
+- **Clicks by position on the Mac** break when the popup's layout changes. They are needed only while the previous release has no control ids
 - **The Mac half needs the owner's Mac to be on,** with room for the images. It breaks the rule of ADR 0021 that a release needs no Mac, but only for this test: a release can still go out without it if the owner says so
-- **Old releases have no control ids,** so these tests find Update by its visible text. Once a release with the ids is the previous one, they switch to ids
-- **Time.** Estimate, not measured: 5 to 8 minutes per app. The spike measures it
+- **Old releases have no control ids,** so these tests find Update by its visible text on Windows and by its position on the Mac. Once a release with the ids is the previous one, they switch to ids
+- **Time.** Estimate, not measured: 5 to 8 minutes per app. In the trial, one update test took 2 minutes on Windows and 4 on the Mac
 
 ## Not needed
 
