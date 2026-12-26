@@ -24,12 +24,6 @@ on:
       - scripts/e2e/**
       - scripts/windows/make-installer.ps1
       - scripts/windows/install-tests.ps1
-  push:
-    branches: [claude/project-thread-qo7v3t]
-    paths:
-      - .github/workflows/installers.yml
-      - Windows/Gas.InstallTests/**
-      - scripts/windows/install-tests.ps1
 
 permissions:
   contents: read

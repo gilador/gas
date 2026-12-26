@@ -78,11 +78,11 @@
   - Every other path is 404. The log has one line per request: `<host> <method> <path> <user agent>`
   - Exits 1 when `V` is not newer than `OLD`, or when a file for `V` or its `.sha256` is missing
 
-- [ ] **Step 1: Failing tests**, on a free port with `curl --cacert ca.pem --resolve`: `test_latest_names_every_file`, `test_a_download_goes_through_one_https_redirect`, `test_corrupt_changes_the_installer_and_not_its_checksum`, `test_other_paths_are_not_found`, `test_every_request_is_logged_with_its_host`, `test_refuses_a_version_that_is_not_newer`, `test_refuses_a_folder_without_the_checksum`, `test_the_authority_key_is_gone`
-- [ ] **Step 2: Run, expect failures.** `scripts/tests/run.sh update-feed`
-- [ ] **Step 3: Implement** with `http.server` and `ssl` only
-- [ ] **Step 4: Run** `scripts/tests/run.sh`; all pass
-- [ ] **Step 5: Commit** `test(e2e): a local release feed for the update tests`
+- [x] **Step 1: Failing tests**, on a free port with `curl --cacert ca.pem --resolve`: `test_latest_names_every_file`, `test_a_download_goes_through_one_https_redirect`, `test_corrupt_changes_the_installer_and_not_its_checksum`, `test_other_paths_are_not_found`, `test_every_request_is_logged_with_its_host`, `test_refuses_a_version_that_is_not_newer`, `test_refuses_a_folder_without_the_checksum`, `test_the_authority_key_is_gone`
+- [x] **Step 2: Run, expect failures.** `scripts/tests/run.sh update-feed`
+- [x] **Step 3: Implement** with `http.server` and `ssl` only
+- [x] **Step 4: Run** `scripts/tests/run.sh`; all pass
+- [x] **Step 5: Commit** `test(e2e): a local release feed for the update tests`
 
 ### Task 3: The Mac harness, I01 and I02
 
@@ -129,10 +129,10 @@
 
 **Journeys:** I01 and I02 as on the Mac, for the one `.exe`. I01 also checks the Start menu entry and that `HKCU\…\Run\gas` points at the installed `Gas.exe`. I02 also checks that one `gas-engine.exe` runs and that the parent of the new `Gas.exe` is `explorer.exe` (ADR 0029)
 
-- [ ] **Step 1.** The project and the script
-- [ ] **Step 2.** I01 and I02, each seen failing once as in Task 3, Step 4
-- [ ] **Step 3.** `build.ps1` still passes and does not run the new project
-- [ ] **Step 4: Commit** `test(e2e): the Windows installer is tested on a clean machine`
+- [x] **Step 1.** The project and the script
+- [x] **Step 2.** I01 and I02, each seen failing once as in Task 3, Step 4
+- [x] **Step 3.** `build.ps1` still passes and does not run the new project
+- [x] **Step 4: Commit** `test(e2e): the Windows installer is tested on a clean machine`
 
 ---
 
@@ -156,7 +156,7 @@
 
 - [ ] **Step 1.** I03 on Windows, then on the Mac. See it fail once with the feed stopped
 - [ ] **Step 2.** I04 on both. See it fail once without `--corrupt`
-- [ ] **Step 3.** I05. See it fail once with the uninstall left out
+- [x] **Step 3.** I05. See it fail once with the uninstall left out
 - [ ] **Step 4.** Five runs in a row of the whole suite for both apps: five passes. Note the time in the spec
 - [ ] **Step 5: Commit** `test(e2e): the previous release updates itself to the new build`
 
@@ -184,9 +184,9 @@
 - ADR: the update address stays fixed in every build; the test machine stands in for GitHub; the tests run on disposable machines only, the Mac's on the owner's Mac because GitHub's Mac machines are slow to arrive
 
 - [ ] **Step 1.** The workflow. Its own pull request triggers it: the job passes
-- [ ] **Step 2.** `release.yml` and `scripts/tests/run.sh`
-- [ ] **Step 3.** `SKILL.md`, `AGENTS.md`, the journey list, the ADR and its index
-- [ ] **Step 4: Commit** `build(release): the installers are tested before a release is approved`
+- [x] **Step 2.** `release.yml` and `scripts/tests/run.sh`
+- [x] **Step 3.** `SKILL.md`, `AGENTS.md`, the journey list, the ADR and its index
+- [x] **Step 4: Commit** `build(release): the installers are tested before a release is approved`
 - [ ] **Step 5: After the merge, with the owner's OK:** a release run with `build_only`. It publishes nothing. The Windows job and the Mac run pass on the real files
 
 **Pull request:** `test(e2e): installers and a real update, tested on clean machines`. It says that no What's new entry is needed
