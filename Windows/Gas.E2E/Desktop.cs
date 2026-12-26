@@ -23,7 +23,10 @@ internal static class Desktop
             GetWindowThreadProcessId(window, out var owner);
             if (owner != process.Id || !ClassName(window).StartsWith("WindowsForms", StringComparison.Ordinal)) return true;
             var icon = new IconId { Size = (uint)Marshal.SizeOf<IconId>(), Window = window, Id = 1 };
-            if (Shell_NotifyIconGetRect(ref icon, out var rect) != 0) return true;
+            var result = Shell_NotifyIconGetRect(ref icon, out var rect);
+            var line = $"TRACE rect hr=0x{result:X} {rect.ToRectangle()} {ClassName(window)}";
+            if (line != _lastRect) Console.Error.WriteLine(_lastRect = line);
+            if (result < 0) return true;
             found = rect.ToRectangle();
             return false;
         }, 0);
@@ -41,6 +44,8 @@ internal static class Desktop
         }, 0);
         return !bounds.IsEmpty && fits;
     }
+
+    private static string _lastRect = "";
 
     public static void Trace(Process process)
     {

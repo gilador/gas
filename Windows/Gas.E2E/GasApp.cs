@@ -90,6 +90,8 @@ public sealed class GasApp : IDisposable
     {
         Rectangle? clicked = null;
         var sinceClick = Stopwatch.StartNew();
+        foreach (var part in _automation.GetDesktop().FindFirstChild(by => by.ByClassName("Shell_TrayWnd"))?.FindAllDescendants() ?? [])
+            Console.Error.WriteLine($"TRACE bar {part.Properties.ControlType.ValueOrDefault} id={part.Properties.AutomationId.ValueOrDefault} class={part.Properties.ClassName.ValueOrDefault} name={part.Properties.Name.ValueOrDefault} {part.Properties.BoundingRectangle.ValueOrDefault}");
         WaitUntil("the popup opens from the tray icon", () =>
         {
             if (Shown(Ids.Popup)) return true;
