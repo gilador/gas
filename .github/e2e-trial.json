@@ -22,5 +22,17 @@
   "file": "Windows/Gas/Popup/PopupModel.cs",
   "find": "ResetText = limit.ResetText,",
   "replace": "ResetText = \"same\","
+ },
+ {
+  "journey": "J10",
+  "file": "Windows/Gas/Popup/PopupModel.cs",
+  "find": "Text = banner.Text,",
+  "replace": "Text = \"same\","
+ },
+ {
+  "journey": "J11",
+  "file": "Windows/Gas/Popup/ResetConfirmation.cs",
+  "find": "CancelButton.Click += (_, _) => Close();",
+  "replace": "CancelButton.Click += (_, _) => { Confirmed?.Invoke(); Close(); };"
  }
 ]
