@@ -13,7 +13,8 @@ public class J06_DragAndRestart : GasTestCase
         gas.Launch();
         gas.WaitUntilShown(Ids.PanelProvider("openai"), Ids.Panel);
         var before = gas.SettledPanel("the panel is on the screen", Desktop.FullyOnAScreen);
-        var move = new[] { new Size(200, 100), new Size(200, -100) }.FirstOrDefault(move => Fits(before, move));
+        // The panel is almost as tall as a small screen, so there it can only go up a little.
+        var move = new[] { new Size(200, 100), new Size(200, -100), new Size(200, -50) }.FirstOrDefault(move => Fits(before, move));
         Assert.False(move.IsEmpty, $"no room on the screen to drag the panel from {before}");
 
         // An icon near the middle: the panel drags from anywhere, not only from its handle.
