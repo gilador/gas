@@ -139,7 +139,7 @@ final class SetupModel: ObservableObject {
                           check: { await runner.checkLogin(tool, executable: executable) },
                           onSignedIn: {
                 try? FileManager.default.removeItem(at: marker)
-                let status = await runner.refresh(provider)
+                let status = await runner.refresh(provider, afterSignIn: true)
                 await self.flows[provider]?.inspect(enabled: ProviderSettings.isEnabled(provider), fetchStatus: status)
             })
         }
@@ -212,8 +212,8 @@ private struct AppSetupRunner: SetupRunner {
         try? await Task.sleep(for: .seconds(2))
     }
 
-    func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await viewModel.refreshAfterCurrent(asking: [provider])
+    func refresh(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus? {
+        await viewModel.refreshAfterCurrent(asking: [provider], signedIn: afterSignIn ? [provider] : [])
         return viewModel.board.snapshot(for: provider)?.status
     }
 }

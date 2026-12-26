@@ -614,6 +614,26 @@ final class SetupEngineTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.providers.first?.status.kind, .ok)
     }
 
+    func testASignInRightAfterARefreshUpdatesAtOnce() async {
+        let clock = TestClock()
+        let status = StatusBox(.stale(reason: "Unauthorized — open Claude Code to refresh", fix: .signIn))
+        let claude = ScriptedProvider(.claude) { _ in
+            FetchOutcome(snapshot: UsageSnapshot(provider: .claude, fetchedAt: clock.now, limits: [], status: status.value),
+                         requestSent: true)
+        }
+        let backend = StubSetupBackend(installed: [.claude, .codex])
+        let harness = EngineHarness(providers: [claude, provider(.openai, clock)], clock: clock, setupBackend: backend) {
+            $0.set(SettingKey.setupShown, .bool(true))
+        }
+        await harness.start()
+        let fetches = claude.fetches
+        backend.answerLogins(.claude, [.loggedIn, .loggedOut, .loggedIn, .loggedIn])
+        status.value = .ok
+        await harness.send(.signIn(provider: .claude))
+        XCTAssertEqual(claude.fetches, fetches + 1)
+        XCTAssertEqual(harness.sink.lastState?.providers.first?.status.kind, .ok)
+    }
+
     func testTheSetupRowSignsInAgainWhileTheCLIStillReportsTheOldAccount() async {
         let clock = TestClock()
         let status = StatusBox(.stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
