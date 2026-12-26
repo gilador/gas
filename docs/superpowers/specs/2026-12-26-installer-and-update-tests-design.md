@@ -147,7 +147,7 @@ Phases 1 to 3 are one pull request with both apps. The Windows side reuses the t
 - **Clicks by position on the Mac** break when the popup's layout changes. They are needed only while the previous release has no control ids
 - **The Mac half needs the owner's Mac to be on,** with room for the images. It breaks the rule of ADR 0021 that a release needs no Mac, but only for this test: a release can still go out without it if the owner says so
 - **Old releases have no control ids,** so these tests find Update by its visible text on Windows and by its position on the Mac. Once a release with the ids is the previous one, they switch to ids
-- **Time.** Estimate, not measured: 5 to 8 minutes per app. In the trial, one update test took 2 minutes on Windows and 4 on the Mac
+- **Time.** On Windows the five journeys take 5 to 6 minutes and the whole job, with the build, 11. On the Mac the five take 7.5 minutes
 
 ## Not needed
 
