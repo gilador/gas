@@ -52,7 +52,7 @@ final class GasApp {
             seen = since
             return Date().timeIntervalSince(since) >= 0.5
         }
-        if !isOpen { clickMenuBarItem() }
+        if !isOpen { click(Ids.menuBar) }
         waitUntilShown(Ids.popup)
     }
 
@@ -161,33 +161,17 @@ final class GasApp {
         wait("\(id) is \(on ? "on" : "off") after a click") { self.isOn(toggle) == on }
     }
 
-    /// Scrolls either way, because the window keeps its place between two openings.
+    /// Goes there through the sidebar, as a user does: XCUITest's scroll does not move this page.
     func bringIntoSettings(_ control: XCUIElement, _ id: String) {
         let window = element(Ids.settings)
-        var limit: CGFloat = 400
-        var lastStep: CGFloat = 0
-        var misses = 0
+        // Clear of the title bar and of the edge the page fades under.
+        let inView = { control.exists && !control.frame.isEmpty && window.frame.inset(top: 60, bottom: 20).contains(control.frame) }
+        if !inView() { click(Ids.settingsSidebar(Ids.settingsSection(of: id))) }
         var lastFrame = CGRect.null
         wait("\(id) is in view in Settings and can be clicked") {
-            guard control.exists, !control.frame.isEmpty else {
-                misses += 1
-                window.scroll(byDeltaX: 0, deltaY: misses % 16 < 8 ? -300 : 300)
-                return false
-            }
-            let frame = control.frame
-            // Clear of the title bar and of the edge the page fades under.
-            let page = window.frame.inset(top: 60, bottom: 20)
-            if frame.minY >= page.minY, frame.maxY <= page.maxY {
-                defer { lastFrame = frame }
-                return frame == lastFrame && control.isHittable
-            }
-            var step = page.midY - frame.midY
-            // Too far the last time: shorter steps from here.
-            if step * lastStep < 0 { limit = max(limit / 2, 20) }
-            step = min(max(step, -limit), limit)
-            lastStep = step
-            window.scroll(byDeltaX: 0, deltaY: step)
-            return false
+            guard inView() else { return false }
+            defer { lastFrame = control.frame }
+            return control.frame == lastFrame && control.isHittable
         }
     }
 
@@ -195,13 +179,6 @@ final class GasApp {
         let element = element(id)
         waitUntilClickable(element, id)
         element.click()
-    }
-
-    /// An element click on a menu bar item takes seconds; one at its place does not.
-    private func clickMenuBarItem() {
-        let item = element(Ids.menuBar)
-        waitUntilClickable(item, Ids.menuBar)
-        item.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
     }
 
     private func waitUntilClickable(_ element: XCUIElement, _ id: String) {

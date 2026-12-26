@@ -37,6 +37,15 @@ enum Ids {
     static func useReset(_ provider: String) -> String { "\(popupProvider(provider)).useReset" }
     static func settingsProvider(_ provider: String) -> String { "settings.provider.\(provider)" }
     static func settingsSidebar(_ section: String) -> String { "settings.sidebar.\(section)" }
+    /// The section that holds a control.
+    static func settingsSection(of control: String) -> String {
+        switch control {
+        case panelMinimized, panelExtended, panelHorizontal, holidayDecoration: return "floatingPanel"
+        case usageDisplay, showResetCountdown, menuBarFontSize: return "display"
+        default: return "providers"
+        }
+    }
+
     static func settingsSection(_ section: String) -> String { "settings.section.\(section)" }
     static func whatsNewItem(_ index: Int) -> String { "whatsnew.item.\(index)" }
     static func panelProvider(_ provider: String) -> String { "panel.provider.\(provider)" }
