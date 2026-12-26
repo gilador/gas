@@ -5,6 +5,7 @@ public class J10_Update : GasTestCase
     [Fact]
     public void J10_UpdateBannerShowsEachPhase() => Journey(gas =>
     {
+        var messages = new HashSet<string>();
         // Only Windows shows installing.
         foreach (var phase in new[] { "available", "downloading", "installing", "failed" })
         {
@@ -12,7 +13,9 @@ public class J10_Update : GasTestCase
             gas.OpenPopup();
             gas.WaitUntilShown(Ids.PopupUpdate, Ids.Popup);
             Assert.Equal(phase, gas.DemoStatus(Ids.PopupUpdate));
-            Assert.NotEmpty(gas.Text(Ids.PopupUpdate));
+            var message = gas.Text(Ids.PopupUpdate);
+            Assert.NotEmpty(message);
+            Assert.True(messages.Add(message), $"{phase} shows the message of another phase: {message}");
         }
     });
 }

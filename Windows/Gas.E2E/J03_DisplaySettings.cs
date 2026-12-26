@@ -15,7 +15,7 @@ public class J03_DisplaySettings : GasTestCase
         gas.SetToggle(Ids.UsageDisplay, false);
         gas.OpenPopup();
         gas.WaitUntil("Claude's session shows 72% used with Show remaining off", () => SessionPercent(gas) == 72);
-        Assert.Equal(countdown, ResetWording(gas));
+        gas.WaitUntil("Show remaining leaves the reset line as it was", () => ResetWording(gas) == countdown);
 
         gas.OpenSettings();
         gas.SetToggle(Ids.UsageDisplay, true);

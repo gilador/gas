@@ -14,7 +14,7 @@ public class J11_Resets : GasTestCase
         gas.Launch(environment: new Dictionary<string, string> { ["GAS_DEBUG_RESETS"] = "2" });
         gas.OpenPopup();
         gas.WaitUntilShown(count, Ids.Popup);
-        Assert.Equal(Two, gas.Text(count));
+        gas.WaitUntil("the badge shows two resets", () => gas.Text(count) == Two);
 
         gas.Click(use);
         gas.WaitUntilShown(Ids.Dialog);
@@ -22,8 +22,7 @@ public class J11_Resets : GasTestCase
         gas.OpenPopup();
         gas.WaitUntilShown(use, Ids.Popup);
         // The count drops only at the end of an attempt, but the button is off from its start.
-        Assert.True(gas.Enabled(use), "Cancel started to use a reset");
-        Assert.Equal(Two, gas.Text(count));
+        gas.WaitUntil("Cancel leaves the button on and both resets", () => gas.Enabled(use) && gas.Text(count) == Two);
 
         gas.Click(use);
         gas.WaitUntilShown(Ids.Dialog);

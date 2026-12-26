@@ -36,14 +36,14 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `popup.provider.<id>`: one provider in the popup
 - `popup.provider.<id>.limit.<limit>.value`: the number of one limit
 - `popup.provider.<id>.limit.<limit>.reset`: the reset line of one limit
-- `popup.updated`: the update time. In a demo run its value holds the time of the last fetch with milliseconds, so a test can see a refresh
+- `popup.updated`: the update time. In a demo run its value holds the time of the last fetch, with milliseconds on the Mac and whole seconds on Windows, so a test can see a refresh
 - `popup.refresh`: the Refresh button
 - `popup.settings`: the Settings button
 - `popup.setup`: the Setup button of a provider that needs setup
 - `popup.quit`: the Quit button
 - `popup.whatsnew`: the What's new button, there while something is unseen
 - `popup.update`: the message of the update banner. In a demo run its value is the phase: `available`, `downloading`, `failed`, or `installing`, Windows only
-- `popup.provider.<id>.resets`: the reset badge. In a demo run its value is the count
+- `popup.provider.<id>.resets`: the reset badge. In a demo run its value is what it shows: `1`, or `1+` for more than one
 - `popup.provider.<id>.useReset`: the Use reset button
 - `panel`: the floating panel
 - `panel.provider.<id>`: one provider in the panel
