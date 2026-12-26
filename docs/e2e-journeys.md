@@ -7,6 +7,18 @@ This is the list of what a person does in gas, each journey with a test that cli
 | J01 | First run with everything ready: the privacy notice shows once and closes (Mac only step), no setup window opens by itself, the panel is fully on a screen, Setup opened from the popup through Settings has one row per provider, and after a restart the notice stays closed | Both | `gas.menubar`, `privacy`, `privacy.close`, `panel`, `popup.settings`, `settings`, `settings.setup`, `setup`, `setup.row.<id>` |
 | J02 | The popup shows the four providers in display order, each limit has its demo number and a reset line, and a click on Refresh changes the update time | Both | `gas.menubar`, `popup`, `popup.provider.<id>`, `popup.provider.<id>.limit.<limit>.value`, `popup.provider.<id>.limit.<limit>.reset`, `popup.updated`, `popup.refresh` |
 
+## Installer journeys
+
+These run the real installers on throwaway machines, with the previous public release and a stand-in for GitHub (ADR 0031). On the Mac `scripts/mac/install-tests-vm.sh run --build` runs them in virtual machines, on Windows the `installers` workflow does. `scripts/check-e2e-parity.sh` does not read this table
+
+| Id | Journey | Apps |
+| --- | --- | --- |
+| I01 | Fresh install: the right version runs once, its icon is there and the popup opens. On the Mac from the `.pkg` and from the `.dmg`; on Windows gas is also in the Start menu and starts at login | Both |
+| I02 | Install over a running gas: the old one is gone, one new one runs and the settings are kept | Both |
+| I03 | Update from inside gas: the previous release offers the new version, Update installs it, the settings are kept and no update is offered after | Both |
+| I04 | Bad download: gas says the checksum does not match, nothing is saved or started, and the old version keeps running | Both |
+| I05 | Uninstall: the app, the Start menu entry and the login entry are gone, and the settings stay | Windows only: the Mac has no uninstaller |
+
 ## Control ids
 
 An id is the same string in both apps and never holds account text. `<id>` is the provider id and `<limit>` is the limit id (`session`, `weekly_all` or `monthly`)
