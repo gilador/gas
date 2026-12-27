@@ -9,6 +9,8 @@ final class GasApp {
 
     let app = XCUIApplication()
     private var stateFolder: URL?
+    /// Later openings use the panel, because XCUITest spends 5 s on each click on the menu bar item.
+    private var menuBarOpened = false
 
     @discardableResult
     func launch(fresh: Bool = true, placesPanel: Bool = true, environment: [String: String] = [:]) throws -> XCUIApplication {
@@ -25,6 +27,7 @@ final class GasApp {
         // The left edge is clear of the developer's own panel. These win over a saved position.
         app.launchArguments = placesPanel ? ["-desktopPanelOriginX", "40", "-desktopPanelOriginY", "200"] : []
         app.launch()
+        menuBarOpened = false
         return app
     }
 
@@ -51,7 +54,10 @@ final class GasApp {
             seen = since
             return Date().timeIntervalSince(since) >= 0.5
         }
-        if !isOpen { click(Ids.menuBar) }
+        if !isOpen {
+            click(menuBarOpened ? Ids.panelProvider("claude") : Ids.menuBar)
+            menuBarOpened = true
+        }
         waitUntilShown(Ids.popup)
     }
 
