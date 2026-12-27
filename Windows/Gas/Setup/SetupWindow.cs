@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -20,6 +21,7 @@ public sealed class SetupWindow : Window
     {
         _theme = theme;
         Title = "gas Setup";
+        AutomationProperties.SetAutomationId(this, "setup");
         Width = ContentWidth;
         MinWidth = 420;
         MinHeight = 240;

@@ -17,7 +17,7 @@
     </UserControl.Resources>
 
     <StackPanel x:Name="Root">
-        <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock x:Name="TitleText" AutomationProperties.AutomationId="whatsnew" FontWeight="SemiBold" TextWrapping="Wrap" />
         <ItemsControl x:Name="ItemList" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type local:WhatsNewEntry}">
@@ -31,7 +31,7 @@
                                    Foreground="{DynamicResource Gas.Accent}" TextAlignment="Center" Margin="0,2,10,0"
                                    VerticalAlignment="Top" />
                         <StackPanel Grid.Column="1">
-                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
+                            <TextBlock AutomationProperties.AutomationId="{Binding AutomationId}" Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"
                                        FontSize="{Binding ItemTitleSize, RelativeSource={RelativeSource AncestorType=local:WhatsNewView}}" />
                             <TextBlock Text="{Binding Detail}" TextWrapping="Wrap" Margin="0,2,0,0"
                                        Foreground="{DynamicResource Gas.SecondaryText}"
@@ -42,7 +42,7 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
         <StackPanel x:Name="EarlierPart">
-            <Button x:Name="EarlierButton" Style="{StaticResource Gas.LinkButton}" Foreground="{DynamicResource Gas.SecondaryText}"
+            <Button x:Name="EarlierButton" AutomationProperties.AutomationId="whatsnew.earlier" Style="{StaticResource Gas.LinkButton}" Foreground="{DynamicResource Gas.SecondaryText}"
                     FontSize="12" Click="OnEarlier" AutomationProperties.Name="Earlier">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="&#xE76C;" FontFamily="{StaticResource Gas.IconFont}" FontSize="9" VerticalAlignment="Center"
@@ -74,7 +74,7 @@
                                                            FontSize="13" Foreground="{DynamicResource Gas.SecondaryText}"
                                                            TextAlignment="Center" Margin="0,1,10,0" VerticalAlignment="Top" />
                                                 <StackPanel Grid.Column="1">
-                                                    <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                                    <TextBlock AutomationProperties.AutomationId="{Binding AutomationId}" Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap" Margin="0,1,0,0"
                                                                Foreground="{DynamicResource Gas.SecondaryText}" />
                                                 </StackPanel>
@@ -91,7 +91,7 @@
         <DockPanel x:Name="Buttons" LastChildFill="False">
             <Button x:Name="StarButton" DockPanel.Dock="Left" Content="★ Star on GitHub" Style="{StaticResource Gas.LinkButton}"
                     VerticalAlignment="Center" Click="OnStar" />
-            <Button x:Name="DoneButton" DockPanel.Dock="Right" Content="Got it" Style="{StaticResource Gas.AccentButton}"
+            <Button x:Name="DoneButton" AutomationProperties.AutomationId="whatsnew.done" DockPanel.Dock="Right" Content="Got it" Style="{StaticResource Gas.AccentButton}"
                     Click="OnDone" />
         </DockPanel>
     </StackPanel>

@@ -8,6 +8,7 @@ struct ResetBadge: View {
     var size: CGFloat = 9
     var help: String? = nil
     var onUse: (() -> Void)? = nil
+    var identifier: String? = nil
 
     var body: some View {
         if let onUse {
@@ -18,6 +19,7 @@ struct ResetBadge: View {
                 .accessibilityLabel(ResetText.use)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction(.default, onUse)
+                .modifier(BadgeIdentifier(identifier: identifier, count: count))
         } else {
             badge
         }
@@ -28,11 +30,26 @@ struct ResetBadge: View {
             ResetIcon(glows: glows, size: size)
             Text(count)
                 .font(.system(size: size + 1, weight: .semibold).monospacedDigit())
+                // On the text alone when there is no button, or the icon would take the identifier too.
+                .modifier(BadgeIdentifier(identifier: onUse == nil ? identifier : nil, count: count))
         }
         .foregroundStyle(LimitPalette.healthy)
         .fixedSize()
         .contentShape(Rectangle())
         .help(help ?? "")
+    }
+}
+
+private struct BadgeIdentifier: ViewModifier {
+    let identifier: String?
+    let count: String
+
+    func body(content: Content) -> some View {
+        if let identifier {
+            content.accessibilityIdentifier(identifier).demoValue(count)
+        } else {
+            content
+        }
     }
 }
 

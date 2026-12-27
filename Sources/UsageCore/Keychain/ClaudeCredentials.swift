@@ -14,10 +14,11 @@ struct ClaudeCredentials: Codable, Sendable {
     }
 
     static func parse(_ data: Data) throws -> ClaudeToken {
-        do {
-            return try JSONDecoder().decode(ClaudeCredentials.self, from: data).token
-        } catch {
+        guard let token = try? JSONDecoder().decode(ClaudeCredentials.self, from: data).token else {
             throw TokenReaderError.malformed
         }
+        // Claude Code empties the token when it cannot renew it.
+        guard !token.accessToken.isEmpty else { throw TokenReaderError.notFound }
+        return token
     }
 }

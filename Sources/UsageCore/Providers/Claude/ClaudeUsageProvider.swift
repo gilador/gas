@@ -51,11 +51,11 @@ public struct ClaudeUsageProvider: UsageProvider {
                 loggedOut.insert(Self.fingerprint(of: token))
                 return notSent(now, .needsSignIn)
             case .unavailable:
-                return notSent(now, .stale(reason: "Couldn't renew — open Claude Code"))
+                return notSent(now, .stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
             case .renewed:
                 guard let renewed = try? tokenReader.readClaudeToken(),
                       (renewed.expiresAt ?? .distantFuture) > Date() else {
-                    return notSent(now, .stale(reason: "Couldn't renew — open Claude Code"))
+                    return notSent(now, .stale(reason: "Couldn't renew — sign in to Claude Code", fix: .signIn))
                 }
                 token = renewed
             }

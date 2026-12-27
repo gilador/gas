@@ -2,7 +2,10 @@ using Gas.Protocol;
 
 namespace Gas.WhatsNew;
 
-public sealed record WhatsNewEntry(string Glyph, string Title, string Detail);
+public sealed record WhatsNewEntry(string Glyph, string Title, string Detail)
+{
+    public string AutomationId { get; init; } = "";
+}
 
 public sealed record WhatsNewReleaseEntry(string Version, IReadOnlyList<WhatsNewEntry> Items);
 
@@ -10,14 +13,16 @@ public sealed record WhatsNewContent(string Title, IReadOnlyList<WhatsNewEntry> 
 {
     public IReadOnlyList<WhatsNewReleaseEntry> History { get; init; } = [];
 
-    public static WhatsNewContent Build(WhatsNewState state) =>
-        new(state.Title, Entries(state.Items))
+    public static WhatsNewContent Build(WhatsNewState state)
+    {
+        var next = 0;
+        IReadOnlyList<WhatsNewEntry> Entries(IEnumerable<WhatsNewItem> items) =>
+            items.Select(item => new WhatsNewEntry(WhatsNewGlyphs.For(item.Icon), item.Title, item.Detail) { AutomationId = $"whatsnew.item.{next++}" }).ToList();
+        return new(state.Title, Entries(state.Items))
         {
             History = state.History.Select(release => new WhatsNewReleaseEntry(release.Version, Entries(release.Items))).ToList(),
         };
-
-    private static IReadOnlyList<WhatsNewEntry> Entries(IEnumerable<WhatsNewItem> items) =>
-        items.Select(item => new WhatsNewEntry(WhatsNewGlyphs.For(item.Icon), item.Title, item.Detail)).ToList();
+    }
 }
 
 public static class WhatsNewGlyphs

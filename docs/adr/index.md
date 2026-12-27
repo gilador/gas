@@ -34,3 +34,6 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0027](0027-gemini-usage-over-http-not-the-cli.md) | Gemini usage is read over HTTP with the CLI's OAuth token, not by driving the CLI | Accepted |
 | [0028](0028-all-providers-refresh-together.md) | All providers refresh together, on one timer | Accepted |
 | [0029](0029-explorer-starts-gas-after-an-install.md) | Explorer starts gas after an install on Windows | Proposed |
+| [0030](0030-a-new-sign-in-refreshes-at-once.md) | A new sign-in refreshes the provider at once | Accepted |
+| [0031](0031-the-update-test-stands-in-for-github.md) | The update test stands in for GitHub | Proposed |
+| [0032](0032-user-journeys-are-tested-in-both-apps-before-a-pull-request.md) | User journeys are tested in both apps before a pull request | Proposed |

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
@@ -28,6 +29,7 @@ public sealed class SettingsWindow : Window
         _model = model;
         _theme = theme;
         Title = "gas Settings";
+        AutomationProperties.SetAutomationId(this, "settings");
         Width = DefaultWidth;
         Height = DefaultHeight;
         MinWidth = MinimumWidth;

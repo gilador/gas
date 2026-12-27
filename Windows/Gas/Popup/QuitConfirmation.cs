@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -15,6 +16,7 @@ public sealed class QuitConfirmation : Window
     private QuitConfirmation(ThemePalette theme)
     {
         Title = "gas";
+        AutomationProperties.SetAutomationId(this, "dialog");
         SizeToContent = SizeToContent.WidthAndHeight;
         ResizeMode = ResizeMode.NoResize;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -25,15 +27,19 @@ public sealed class QuitConfirmation : Window
         ThemeResources.Apply(Resources, theme);
 
         var quit = new Button { Content = "Quit", IsDefault = true, Style = (Style)FindResource("Gas.AccentButton") };
+        AutomationProperties.SetAutomationId(quit, "dialog.primary");
         quit.Click += (_, _) => DialogResult = true;
         var cancel = new Button { Content = "Cancel", IsCancel = true, Margin = new Thickness(8, 0, 0, 0), Style = (Style)FindResource("Gas.Button") };
+        AutomationProperties.SetAutomationId(cancel, "dialog.secondary");
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 24, 0, 0) };
         buttons.Children.Add(quit);
         buttons.Children.Add(cancel);
 
         var body = new StackPanel { Margin = new Thickness(24, 20, 24, 20), Width = 340 };
         body.Children.Add(new TextBlock { Text = Heading, FontSize = 20, FontWeight = FontWeights.SemiBold, Foreground = theme.Text });
-        body.Children.Add(new TextBlock { Text = Message, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Foreground = theme.Text });
+        var message = new TextBlock { Text = Message, FontSize = 14, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 10, 0, 0), Foreground = theme.Text };
+        AutomationProperties.SetAutomationId(message, "dialog.message");
+        body.Children.Add(message);
         body.Children.Add(buttons);
         Content = body;
         SourceInitialized += (_, _) => WindowNative.UseDarkMode(new WindowInteropHelper(this).Handle, theme.Kind == ThemeKind.Dark);

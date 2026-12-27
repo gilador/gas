@@ -77,6 +77,20 @@ final class RefreshScheduleTests: XCTestCase {
         XCTAssertEqual(providers.map(\.calls), [0, 0, 0, 0])
     }
 
+    func testANewSignInSkipsOnlyItsOwnDebounce() async {
+        let providers = all
+        _ = await UsageRefresher.refresh(requested([.claude: 5, .openai: 20, .xai: 20, .gemini: 30]), providers: providers,
+                                         now: now, manual: true, asking: [.claude], signedIn: [.claude])
+        XCTAssertEqual(providers.filter { $0.calls == 1 }.map(\.id), [.claude])
+    }
+
+    func testANewSignInWaitsOutARateLimit() async {
+        let providers = all
+        let board = requested([.claude: 5], snapshots: [limited(.claude, for: 600)])
+        _ = await UsageRefresher.refresh(board, providers: providers, now: now, manual: true, asking: [.claude], signedIn: [.claude])
+        XCTAssertEqual(providers.first { $0.id == .claude }?.calls, 0)
+    }
+
     func testActingOnAProviderAfterTheDebounceFetchesEveryProvider() async {
         let providers = all
         _ = await UsageRefresher.refresh(requested([.claude: 299, .openai: 299, .xai: 299]), providers: providers,

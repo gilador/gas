@@ -202,7 +202,7 @@ Draw the Mac setup window from it: the title, the subtitle, one row per provider
 | Field | Type | Meaning |
 |---|---|---|
 | `provider`, `name` | string | `claude` / `Claude`, `openai` / `OpenAI`, `xai` / `xAI`, `gemini` / `Gemini`. |
-| `kind` | string | `checking`, `ready`, `cliMissing`, `notLoggedIn`, `rateLimited`, `readError`, `turnedOff`, `installing`, `waitingForSignIn`, `readingUsage`, `installFailed`, `binaryNotFound`, `loginTimedOut`, `loginCheckFailed`, `cancelled`. For icons and tests only; draw from the texts. |
+| `kind` | string | `checking`, `ready`, `cliMissing`, `notLoggedIn`, `rateLimited`, `readError`, `signInNeeded`, `turnedOff`, `installing`, `waitingForSignIn`, `readingUsage`, `installFailed`, `binaryNotFound`, `loginTimedOut`, `loginCheckFailed`, `cancelled`. For icons and tests only; draw from the texts. |
 | `title` | string | The bold line: the name, or `Claude — ready` with a green check when `tone` is `ready`. |
 | `statusText` | string | The line under it (not shown for `ready`). |
 | `tone` | string | `normal`, `ready` (green), `muted` (gray, for `Not used`). |
@@ -302,7 +302,7 @@ So the UI never runs anything for updates. There is no message that carries a fi
 | `menuOpened` | | The popup opened. Accepted; no effect yet. |
 | `networkChanged` | `connected` (bool) | Send on every network change. After a disconnect, `connected: true` refreshes each provider as soon as its request floor allows. |
 | `quit` | | The engine exits. |
-| `setup` | `provider` (string), `action` (string) | A setup row's button: `setUp`, `tryAgain`, `dontUse`, `use`, or `cancel`. `cancel` without `provider` stops every row; send it when the setup window closes. `dontUse` on the last enabled provider is ignored. |
+| `setup` | `provider` (string), `action` (string) | A setup row's button: `setUp`, `tryAgain`, `dontUse`, `use`, or `cancel`. `setUp` on a `signInNeeded` row opens the same sign-in console as `signIn`, because the CLI can still report the old account as signed in. `cancel` without `provider` stops every row; send it when the setup window closes. `dontUse` on the last enabled provider is ignored. |
 | `setupInspect` | | Checks every row again (CLI installed, logged in). Send it when the setup window opens. |
 | `whatsNewSeen` | | The user opened What's new (the popup section or the window). Stores the current revision as seen; `whatsNew.unseen` turns false. |
 | `update` | `action` (string) | `check` (Settings' "Check for updates"), `install` (the `install` button of the banner, or Settings' `installLabel` button) or `later` (the `later` button). See `update`. Any other action is ignored. |

@@ -1,6 +1,6 @@
 import Foundation
 
-enum SettingsSection: CaseIterable, Identifiable {
+enum SettingsSection: String, CaseIterable, Identifiable {
     case general, display, providers, notifications, floatingPanel, privacy, about
 
     var id: Self { self }

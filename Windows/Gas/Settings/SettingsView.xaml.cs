@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -131,7 +132,8 @@ public partial class SettingsView : UserControl
                 IsEnabled = provider.CanDisable || !provider.Enabled,
                 Tag = provider.Id,
             };
-            System.Windows.Automation.AutomationProperties.SetName(toggle, provider.Name);
+            AutomationProperties.SetAutomationId(toggle, $"settings.provider.{provider.Id}");
+            AutomationProperties.SetName(toggle, provider.Name);
             toggle.Click += OnProviderToggle;
             Grid.SetColumn(toggle, 1);
             row.Children.Add(toggle);

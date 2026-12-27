@@ -21,7 +21,7 @@ These stay per provider:
 
 - A rate-limited provider sits out until its wait ends, then joins the next refresh. When every provider is limited, the button returns with the first one.
 - A provider close to empty is sampled alone every 2 minutes ([ADR 0008](0008-fast-sampling-near-empty.md)). Its request also starts the 60 s wait for a click.
-- A provider the user just acted on (turned on, set up, signed in, or given a limit reset) is fetched at once, or right after a refresh that is already running. Only its own 60 s debounce and its rate limit hold it back. All other providers are fetched with it, except those whose own last request is less than 60 s old. So the timer restarts with no data older than 60 s, apart from a provider with a problem.
+- A provider the user just acted on (turned on, set up, signed in, or given a limit reset) is fetched at once, or right after a refresh that is already running. Only its own 60 s debounce and its rate limit hold it back; a finished sign-in skips the debounce ([ADR 0030](0030-a-new-sign-in-refreshes-at-once.md)). All other providers are fetched with it, except those whose own last request is less than 60 s old. So the timer restarts with no data older than 60 s, apart from a provider with a problem.
 - A request time in the future, from a clock that was set back, holds back only its own provider.
 - A remembered Keychain denial is cleared only for a provider that a click fetches or that the user just acted on, so no other action brings the prompt back.
 - After a reconnect each provider is fetched when its own floor allows (ADR 0006).
