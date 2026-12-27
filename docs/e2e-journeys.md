@@ -27,6 +27,18 @@ This is the list of what a person does in gas, each journey with a test that cli
 4. Break what the journey checks on purpose and see each test fail
 5. Run `scripts/check-e2e-parity.sh`, then `scripts/mac/e2e.sh J<nn>` and `scripts/windows/e2e.ps1 -Filter J<nn>`
 
+## Installer journeys
+
+These run the real installers on throwaway machines, with the previous public release and a stand-in for GitHub (ADR 0031). On the Mac `scripts/mac/install-tests-vm.sh run --build` runs them in virtual machines, on Windows the `installers` workflow does. `scripts/check-e2e-parity.sh` does not read this table
+
+| Id | Journey | Apps |
+| --- | --- | --- |
+| I01 | Fresh install: the right version runs once, its icon is there and the popup opens. On the Mac from the `.pkg` and from the `.dmg`; on Windows gas is also in the Start menu and starts at login | Both |
+| I02 | Install over a running gas: the old one is gone, one new one runs and the settings are kept | Both |
+| I03 | Update from inside gas: the previous release offers the new version, Update installs it, the settings are kept and no update is offered after | Both |
+| I04 | Bad download: gas says the checksum does not match, nothing is saved or started, and the old version keeps running | Both |
+| I05 | Uninstall: the app, the Start menu entry and the login entry are gone, and the settings stay | Windows only: the Mac has no uninstaller |
+
 ## Control ids
 
 An id is the same string in both apps and never holds account text. `<id>` is the provider id and `<limit>` is the limit id (`session`, `weekly_all` or `monthly`)

@@ -1,0 +1,18 @@
+#!/bin/bash
+# A pretend Tart: machines are files in $TART_HOME_STUB, and $TART_GUEST answers for the guest script.
+echo "$*" >> "$TART_LOG"
+case "$1" in
+  list) ls "$TART_HOME_STUB" ;;
+  clone) touch "$TART_HOME_STUB/$3" ;;
+  run) for LAST; do :; done; [ -f "$TART_HOME_STUB/$LAST" ] && exec sleep 60 ;;
+  exec)
+    shift
+    [ -f "$TART_HOME_STUB/$1" ] || exit 1
+    shift
+    case "$*" in
+      *install-tests-guest.sh*) source "$TART_GUEST" ;;
+      tar*) tar -cf - -T /dev/null ;;
+    esac ;;
+  stop) ;;
+  delete) rm "$TART_HOME_STUB/$2" ;;
+esac
