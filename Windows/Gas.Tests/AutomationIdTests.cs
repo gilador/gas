@@ -176,6 +176,22 @@ public class AutomationIdTests
         foreach (var id in new[] { "whatsnew", "whatsnew.earlier", "whatsnew.done" }) Assert.Single(tree, item => item.Id == id);
     }
 
+    [Theory]
+    [InlineData("christmas", 1)]
+    [InlineData("newYear", 1)]
+    [InlineData(null, 0)]
+    public void TheHolidayHatHasAnIdOnlyWithATheme(string? theme, int hats)
+    {
+        var model = new PanelModel { Seasonal = SeasonalThemes.Parse(theme) };
+        var ids = TrayTests.RunOnSta(() =>
+        {
+            var view = new HolidayView();
+            view.Show(model, ThemeKind.Dark);
+            return Tree(new System.Windows.Controls.UserControl { Content = view }).Select(item => item.Id).ToList();
+        });
+        Assert.Equal(hats, ids.Count(id => id == "panel.holiday"));
+    }
+
     [Fact]
     public void AnUnseenWhatsNewHasAnIdOnItsButton()
     {

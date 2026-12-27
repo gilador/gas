@@ -2,7 +2,6 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:local="clr-namespace:Gas.WhatsNew"
-             AutomationProperties.AutomationId="whatsnew"
              FontFamily="Segoe UI Variable Text, Segoe UI"
              FontSize="14"
              TextOptions.TextFormattingMode="Ideal"
@@ -18,7 +17,7 @@
     </UserControl.Resources>
 
     <StackPanel x:Name="Root">
-        <TextBlock x:Name="TitleText" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock x:Name="TitleText" AutomationProperties.AutomationId="whatsnew" FontWeight="SemiBold" TextWrapping="Wrap" />
         <ItemsControl x:Name="ItemList" Focusable="False">
             <ItemsControl.ItemTemplate>
                 <DataTemplate DataType="{x:Type local:WhatsNewEntry}">

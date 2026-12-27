@@ -7,7 +7,12 @@ public class J12_Holiday : GasTestCase
     {
         gas.Launch(environment: new Dictionary<string, string> { ["GAS_DEBUG_THEME"] = "christmas" });
         gas.WaitUntilShown(Ids.Panel);
-        gas.WaitUntil("the decoration sits on the panel", () => gas.Bounds(Ids.PanelHoliday).IntersectsWith(gas.PanelRect()));
+        gas.WaitUntil("the hat sits on the panel's top left corner", () =>
+        {
+            var hat = gas.Bounds(Ids.PanelHoliday);
+            var panel = gas.PanelRect();
+            return !hat.IsEmpty && hat.IntersectsWith(panel) && hat.Top < panel.Top && Math.Abs(hat.Left + hat.Width / 2 - panel.Left) < hat.Width / 2;
+        });
 
         gas.OpenSettings();
         gas.SetToggle(Ids.HolidayDecoration, false);

@@ -26,5 +26,5 @@ public class J09_WhatsNew : GasTestCase
         gas.WaitUntilGone(Ids.PopupWhatsNew, "the What's new row is gone after it was read");
     });
 
-    private static string[] Items(GasApp gas) => gas.IdsInside(Ids.WhatsNew, Ids.WhatsNewItems);
+    private static string[] Items(GasApp gas) => gas.IdsInside(Ids.Popup, Ids.WhatsNewItems);
 }

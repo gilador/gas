@@ -9,7 +9,7 @@ public class J07_Sidebar : GasTestCase
         gas.OpenSettings();
         gas.WaitUntil("Settings starts at the first section", () => gas.Hittable(Ids.SettingsSection("general")));
 
-        foreach (var section in new[] { "floatingPanel", "general", "about" })
+        foreach (var section in new[] { "floatingPanel", "general", "about", "notifications" })
         {
             var header = Ids.SettingsSection(section);
             var item = Ids.SettingsSidebar(section);
@@ -24,6 +24,12 @@ public class J07_Sidebar : GasTestCase
                 last = gas.Bounds(header);
                 return last == before && gas.Hittable(header);
             });
+            // About is too short to reach the top.
+            if (section != "about")
+            {
+                var window = gas.Bounds(Ids.Settings);
+                Assert.True(last.Top - window.Top < window.Height / 5, $"{section} is not at the top of the page: {last} in {window}");
+            }
             Assert.True(gas.Selected(item), $"{section} lost its selection when the scroll ended");
         }
     });

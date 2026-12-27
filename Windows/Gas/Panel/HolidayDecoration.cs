@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -16,7 +15,6 @@ public sealed class HolidayWindow : Window
     public HolidayWindow()
     {
         Title = "gas holiday";
-        AutomationProperties.SetAutomationId(this, "panel.holiday");
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

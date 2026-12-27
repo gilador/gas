@@ -1,6 +1,8 @@
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Media;
+using Gas.Core;
 using Gas.Theme;
 using Path = System.Windows.Shapes.Path;
 
@@ -226,8 +228,10 @@ public sealed class HolidayView : Canvas
         offset.Freeze();
         var still = new Canvas { Width = area.Width, Height = area.Height, IsHitTestVisible = false };
         Children.Add(still);
+        var hat = Rect.Empty;
         foreach (var piece in HolidayArt.Pieces(model, kind))
         {
+            if (piece.Kind == HolidayPieceKind.Hat) hat.Union(piece.Geometry.Bounds);
             var geometry = piece.Geometry.CloneCurrentValue();
             geometry.Transform = offset;
             var path = new Path
@@ -247,6 +251,13 @@ public sealed class HolidayView : Canvas
             _sparkles.Add((path, piece.Twinkle));
             Children.Add(path);
         }
+        if (hat.IsEmpty) return;
+        // Shapes are not in the UI Automation tree, so this marks where the hat is.
+        var mark = new AutomationGroup { Width = hat.Width, Height = hat.Height, IsHitTestVisible = false };
+        AutomationProperties.SetAutomationId(mark, "panel.holiday");
+        SetLeft(mark, hat.X - area.X);
+        SetTop(mark, hat.Y - area.Y);
+        still.Children.Add(mark);
     }
 
     public static double SparkleOpacity(int index, double seconds)
