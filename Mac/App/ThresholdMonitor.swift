@@ -16,6 +16,8 @@ final class ThresholdMonitor {
     }
 
     func crossings(in board: UsageBoard) -> [ThresholdCrossing] {
+        // Two demo numbers are above the critical level.
+        guard !DemoMode.isOn else { return [] }
         let warning = defaults.object(forKey: "warningThreshold") as? Double ?? 65
         let upgrading = defaults.data(forKey: stateKey) == nil && defaults.object(forKey: legacyStateKey) != nil
         var state = loadState()
@@ -34,7 +36,7 @@ final class ThresholdMonitor {
     }
 
     func lowFuelWarnings(in board: UsageBoard, history: UsageHistory, now: Date) -> [LowFuelWarning] {
-        guard TimeToEmptySettings.isEnabled() else { return [] }
+        guard TimeToEmptySettings.isEnabled(), !DemoMode.isOn else { return [] }
         var state = loadState()
         var warnings: [LowFuelWarning] = []
         for snapshot in board.snapshots where ProviderSettings.isEnabled(snapshot.provider) {
@@ -46,6 +48,7 @@ final class ThresholdMonitor {
 
     /// Runs with the setting off too, so turning it on later does not report an old reset.
     func resetArrivals(in fresh: [UsageSnapshot]) -> [ResetArrival] {
+        guard !DemoMode.isOn else { return [] }
         var state = loadState()
         let arrivals = fresh.compactMap { ResetArrivalEvaluator.evaluate($0, state: &state) }
         saveState(state)

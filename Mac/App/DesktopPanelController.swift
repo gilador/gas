@@ -99,6 +99,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
                                       onSetup: { [weak self] in self?.openSetup() },
                                       onSignIn: { [weak self] in self?.signIn($0) },
                                       onQuit: onQuit))
+        popover.contentViewController?.view.setAccessibilityIdentifier("popup")
         NSApp.activate()
         let horizontal = UserDefaults.standard.bool(forKey: DesktopPanelView.horizontalKey)
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: horizontal ? .minY : .minX)
@@ -130,6 +131,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             hosting.sizingOptions = [.minSize]
             let window = NSWindow(contentViewController: hosting)
             window.title = "Settings"
+            window.setAccessibilityIdentifier("settings")
             window.styleMask = [.titled, .closable, .resizable]
             window.isReleasedWhenClosed = false
             window.setContentSize(PreferencesView.defaultSize)
@@ -154,6 +156,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
             hosting.sizingOptions = []
             let window = NSWindow(contentViewController: hosting)
             window.title = "Set up providers"
+            window.setAccessibilityIdentifier("setup")
             window.styleMask = [.titled, .closable]
             window.isReleasedWhenClosed = false
             window.setContentSize(NSSize(width: 500, height: SetupView.height))
@@ -186,6 +189,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         }))
         let window = NSWindow(contentViewController: hosting)
         window.title = "Help improve gas"
+        window.setAccessibilityIdentifier("privacy")
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
         window.center()
@@ -256,6 +260,7 @@ final class DesktopPanelController: NSObject, NSPopoverDelegate {
         panel.isFloatingPanel = false
         // A launch at login starts the app hidden, and a window that hides with its app never reports as visible there.
         panel.canHide = false
+        panel.setAccessibilityIdentifier("panel")
 
         let pointer = PointerTracker()
         let host = TrackingHostingView(rootView: DesktopPanelView(viewModel: viewModel, alerts: viewModel.alerts,

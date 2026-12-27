@@ -209,6 +209,15 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  installers:
+    needs: [plan, windows]
+    if: inputs.mode == 'release' && inputs.only != 'mac'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/installers.yml
+    with:
+      version: ${{ needs.plan.outputs.version }}
+
   draft:
     needs: [plan, mac, windows]
     if: ${{ !cancelled() && needs.plan.result == 'success' && inputs.mode == 'release' && (needs.mac.result == 'success' || inputs.only == 'windows') && (needs.windows.result == 'success' || inputs.only == 'mac') }}

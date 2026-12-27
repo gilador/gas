@@ -14,6 +14,7 @@ public sealed record PopupModel
     public bool Loading { get; init; }
     public IReadOnlyList<ProviderView> Providers { get; init; } = [];
     public string? FooterText { get; init; }
+    public DateTimeOffset? DemoFetchedAt { get; init; }
     public bool RefreshEnabled { get; init; }
     public string RefreshTip { get; init; } = "Refresh now";
     public bool SettingsAvailable { get; init; }
@@ -115,6 +116,7 @@ public sealed record ProviderView
     public Brush NoticeBackground { get; init; } = Brushes.Transparent;
     public NoticeAction NoticeAction { get; init; }
     public string? NoticeButton { get; init; }
+    public string NoticeButtonId => NoticeAction == NoticeAction.SetUp ? "popup.setup" : "";
     public bool NoticeButtonEnabled { get; init; }
     public bool SetupLink { get; init; }
     public string? DataFromText { get; init; }
@@ -131,7 +133,7 @@ public sealed record ProviderView
             : provider.Status.OffersSetup ? NoticeAction.SetUp
             : NoticeAction.None;
         var rows = hasLimits
-            ? provider.Limits.Select(limit => LimitView.Build(limit, theme)).ToList()
+            ? provider.Limits.Select(limit => LimitView.Build(limit, theme) with { AutomationId = $"popup.provider.{provider.Id}.limit.{limit.Id}" }).ToList()
             : provider.PlaceholderLabels.Select(label => LimitView.Placeholder(label, theme)).ToList();
         return new ProviderView
         {
@@ -229,6 +231,7 @@ public sealed record ResetsView
 
 public sealed record LimitView
 {
+    public string AutomationId { get; init; } = "";
     public string Label { get; init; } = "";
     public string PercentText { get; init; } = "";
     public string? ForecastText { get; init; }
