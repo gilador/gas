@@ -240,7 +240,7 @@ public class WhatsNewTests
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
-        Assert.Equal(2, items);
+        Assert.Equal(3, items);
     }
 
     [Fact]
