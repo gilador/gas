@@ -8,15 +8,17 @@ ui() {
 function run(argv) {
   const gas = Application("System Events").processes.byName("AgentUsageApp")
   const read = (get) => { try { const value = get(); return value === null || value === undefined ? "" : String(value) } catch (_) { return "" } }
-  const popups = () => gas.windows().filter((window) => read(() => window.subrole()) !== "AXStandardWindow")
-  const all = () => popups().flatMap((window) => { try { return window.entireContents() } catch (_) { return [] } })
+  const icon = () => { const bars = gas.menuBars(); return bars[bars.length - 1].menuBarItems[0] }
+  // The popup hangs under the menu bar item; gas's windows are only its floating panel.
+  const popup = () => icon().uiElements().find((element) => read(() => element.role()) === "AXPopover")
   const words = (element) => [read(() => element.name()), read(() => element.value()), read(() => element.description())].filter((text) => text)
+  const shown = popup()
   if (argv[0] === "open") {
-    const bars = gas.menuBars()
-    bars[bars.length - 1].menuBarItems[0].click()
-    return ""
+    // A second click would close it.
+    if (!shown) icon().click()
+    return shown ? "open" : ""
   }
-  const elements = all()
+  const elements = shown ? shown.entireContents() : []
   if (argv[0] === "text") return elements.map((element) => read(() => element.role()) + "\t" + words(element).join(" | ")).join("\n")
   const buttons = elements.filter((element) => read(() => element.role()) === "AXButton")
   let button = buttons.find((element) => words(element).includes(argv[1]))
@@ -37,7 +39,12 @@ JS
 }
 
 case "${1:-}" in
-  open-popup) ui open ;;
+  open-popup)
+    END=$((SECONDS + 10))
+    until [ "$(ui open)" = open ]; do
+      [ "$SECONDS" -lt "$END" ] || { echo "gas-ui.sh: the popup did not open in 10 s" >&2; exit 1; }
+      sleep 1
+    done ;;
   text) ui text ;;
   wait-text)
     END=$((SECONDS + ${3:-10}))
