@@ -1,8 +1,6 @@
 name: e2e
 
 on:
-  push:
-    branches: [claude/project-thread-hz4xcb]
   workflow_dispatch:
     inputs:
       filter:

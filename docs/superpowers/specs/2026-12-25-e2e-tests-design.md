@@ -80,7 +80,7 @@ Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on 
 | What if the icon is behind the arrow? | The call returns `S_FALSE` and the arrow's position. A first click opens the flyout, then the icon has its own position for the second click. Both places happened on the runner |
 | Can a test see the popup and the panel? | Yes, both are top-level windows of the process, found by id. WPF layout panels are not in the tree, so groups that need an id are wrapped in `AutomationGroup` |
 | What does a demo launch show at 91%? | Two Windows notifications, Claude at 72% and OpenAI at 91%, and no dialog |
-| Can a test drag the panel? | Not tried. It belongs to phase 2 |
+| Can a test drag the panel? | Yes, with a real press, move and release on an icon: it moved by exactly 200 and -50 (phase 2) |
 
 What the harness must do because of this:
 
