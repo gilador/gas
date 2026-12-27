@@ -5,7 +5,7 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 
 BASE=gas-install-base
-IMAGE=ghcr.io/cirruslabs/macos-tahoe-base:latest
+IMAGE=ghcr.io/cirruslabs/macos-tahoe-base@sha256:f747a1980f560701c3f91ea5559371df4d12d2ff78a4b0bf34ba2d48135bb51a
 JOURNEYS="I01 I01-dmg I02 I03 I04"
 TART="${GAS_TART:-tart}"
 REPO=gilador/gas

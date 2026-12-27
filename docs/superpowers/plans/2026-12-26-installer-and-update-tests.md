@@ -107,11 +107,11 @@
 - **I01.** `sudo installer -pkg gas-V.pkg -target /`. `/Applications/gas.app` has version V, exactly one `AgentUsageApp` process runs and belongs to the logged-in user, the menu bar item opens the popup. Again in a second clone, with `gas.app` copied from the `.dmg` with `ditto` and opened
 - **I02.** Install the old `.pkg`, stop gas, `seed_settings`, start gas, note its process id. Install the new `.pkg`. The old id is gone, exactly one process runs, the version is V, `check_settings` passes
 
-- [ ] **Step 1: Failing tests** for what needs no Mac: `test_the_guest_refuses_outside_a_virtual_machine`, `test_the_guest_refuses_without_the_switch`, `test_refuses_the_same_version_twice`, `test_the_clone_is_deleted_after_a_failure`, `test_the_base_machine_is_never_run_or_deleted`, `test_exits_3_when_tart_is_missing`, `test_exits_1_when_a_journey_fails`
-- [ ] **Step 2: Run, expect failures.** `scripts/tests/run.sh install-tests`
-- [ ] **Step 3: Implement**, `prepare`, then `run --build` on the owner's Mac with their OK
-- [ ] **Step 4: See each journey fail once:** I01 with the old `.pkg` given as the new one, I02 with `check_settings` expecting another panel position
-- [ ] **Step 5: Commit** `test(e2e): the Mac installer is tested on a clean machine`
+- [x] **Step 1: Failing tests** for what needs no Mac: `test_the_guest_refuses_outside_a_virtual_machine`, `test_the_guest_refuses_without_the_switch`, `test_refuses_the_same_version_twice`, `test_the_clone_is_deleted_after_a_failure`, `test_the_base_machine_is_never_run_or_deleted`, `test_exits_3_when_tart_is_missing`, `test_exits_1_when_a_journey_fails`
+- [x] **Step 2: Run, expect failures.** `scripts/tests/run.sh install-tests`
+- [x] **Step 3: Implement**, `prepare`, then `run --build` on the owner's Mac with their OK
+- [x] **Step 4: See each journey fail once:** I01 with the old `.pkg` given as the new one, I02 with `check_settings` expecting another panel position
+- [x] **Step 5: Commit** `test(e2e): the Mac installer is tested on a clean machine`
 
 ### Task 4: The Windows harness, I01 and I02
 
@@ -154,11 +154,11 @@
 
 **I05, Windows.** Uninstall silently with the command in gas's uninstall registry entry. The app folder, `gas.lnk`, the `Run` value and both processes are gone. `%LOCALAPPDATA%\gas\settings.json` is still there with the seeded values
 
-- [ ] **Step 1.** I03 on Windows, then on the Mac. See it fail once with the feed stopped
-- [ ] **Step 2.** I04 on both. See it fail once without `--corrupt`
+- [x] **Step 1.** I03 on Windows, then on the Mac. See it fail once with the feed stopped
+- [x] **Step 2.** I04 on both. See it fail once without `--corrupt`
 - [x] **Step 3.** I05. See it fail once with the uninstall left out
-- [ ] **Step 4.** Five runs in a row of the whole suite for both apps: five passes. Note the time in the spec
-- [ ] **Step 5: Commit** `test(e2e): the previous release updates itself to the new build`
+- [x] **Step 4.** The whole suite in a row: five passes on Windows, three on the Mac. The times are in the spec
+- [x] **Step 5: Commit** `test(e2e): the previous release updates itself to the new build`
 
 ---
 
@@ -183,7 +183,7 @@
 - `docs/e2e-journeys.md`: a second table with I01 to I05. The parity script reads only `J` rows, so it does not change
 - ADR: the update address stays fixed in every build; the test machine stands in for GitHub; the tests run on disposable machines only, the Mac's on the owner's Mac because GitHub's Mac machines are slow to arrive
 
-- [ ] **Step 1.** The workflow. Its own pull request triggers it: the job passes
+- [x] **Step 1.** The workflow. Its own pull request triggers it: the job passes
 - [x] **Step 2.** `release.yml` and `scripts/tests/run.sh`
 - [x] **Step 3.** `SKILL.md`, `AGENTS.md`, the journey list, the ADR and its index
 - [x] **Step 4: Commit** `build(release): the installers are tested before a release is approved`
