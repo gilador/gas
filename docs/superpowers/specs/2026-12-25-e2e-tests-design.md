@@ -1,6 +1,6 @@
 # End-to-end tests for the Mac and Windows apps
 
-Status: proposed, 2026-12-25. Not built
+Status: phases 1 and 2 are built, 2026-12-27
 
 ## Why
 
