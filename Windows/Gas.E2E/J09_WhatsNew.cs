@@ -12,7 +12,8 @@ public class J09_WhatsNew : GasTestCase
         gas.Click(Ids.PopupWhatsNew);
         gas.WaitUntilShown(Ids.WhatsNew, Ids.Popup);
         gas.WaitUntilShown(Ids.WhatsNewItem(0), Ids.Popup);
-        var latest = Items(gas);
+        string[] latest = [];
+        gas.WaitUntil("What's new has items", () => (latest = Items(gas)).Length > 0);
 
         gas.Click(Ids.WhatsNewEarlier);
         gas.WaitUntil("Earlier shows older items", () => Items(gas) is var items && items.Length > latest.Length && !latest.Except(items).Any());

@@ -8,8 +8,8 @@ public class J03_DisplaySettings : GasTestCase
         gas.Launch();
         gas.OpenPopup();
         gas.WaitUntil("Claude's session shows 28% left", () => SessionPercent(gas) == 28);
-        gas.WaitUntil("Claude's session has a reset line", () => ResetWording(gas).Length > 0);
-        var countdown = ResetWording(gas);
+        var countdown = "";
+        gas.WaitUntil("Claude's session has a reset line", () => (countdown = ResetWording(gas)).Length > 0);
 
         gas.OpenSettings();
         gas.SetToggle(Ids.UsageDisplay, false);

@@ -221,7 +221,16 @@ public sealed class GasApp : IDisposable
     public void WaitUntilShown(string id, string container) =>
         WaitUntil($"{id} is shown inside {container}", () => Shown(id) && Bounds(container).Contains(Bounds(id)));
 
-    public void WaitUntilGone(string id, string what) => WaitUntil(what, () => !Shown(id));
+    /// Gone for a moment is not enough: a row is also away while the popup builds it again.
+    public void WaitUntilGone(string id, string what)
+    {
+        var gone = Stopwatch.StartNew();
+        WaitUntil(what, () =>
+        {
+            if (Shown(id)) gone.Restart();
+            return gone.Elapsed >= Settled;
+        });
+    }
 
     public void WaitUntil(string what, Func<bool> condition)
     {

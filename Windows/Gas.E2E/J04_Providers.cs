@@ -18,12 +18,10 @@ public class J04_Providers : GasTestCase
         gas.SetToggle(Ids.SettingsProvider("openai"), false);
         gas.SetToggle(Ids.SettingsProvider("gemini"), false);
         var last = Ids.SettingsProvider("claude");
-        gas.WaitUntil("the switch of the last provider cannot be clicked", () => gas.Shown(last) && !gas.Enabled(last));
-        Assert.True(gas.IsOn(last), "the last provider is off");
+        gas.WaitUntil("the switch of the last provider is on and cannot be clicked", () => gas.Shown(last) && !gas.Enabled(last) && gas.IsOn(last) == true);
 
         gas.SetToggle(Ids.SettingsProvider("gemini"), true);
-        gas.WaitUntil("Claude can be turned off again with a second provider on", () => gas.Enabled(last));
-        Assert.True(gas.IsOn(last), "Claude went off by itself");
+        gas.WaitUntil("Claude can be turned off again with a second provider on", () => gas.Enabled(last) && gas.IsOn(last) == true);
         gas.OpenPopup();
         Check(gas, ["claude", "gemini"]);
     });
