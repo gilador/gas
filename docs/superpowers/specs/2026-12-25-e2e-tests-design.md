@@ -72,7 +72,7 @@ What the harness must do because of this:
 
 ### Windows spike, 2026-12-26 and 27
 
-Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. On the owner's Windows 11 PC they also passed three times in a row, 14 to 16 seconds a run. The owner's gas kept running, and its settings and startup entry did not change.
+Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. On the owner's Windows 11 PC they also passed three times in a row, 14 to 16 seconds a run. The owner's gas kept running, and its settings and startup entry did not change. With J03 to J12, all 12 journeys passed five times in a row there at 3840 by 2160, about 87 seconds a run, again without a change to the owner's gas.
 
 | Question | Result |
 | --- | --- |
