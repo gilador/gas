@@ -39,7 +39,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `popup.provider.<id>.useReset`: the Use reset button
 - `panel`: the floating panel
 - `panel.provider.<id>`: one provider in the panel
-- `panel.holiday`: the holiday decoration, there only while it is drawn
+- `panel.holiday`: the hat of the holiday decoration, there only while it is drawn
 - `settings`: the Settings window
 - `settings.setup`: the button in Settings that opens Setup
 - `settings.sidebar.<section>`, `settings.section.<section>`: a sidebar item and the header of its section. `<section>` is `general`, `display`, `providers`, `notifications`, `floatingPanel`, `privacy` or `about`
@@ -49,7 +49,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `dialog.message`: its text
 - `dialog.primary`: its action button, or the only button of a notice
 - `dialog.secondary`: its Cancel button
-- `whatsnew`: What's new, in the popup or its own window
+- `whatsnew`: the title of What's new, in the popup or its own window
 - `whatsnew.item.<n>`: one item, from 0, the latest first and then the history
 - `whatsnew.earlier`: the button that shows the history
 - `whatsnew.done`: the button that closes it

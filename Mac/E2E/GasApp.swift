@@ -22,8 +22,7 @@ final class GasApp {
         var launchEnvironment = ["GAS_DEBUG_DEMO": "1", "GAS_STATE_DIR": stateFolder?.path ?? ""]
         if fresh { launchEnvironment["GAS_DEBUG_RESET_DEFAULTS"] = "1" }
         app.launchEnvironment = launchEnvironment.merging(environment) { _, new in new }
-        // The left edge: clear of the default corner, where the developer's own panel may be, and of gas's centered windows.
-        // They win over the saved position, so a test of that position goes without them.
+        // The left edge is clear of the developer's own panel. These win over a saved position.
         app.launchArguments = placesPanel ? ["-desktopPanelOriginX", "40", "-desktopPanelOriginY", "200"] : []
         app.launch()
         return app
@@ -105,7 +104,8 @@ final class GasApp {
         let card = element(Ids.dialog)
         let button = element(Ids.dialogPrimary)
         var pressed = Date.distantPast
-        var released = Date.distantPast
+        // The first click waits out the card's own delay, and a later one must not count as a double click.
+        var nextClick = Date().addingTimeInterval(0.8)
         wait(quits ? "gas quits after a yes" : "the dialog closes after a yes") {
             // A query fails the test once the app is gone, so its state comes first.
             if quits {
@@ -113,10 +113,10 @@ final class GasApp {
             } else if !card.exists {
                 return true
             }
-            guard Date().timeIntervalSince(released) >= 1, button.exists, button.isHittable else { return false }
+            guard Date() >= nextClick, button.exists, button.isHittable else { return false }
             pressed = Date()
             button.click()
-            released = Date()
+            nextClick = Date().addingTimeInterval(NSEvent.doubleClickInterval + 0.5)
             return false
         }
         return pressed
@@ -168,10 +168,15 @@ final class GasApp {
         let inView = { control.exists && !control.frame.isEmpty && window.frame.inset(top: 60, bottom: 20).contains(control.frame) }
         if !inView() { click(Ids.settingsSidebar(Ids.settingsSection(of: id))) }
         var lastFrame = CGRect.null
+        var since = Date()
         wait("\(id) is in view in Settings and can be clicked") {
             guard inView() else { return false }
-            defer { lastFrame = control.frame }
-            return control.frame == lastFrame && control.isHittable
+            let frame = control.frame
+            if frame != lastFrame {
+                lastFrame = frame
+                since = Date()
+            }
+            return Date().timeIntervalSince(since) >= 0.3 && control.isHittable
         }
     }
 
@@ -197,7 +202,7 @@ final class GasApp {
     func isShown(_ id: String, inside container: String) -> Bool {
         let element = element(id)
         let outer = self.element(container)
-        return element.exists && outer.exists && !element.frame.isEmpty && outer.frame.contains(element.frame)
+        return element.exists && outer.exists && !element.frame.isEmpty && outer.frame.contains(element.frame) && element.isHittable
     }
 
     func waitUntilGone(_ id: String, _ what: String) {

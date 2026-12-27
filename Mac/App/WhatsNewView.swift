@@ -26,6 +26,7 @@ struct WhatsNewView: View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
             Text("What's new in gas")
                 .font(embedded ? .headline : .title2.bold())
+                .accessibilityIdentifier("whatsnew")
             ForEach(Array(WhatsNew.items.enumerated()), id: \.element.title) { index, item in
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: item.symbol)
@@ -58,8 +59,6 @@ struct WhatsNewView: View {
         }
         .padding(embedded ? 0 : 22)
         .frame(width: embedded ? nil : 320, alignment: .topLeading)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("whatsnew")
     }
 
     private var earlier: some View {

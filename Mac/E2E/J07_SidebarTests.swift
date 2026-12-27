@@ -7,7 +7,7 @@ final class J07_SidebarTests: GasTestCase {
         gas.openSettings()
         gas.waitUntilShown(Ids.settingsSection("general"), inside: Ids.settings)
 
-        for section in ["about", "general"] {
+        for section in ["about", "notifications", "general"] {
             let header = Ids.settingsSection(section)
             XCTAssertFalse(gas.isShown(header, inside: Ids.settings), "\(section) is in view before the click")
             XCTAssertFalse(isSelected(section), "\(section) is selected before the click")
@@ -15,7 +15,11 @@ final class J07_SidebarTests: GasTestCase {
             gas.click(Ids.settingsSidebar(section))
             gas.waitUntilShown(header, inside: Ids.settings)
             gas.wait("\(section) is selected in the sidebar") { self.isSelected(section) }
-            _ = gas.settledFrame(header, "the page stops at \(section)")
+            let stopped = gas.settledFrame(header, "the page stops at \(section)")
+            if section != "about" {
+                let window = gas.element(Ids.settings).frame
+                XCTAssertLessThan(stopped.minY - window.minY, 150, "\(section) is not at the top of the page")
+            }
             XCTAssertTrue(gas.isShown(header, inside: Ids.settings), "the page scrolled past \(section)")
             XCTAssertTrue(isSelected(section), "\(section) lost its selection when the scroll ended")
         }

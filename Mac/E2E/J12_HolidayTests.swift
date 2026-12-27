@@ -6,8 +6,11 @@ final class J12_HolidayTests: GasTestCase {
         gas.closePrivacyNotice()
         gas.waitUntilShown(Ids.panel)
         let decoration = gas.element(Ids.panelHoliday)
-        gas.wait("the decoration sits on the panel") {
-            decoration.exists && !decoration.frame.isEmpty && decoration.frame.intersects(self.gas.panelFrame())
+        gas.wait("the hat sits on the panel's top left corner") {
+            guard decoration.exists, !decoration.frame.isEmpty else { return false }
+            let hat = decoration.frame
+            let panel = self.gas.panelFrame()
+            return hat.width < 45 && abs(hat.midX - panel.minX) < 20 && hat.minY < panel.minY && abs(hat.maxY - panel.minY) < 20
         }
 
         gas.openSettings()
