@@ -61,8 +61,9 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.pdb"; Flags: ignorevers
 Name: "{userprograms}\{#AppTitle}"; Filename: "{app}\Gas.exe"; WorkingDir: "{app}"
 
 [Run]
-Filename: "{app}\Gas.exe"; WorkingDir: "{app}"; Description: "Start gas"; Flags: nowait postinstall skipifsilent; Check: StartAfterInstall
-Filename: "{app}\Gas.exe"; WorkingDir: "{app}"; Flags: nowait; Check: StartSilently
+; Explorer starts gas because Setup passes RedirectionGuard on to its children, and with it gas cannot follow the links the Codex installer makes.
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Gas.exe"""; Description: "Start gas"; Flags: nowait postinstall skipifsilent; Check: StartAfterInstall
+Filename: "{win}\explorer.exe"; Parameters: """{app}\Gas.exe"""; Flags: nowait; Check: StartSilently
 
 [Code]
 function OpenEventW(Access: Cardinal; Inherit: Boolean; Name: String): THandle; external 'OpenEventW@kernel32.dll stdcall';
