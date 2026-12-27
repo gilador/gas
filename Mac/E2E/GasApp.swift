@@ -196,13 +196,14 @@ final class GasApp {
     }
 
     func waitUntilShown(_ id: String, inside container: String) {
-        wait("\(id) is shown inside \(container)") { self.isShown(id, inside: container) }
+        let element = element(id)
+        wait("\(id) is shown inside \(container)") { self.isInside(id, container) && element.isHittable }
     }
 
-    func isShown(_ id: String, inside container: String) -> Bool {
+    func isInside(_ id: String, _ container: String) -> Bool {
         let element = element(id)
         let outer = self.element(container)
-        return element.exists && outer.exists && !element.frame.isEmpty && outer.frame.contains(element.frame) && element.isHittable
+        return element.exists && outer.exists && !element.frame.isEmpty && outer.frame.contains(element.frame)
     }
 
     func waitUntilGone(_ id: String, _ what: String) {
