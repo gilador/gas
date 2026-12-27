@@ -37,6 +37,7 @@ struct MenuContentView: View {
                                 .font(.caption.bold())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityIdentifier("popup.whatsnew")
                     }
                 }
             if showsWhatsNew {
@@ -76,9 +77,7 @@ struct MenuContentView: View {
                     Text(footer)
                         .font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("popup.updated")
-                        #if DEBUG
-                        .modifier(DemoFetchTime(updated: viewModel.refreshCounter.updated))
-                        #endif
+                        .demoValue(viewModel.refreshCounter.updated?.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
                 }
             }
         }
@@ -165,21 +164,6 @@ struct MenuContentView: View {
         return "Try again in \(seconds) second\(seconds == 1 ? "" : "s")"
     }
 }
-
-#if DEBUG
-/// The time of the last fetch for a test to read; VoiceOver outside demo mode keeps reading the text.
-private struct DemoFetchTime: ViewModifier {
-    let updated: Date?
-
-    func body(content: Content) -> some View {
-        if DemoMode.isOn, let updated {
-            content.accessibilityValue(updated.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)))
-        } else {
-            content
-        }
-    }
-}
-#endif
 
 struct LimitRow: View {
     let limit: UsageLimit

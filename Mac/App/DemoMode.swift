@@ -1,4 +1,4 @@
-import Foundation
+import SwiftUI
 import UsageCore
 
 enum DemoMode {
@@ -20,6 +20,22 @@ enum DemoMode {
     #else
     static let isOn = false
     #endif
+}
+
+extension View {
+    /// A value for a test to read; VoiceOver outside demo mode keeps reading the view as it is.
+    @ViewBuilder
+    func demoValue(_ value: @autoclosure () -> String?) -> some View {
+        #if DEBUG
+        if DemoMode.isOn, let value = value() {
+            accessibilityValue(value)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
 }
 
 #if DEBUG

@@ -77,6 +77,7 @@ public sealed record UpdateBannerView
     public string Text { get; init; } = "";
     public bool Bold { get; init; }
     public bool Busy { get; init; }
+    public string? DemoPhase { get; init; }
     public Brush TextBrush { get; init; } = Brushes.Transparent;
     public IReadOnlyList<UpdateButtonView> Buttons { get; init; } = [];
 

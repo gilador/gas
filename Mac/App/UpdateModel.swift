@@ -24,6 +24,9 @@ final class UpdateModel: ObservableObject {
     private let client: ReleaseClient
     private let downloader: UpdateDownloader
     private var timer: Timer?
+    #if DEBUG
+    private var isMadeUp = false
+    #endif
 
     init() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
@@ -31,7 +34,30 @@ final class UpdateModel: ObservableObject {
         client = ReleaseClient(httpClient: URLSessionHTTPClient(), appVersion: version)
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         downloader = UpdateDownloader(directory: caches.appendingPathComponent("com.gilad.agentusage/updates", isDirectory: true))
+        #if DEBUG
+        if let madeUp = Self.madeUpPhase(environment: ProcessInfo.processInfo.environment) {
+            phase = madeUp
+            isMadeUp = true
+        }
+        #endif
     }
+
+    #if DEBUG
+    private static func madeUpPhase(environment: [String: String]) -> Phase? {
+        guard let fake = DebugUpdate.parse(environment: environment) else { return nil }
+        let version = fake.version
+        let installer = ReleaseClient.downloadPrefix + "v\(version)/" + ReleasePlatform.macOS.installerName(version)
+        guard let page = URL(string: "https://github.com/gilador/gas/releases/tag/v\(version)"), let pkg = URL(string: installer),
+              let checksum = URL(string: installer + ".sha256") else { return nil }
+        let release = ReleaseInfo(version: version, pageURL: page, pkgURL: pkg, checksumURL: checksum)
+        switch fake.phase {
+        case "", "available": return .available(release)
+        case "downloading": return .downloading(release)
+        case "failed": return .failed(release, "the download did not finish")
+        default: return nil
+        }
+    }
+    #endif
 
     var showsDot: Bool {
         switch phase {
@@ -45,6 +71,9 @@ final class UpdateModel: ObservableObject {
     }
 
     func start() {
+        #if DEBUG
+        guard !isMadeUp else { return }
+        #endif
         guard !DemoMode.isOn else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 60) { [weak self] in
             Task { @MainActor in await self?.check(manual: false) }
@@ -56,6 +85,9 @@ final class UpdateModel: ObservableObject {
     }
 
     func check(manual: Bool) async {
+        #if DEBUG
+        guard !isMadeUp else { return }
+        #endif
         guard manual || Self.autoCheckEnabled, let installed else { return }
         guard !DemoMode.isOn else {
             if manual { phase = .upToDate }
@@ -81,6 +113,9 @@ final class UpdateModel: ObservableObject {
     }
 
     func update() async {
+        #if DEBUG
+        guard !isMadeUp else { return }
+        #endif
         guard !DemoMode.isOn else { return }
         let release: ReleaseInfo
         switch phase {

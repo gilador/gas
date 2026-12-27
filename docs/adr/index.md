@@ -35,3 +35,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0028](0028-all-providers-refresh-together.md) | All providers refresh together, on one timer | Accepted |
 | [0029](0029-explorer-starts-gas-after-an-install.md) | Explorer starts gas after an install on Windows | Proposed |
 | [0031](0031-the-update-test-stands-in-for-github.md) | The update test stands in for GitHub | Proposed |
+| [0032](0032-user-journeys-are-tested-in-both-apps-before-a-pull-request.md) | User journeys are tested in both apps before a pull request | Proposed |

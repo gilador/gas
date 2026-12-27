@@ -17,7 +17,7 @@ public class J01_FirstRun : GasTestCase
         var before = gas.UpdatedAt();
         gas.OpenSetup();
         foreach (var provider in GasApp.Providers) gas.WaitUntilShown(Ids.SetupRow(provider), Ids.Setup);
-        Assert.Equal(GasApp.Providers.Select(Ids.SetupRow), gas.IdsInside(Ids.Setup, Ids.SetupRows));
+        gas.WaitUntil("Setup has one row per provider, in display order", () => gas.IdsInside(Ids.Setup, Ids.SetupRows).SequenceEqual(GasApp.Providers.Select(Ids.SetupRow)));
 
         gas.Launch(fresh: false);
         gas.OpenPopup();

@@ -1,6 +1,6 @@
 # End-to-end tests for the Mac and Windows apps
 
-Status: proposed, 2026-12-25. Not built
+Status: phases 1 and 2 are built, 2026-12-27
 
 ## Why
 
@@ -72,7 +72,7 @@ What the harness must do because of this:
 
 ### Windows spike, 2026-12-26 and 27
 
-Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. On the owner's Windows 11 PC they also passed three times in a row, 14 to 16 seconds a run. The owner's gas kept running, and its settings and startup entry did not change.
+Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on .NET 10: J01 and J02 passed three times in a row, 14 to 24 seconds a run after the build ([run](https://github.com/gilador/gas/actions/runs/51998494193)). Each failed when an id it uses was broken on purpose. On the owner's Windows 11 PC they also passed three times in a row, 14 to 16 seconds a run. The owner's gas kept running, and its settings and startup entry did not change. With J03 to J12, all 12 journeys passed five times in a row there at 3840 by 2160, about 87 seconds a run, again without a change to the owner's gas.
 
 | Question | Result |
 | --- | --- |
@@ -80,7 +80,7 @@ Run on GitHub's `windows-2022` machine at 1024 by 768, with FlaUI.UIA3 5.0.0 on 
 | What if the icon is behind the arrow? | The call returns `S_FALSE` and the arrow's position. A first click opens the flyout, then the icon has its own position for the second click. Both places happened on the runner |
 | Can a test see the popup and the panel? | Yes, both are top-level windows of the process, found by id. WPF layout panels are not in the tree, so groups that need an id are wrapped in `AutomationGroup` |
 | What does a demo launch show at 91%? | Two Windows notifications, Claude at 72% and OpenAI at 91%, and no dialog |
-| Can a test drag the panel? | Not tried. It belongs to phase 2 |
+| Can a test drag the panel? | Yes, with a real press, move and release on an icon: it moved by exactly 200 and -50 (phase 2) |
 
 What the harness must do because of this:
 
@@ -88,6 +88,7 @@ What the harness must do because of this:
 - Set both alert limits to 100 in the start settings, so no notification covers the tray and the popup
 - Write the start settings to `demo\settings.json` in the state folder: the demo engine does not read the file above it
 - Click the tray icon again after 3 seconds if nothing opened
+- Read a row of the popup only inside a wait: each new state builds the rows again, and for a moment a row has no place and no text
 
 ## Design
 

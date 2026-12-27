@@ -170,14 +170,13 @@ public struct UpdateServices: Sendable {
     }
 
     static func debugRelease(environment: [String: String], isDebug: Bool) -> (release: ReleaseInfo, phase: UpdatePhase)? {
-        guard isDebug, let raw = environment["GAS_DEBUG_UPDATE"], !raw.isEmpty else { return nil }
-        let parts = raw.split(separator: ":", maxSplits: 1).map(String.init)
-        guard let version = AppVersion(parts[0]) else { return nil }
+        guard let fake = DebugUpdate.parse(environment: environment, isDebug: isDebug) else { return nil }
+        let version = fake.version
         let installer = ReleaseClient.downloadPrefix + "v\(version)/gas-\(version)-windows-x64.exe"
         guard let page = URL(string: "https://github.com/gilador/gas/releases/tag/v\(version)"), let pkg = URL(string: installer),
               let checksum = URL(string: installer + ".sha256") else { return nil }
         let release = ReleaseInfo(version: version, pageURL: page, pkgURL: pkg, checksumURL: checksum)
-        switch parts.count > 1 ? parts[1] : "" {
+        switch fake.phase {
         case "": return (release, .idle)
         case "available": return (release, .available(release))
         case "downloading": return (release, .downloading(release))

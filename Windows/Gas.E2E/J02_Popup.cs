@@ -17,19 +17,23 @@ public class J02_Popup : GasTestCase
         gas.OpenPopup();
 
         foreach (var provider in GasApp.Providers) gas.WaitUntilShown(Ids.PopupProvider(provider), Ids.Popup);
-        var tops = GasApp.Providers.Select(provider => gas.Bounds(Ids.PopupProvider(provider)).Top).ToList();
-        Assert.True(tops.Zip(tops.Skip(1)).All(pair => pair.First < pair.Second), $"providers out of order: {string.Join(", ", tops)}");
+        // Each new state builds the rows again, and until then a row has no place and no text.
+        gas.WaitUntil("the providers are in display order", () =>
+        {
+            var tops = GasApp.Providers.Select(provider => gas.Bounds(Ids.PopupProvider(provider))).TakeWhile(row => !row.IsEmpty).Select(row => row.Top).ToList();
+            return tops.Count == GasApp.Providers.Length && tops.Zip(tops.Skip(1)).All(pair => pair.First < pair.Second);
+        });
 
         foreach (var (provider, limit, used) in PercentUsed)
         {
             var value = Ids.LimitValue(provider, limit);
             gas.WaitUntilShown(value, Ids.Popup);
             // A fresh install shows what is left.
-            Assert.Equal((100 - used).ToString(), string.Concat(gas.Text(value).TakeWhile(char.IsAsciiDigit)));
+            gas.WaitUntil($"{value} is {100 - used}", () => gas.Percent(provider, limit) == 100 - used);
 
             var reset = Ids.LimitReset(provider, limit);
             gas.WaitUntilShown(reset, Ids.Popup);
-            Assert.NotEmpty(gas.Text(reset));
+            gas.WaitUntil($"{reset} has a text", () => gas.Text(reset).Length > 0);
         }
 
         gas.WaitUntilShown(Ids.PopupUpdated, Ids.Popup);

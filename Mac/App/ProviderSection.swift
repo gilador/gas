@@ -23,7 +23,7 @@ struct ProviderSection: View {
                     TimelineView(.everyMinute) { _ in
                         let state = resets()
                         ResetBadge(count: state.countText ?? "", help: state.countHelp,
-                                   onUse: state.button == .ready ? onUseReset : nil)
+                                   onUse: state.button == .ready ? onUseReset : nil, identifier: "\(id).resets")
                     }
                 }
             }
@@ -60,6 +60,7 @@ struct ProviderSection: View {
                             .disabled(state.button == .checking)
                             .controlSize(.small)
                             .fixedSize()
+                            .accessibilityIdentifier("\(id).useReset")
                     }
                 }
             }

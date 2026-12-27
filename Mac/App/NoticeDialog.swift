@@ -117,6 +117,7 @@ final class NoticeDialogPresenter {
         host.tracker = pointer
         host.sizingOptions = [.intrinsicContentSize]
         panel.contentView = host
+        panel.setAccessibilityIdentifier("dialog")
         self.panel = panel
         self.host = host
     }
@@ -194,6 +195,7 @@ struct NoticeDialogView: View {
                     }
                 }
                 DialogButton(title: "Copy that", color: single?.badge.accent ?? .primary, pointer: pointer, action: onDismiss)
+                    .accessibilityIdentifier("dialog.primary")
             case .confirmation(let request, let ticket):
                 VStack(spacing: 10) {
                     header(request.badge)
@@ -203,9 +205,11 @@ struct NoticeDialogView: View {
                     DialogButton(title: ResetText.cancel, color: .secondary, fillsWidth: true, pointer: pointer) {
                         onAnswer(ticket, false)
                     }
+                    .accessibilityIdentifier("dialog.secondary")
                     DialogButton(title: request.action, color: request.actionColor, fillsWidth: true, pointer: pointer) {
                         onAnswer(ticket, true)
                     }
+                    .accessibilityIdentifier("dialog.primary")
                 }
                 // New buttons for each confirmation: a press that began on the last one must not end on this one.
                 .id(ticket)
@@ -250,6 +254,7 @@ struct NoticeDialogView: View {
             Text(detail)
                 .font(.system(size: 13))
                 .foregroundStyle(.secondary)
+                .accessibilityIdentifier("dialog.message")
         }
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)

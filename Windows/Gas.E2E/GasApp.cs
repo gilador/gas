@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using FlaUI.Core.AutomationElements;
 using FlaUI.Core.Capturing;
+using FlaUI.Core.Definitions;
 using FlaUI.Core.Exceptions;
 using FlaUI.Core.Input;
 using FlaUI.UIA3;
@@ -24,6 +25,7 @@ public sealed class GasApp : IDisposable
     private const string StartSettings = """{"desktopPanelOriginX":40,"desktopPanelOriginY":200,"warningThreshold":100,"criticalThreshold":100}""";
 
     private static readonly TimeSpan Pause = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan Settled = TimeSpan.FromMilliseconds(300);
     private static readonly TimeSpan LostClick = TimeSpan.FromSeconds(3);
 
     private readonly UIA3Automation _automation = new();
@@ -51,6 +53,8 @@ public sealed class GasApp : IDisposable
         _process = Process.Start(start);
     }
 
+    public bool Running => _process is { HasExited: false };
+
     public string SavedSettings() => ReadShared(SettingsFile);
 
     /// Any window of the app, or a control in one.
@@ -70,21 +74,53 @@ public sealed class GasApp : IDisposable
     public Rectangle Bounds(string id) =>
         Element(id) is { } element && !element.Properties.IsOffscreen.ValueOrDefault ? element.Properties.BoundingRectangle.ValueOrDefault : Rectangle.Empty;
 
+    public bool Enabled(string id) => Element(id)?.Properties.IsEnabled.ValueOrDefault == true;
+
+    public bool Selected(string id) => Element(id)?.Patterns.SelectionItem.PatternOrDefault?.IsSelected.ValueOrDefault == true;
+
+    public bool? IsOn(string id) => Element(id)?.Patterns.Toggle.PatternOrDefault?.ToggleState.ValueOrDefault is { } state ? state == ToggleState.On : null;
+
+    /// What a demo run tells tests about an element and shows to nobody.
+    public string DemoStatus(string id) => Element(id)?.Properties.ItemStatus.ValueOrDefault ?? "";
+
     public string Text(string id) => Element(id)?.Properties.Name.ValueOrDefault ?? "";
 
+    /// The number the popup shows for a limit.
+    public int? Percent(string provider, string limit) =>
+        int.TryParse(string.Concat(Text(Ids.LimitValue(provider, limit)).TakeWhile(char.IsAsciiDigit)), out var percent) ? percent : null;
+
     public Rectangle PanelRect() => Bounds(Ids.Panel);
+
+    /// The panel once it meets the condition and nothing moves it any more.
+    public Rectangle SettledPanel(string what, Func<Rectangle, bool> condition)
+    {
+        var last = Rectangle.Empty;
+        var still = Stopwatch.StartNew();
+        WaitUntil(what, () =>
+        {
+            var now = PanelRect();
+            if (now != last)
+            {
+                last = now;
+                still.Restart();
+            }
+            return !now.IsEmpty && condition(now) && still.Elapsed >= Settled;
+        });
+        return last;
+    }
 
     /// The ids under one element that start with a prefix, top to bottom.
     public string[] IdsInside(string container, string prefix) =>
         (Element(container)?.FindAllDescendants() ?? [])
             .Where(element => (element.Properties.AutomationId.ValueOrDefault ?? "").StartsWith(prefix, StringComparison.Ordinal))
+            .Where(element => !element.Properties.IsOffscreen.ValueOrDefault)
             .OrderBy(element => element.Properties.BoundingRectangle.ValueOrDefault.Top)
             .Select(element => element.Properties.AutomationId.Value)
             .ToArray();
 
     /// The time of the last fetch the popup shows, in whole seconds.
     public DateTimeOffset? UpdatedAt() =>
-        DateTimeOffset.TryParse(Element(Ids.PopupUpdated)?.Properties.ItemStatus.ValueOrDefault, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
+        DateTimeOffset.TryParse(DemoStatus(Ids.PopupUpdated), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var time) ? time : null;
 
     public void OpenPopup()
     {
@@ -103,31 +139,98 @@ public sealed class GasApp : IDisposable
         WaitUntilShown(Ids.Popup);
     }
 
-    public void OpenSetup()
+    public void OpenSettings()
     {
+        OpenPopup();
         Click(Ids.PopupSettings);
         WaitUntilShown(Ids.Settings);
-        WaitUntil("the Setup button can be clicked", () =>
-        {
-            if (Hittable(Ids.SettingsSetup)) return true;
-            Mouse.Position = Center(Bounds(Ids.Settings));
-            Mouse.Scroll(-1);
-            return false;
-        });
+    }
+
+    public void OpenSetup()
+    {
+        OpenSettings();
+        BringIntoSettings(Ids.SettingsSetup);
         Click(Ids.SettingsSetup);
         WaitUntilShown(Ids.Setup);
     }
 
+    /// Settings has to be open.
+    public void SetToggle(string id, bool on)
+    {
+        BringIntoSettings(id);
+        WaitUntil($"{id} has a state", () => IsOn(id) is not null);
+        if (IsOn(id) == on) return;
+        Click(id);
+        WaitUntil($"{id} is {(on ? "on" : "off")} after a click", () => IsOn(id) == on);
+    }
+
+    /// Quits as a user does, and tells how long gas took after the yes.
+    public TimeSpan Quit()
+    {
+        OpenPopup();
+        Click(Ids.PopupQuit);
+        WaitUntilShown(Ids.Dialog);
+        Click(Ids.DialogPrimary);
+        var watch = Stopwatch.StartNew();
+        Assert.True(_process!.WaitForExit(Timeout), $"not in {Timeout.TotalSeconds:0} s: gas quits after a yes");
+        return watch.Elapsed;
+    }
+
+    public void CancelDialog()
+    {
+        Click(Ids.DialogSecondary);
+        WaitUntilGone(Ids.Dialog, "the dialog closes after Cancel");
+    }
+
     public void Click(string id)
     {
-        WaitUntil($"{id} can be clicked", () => Hittable(id));
-        Mouse.Click(Center(Bounds(id)));
+        var target = Rectangle.Empty;
+        WaitUntil($"{id} can be clicked", () =>
+        {
+            if (!Hittable(id)) return false;
+            target = Bounds(id);
+            return !target.IsEmpty;
+        });
+        Mouse.Click(Center(target));
+    }
+
+    /// Presses in the middle of an element and lets go at a distance from there.
+    public void Drag(string id, Size move)
+    {
+        var target = Rectangle.Empty;
+        WaitUntil($"{id} can be dragged", () =>
+        {
+            if (!Hittable(id)) return false;
+            target = Bounds(id);
+            return !target.IsEmpty;
+        });
+        Mouse.Position = Center(target);
+        Mouse.Down(MouseButton.Left);
+        try
+        {
+            Mouse.MoveTo(Center(target) + move);
+        }
+        finally
+        {
+            Mouse.Up(MouseButton.Left);
+        }
     }
 
     public void WaitUntilShown(string id) => WaitUntil($"{id} is shown", () => Shown(id));
 
     public void WaitUntilShown(string id, string container) =>
         WaitUntil($"{id} is shown inside {container}", () => Shown(id) && Bounds(container).Contains(Bounds(id)));
+
+    /// Gone for a moment is not enough: a row is also away while the popup builds it again.
+    public void WaitUntilGone(string id, string what)
+    {
+        var gone = Stopwatch.StartNew();
+        WaitUntil(what, () =>
+        {
+            if (Shown(id)) gone.Restart();
+            return gone.Elapsed >= Settled;
+        });
+    }
 
     public void WaitUntil(string what, Func<bool> condition)
     {
@@ -184,8 +287,21 @@ public sealed class GasApp : IDisposable
         }
     }
 
+    /// Goes there through the sidebar, as a user does.
+    private void BringIntoSettings(string id)
+    {
+        if (!Hittable(id)) Click(Ids.SettingsSidebar(Ids.SectionOf(id)));
+        var last = Rectangle.Empty;
+        WaitUntil($"{id} is in view in Settings and the page stands still", () =>
+        {
+            var before = last;
+            last = Bounds(id);
+            return last == before && Hittable(id);
+        });
+    }
+
     /// Something else on the desktop, such as a notification, can lie over the control.
-    private bool Hittable(string id)
+    public bool Hittable(string id)
     {
         if (Element(id) is not { } element || !element.Properties.IsEnabled.ValueOrDefault || Bounds(id) is not { IsEmpty: false } bounds) return false;
         var walker = _automation.TreeWalkerFactory.GetRawViewWalker();

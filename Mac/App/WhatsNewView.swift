@@ -26,7 +26,8 @@ struct WhatsNewView: View {
         VStack(alignment: .leading, spacing: embedded ? 12 : 16) {
             Text("What's new in gas")
                 .font(embedded ? .headline : .title2.bold())
-            ForEach(WhatsNew.items, id: \.title) { item in
+                .accessibilityIdentifier("whatsnew")
+            ForEach(Array(WhatsNew.items.enumerated()), id: \.element.title) { index, item in
                 HStack(alignment: .top, spacing: 12) {
                     Image(systemName: item.symbol)
                         .font(.title3)
@@ -34,6 +35,7 @@ struct WhatsNewView: View {
                         .frame(width: 26)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(item.title).font(.headline)
+                            .accessibilityIdentifier("whatsnew.item.\(index)")
                         Text(item.detail)
                             .font(.callout)
                             .foregroundStyle(.secondary)
@@ -52,6 +54,7 @@ struct WhatsNewView: View {
                 Spacer()
                 Button("Got it", action: onDone)
                     .keyboardShortcut(.defaultAction)
+                    .accessibilityIdentifier("whatsnew.done")
             }
         }
         .padding(embedded ? 0 : 22)
@@ -73,6 +76,7 @@ struct WhatsNewView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityIdentifier("whatsnew.earlier")
             if showsEarlier {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 8) {
@@ -80,8 +84,8 @@ struct WhatsNewView: View {
                             Text(release.version)
                                 .font(.caption.bold())
                                 .foregroundStyle(.secondary)
-                            ForEach(release.items, id: \.title) { item in
-                                row(item)
+                            ForEach(Array(release.items.enumerated()), id: \.element.title) { index, item in
+                                row(item, index: firstIndex(of: release.version) + index)
                             }
                         }
                     }
@@ -93,7 +97,11 @@ struct WhatsNewView: View {
         }
     }
 
-    private func row(_ item: WhatsNewItem) -> some View {
+    private func firstIndex(of version: String) -> Int {
+        WhatsNew.items.count + WhatsNew.notes.history.prefix { $0.version != version }.reduce(0) { $0 + $1.items.count }
+    }
+
+    private func row(_ item: WhatsNewItem, index: Int) -> some View {
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: item.symbol)
                 .font(.callout)
@@ -101,6 +109,7 @@ struct WhatsNewView: View {
                 .frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(item.title).font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("whatsnew.item.\(index)")
                 Text(item.detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
