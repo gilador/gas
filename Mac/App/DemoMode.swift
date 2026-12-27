@@ -51,8 +51,8 @@ struct DemoSetupRunner: SetupRunner {
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus { .loggedIn }
     func sleepForStatusCheck() async {}
 
-    func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await viewModel.refreshAfterCurrent(asking: [provider])
+    func refresh(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus? {
+        await viewModel.refreshAfterCurrent(asking: [provider], signedIn: afterSignIn ? [provider] : [])
         return viewModel.board.snapshot(for: provider)?.status
     }
 }

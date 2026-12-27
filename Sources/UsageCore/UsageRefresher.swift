@@ -2,15 +2,18 @@ import Foundation
 
 public enum UsageRefresher {
     /// Inside the shared wait a manual refresh fetches nothing, unless `asking` names a provider the user just acted on.
+    /// The last answer of a provider in `signedIn` came from the old sign-in, so its own debounce does not hold it back.
     public static func refresh(_ board: UsageBoard, providers: [any UsageProvider],
                                now: Date = Date(), manual: Bool = false,
-                               urgent: Set<ProviderID> = [], asking: Set<ProviderID> = []) async -> UsageBoard {
+                               urgent: Set<ProviderID> = [], asking: Set<ProviderID> = [],
+                               signedIn: Set<ProviderID> = []) async -> UsageBoard {
         let waiting = manual && manualWaitEnd(board, providers: providers, now: now) != nil
         let dueProviders = providers.filter { provider in
             if waiting, asking.isEmpty { return false }
             if case .rateLimited(let until, _)? = board.snapshot(for: provider.id)?.status, until > now {
                 return accountChanged(provider, since: board)
             }
+            if signedIn.contains(provider.id) { return true }
             return nextRequestDate(board, provider: provider, now: now, manual: manual, urgent: urgent) <= now
         }
         // Clearing a remembered Keychain denial can bring its prompt back, so only for a provider the user asked for.

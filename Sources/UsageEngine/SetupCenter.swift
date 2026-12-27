@@ -22,7 +22,7 @@ public final class SetupBoard: @unchecked Sendable {
 /// What the Mac app's `SetupModel` does, for the engine: one `SetupFlow` per CLI, plus the sign-in console.
 @MainActor
 final class SetupCenter {
-    typealias Refresh = @Sendable (ProviderID) async -> FetchStatus?
+    typealias Refresh = @Sendable (_ provider: ProviderID, _ afterSignIn: Bool) async -> FetchStatus?
     typealias TurnOn = @Sendable (ProviderID) async -> Void
     typealias Changed = @Sendable () -> Void
 
@@ -97,7 +97,7 @@ final class SetupCenter {
                                   check: { await backend.checkLogin(tool, executable: executable) },
                                   onSignedIn: {
             try? FileManager.default.removeItem(at: marker)
-            _ = await refresh(provider)
+            _ = await refresh(provider, true)
         })
         return (true, watch)
     }
@@ -142,8 +142,8 @@ private struct EngineSetupRunner: SetupRunner {
         await sleep(2)
     }
 
-    func refresh(_ provider: ProviderID) async -> FetchStatus? {
-        await refreshUsage(provider)
+    func refresh(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus? {
+        await refreshUsage(provider, afterSignIn)
     }
 }
 

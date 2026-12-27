@@ -42,4 +42,11 @@ final class ClaudeCredentialsTests: XCTestCase {
             XCTAssertEqual($0 as? TokenReaderError, .malformed)
         }
     }
+
+    func testAnEmptiedSignInMeansLoggedOut() {
+        let json = Data(#"{"claudeAiOauth":{"accessToken":"","refreshToken":"","expiresAt":0}}"#.utf8)
+        XCTAssertThrowsError(try ClaudeCredentials.parse(json)) {
+            XCTAssertEqual($0 as? TokenReaderError, .notFound)
+        }
+    }
 }

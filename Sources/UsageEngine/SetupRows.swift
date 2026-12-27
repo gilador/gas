@@ -77,6 +77,8 @@ public enum SetupRows {
             return (hasPage ? [page] : []) + [tryAgain]
         case .notLoggedIn, .loginTimedOut:
             return [SetupButton(id: SetupAction.setUp.rawValue, label: "Sign in", style: .primary)]
+        case .signInNeeded:
+            return [SetupButton(id: SetupAction.setUp.rawValue, label: "Sign in", style: .primary), tryAgain]
         case .installFailed:
             return [tryAgain] + (hasPage ? [page] : [])
         case .readError, .binaryNotFound, .loginCheckFailed, .cancelled:
@@ -99,6 +101,7 @@ public enum SetupRows {
         case .notLoggedIn: return "notLoggedIn"
         case .rateLimited: return "rateLimited"
         case .readError: return "readError"
+        case .signInNeeded: return "signInNeeded"
         case .turnedOff: return "turnedOff"
         case .installing: return "installing"
         case .waitingForSignIn: return "waitingForSignIn"
@@ -135,7 +138,7 @@ public enum SetupRows {
             return "Not logged in. Sign in opens the sign-in page in your browser."
         case .rateLimited(let until):
             return "Server busy — next try at \(time(until, calendar: calendar))"
-        case .readError(let reason): return "Can't read usage: \(readErrorReason(reason, platform: platform))"
+        case .readError(let reason), .signInNeeded(let reason): return "Can't read usage: \(readErrorReason(reason, platform: platform))"
         case .turnedOff: return "Not used"
         case .installing: return "Installing…"
         case .waitingForSignIn: return "Waiting for sign-in in your browser…"

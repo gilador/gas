@@ -14,7 +14,7 @@ public protocol SetupRunner {
     func startLogin(_ tool: CLITool, executable: URL) async -> (any SetupRunningLogin)?
     func checkLogin(_ tool: CLITool, executable: URL) async -> LoginStatus
     func sleepForStatusCheck() async
-    func refresh(_ provider: ProviderID) async -> FetchStatus?
+    func refresh(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus?
 }
 
 @MainActor
@@ -119,7 +119,7 @@ public final class SetupFlow {
         }
         stopLogin()
         state = .readingUsage
-        let status = await runner.refresh(tool.provider)
+        let status = await runner.refresh(tool.provider, afterSignIn: initial == .loggedOut)
         UsageLog.note("setup \(tool.rawValue) refresh status=\(statusName(status))")
         guard !cancelled else { return }
         state = .resolve(installed: true, loggedIn: true, enabled: true, fetchStatus: status)
@@ -144,7 +144,7 @@ public final class SetupFlow {
             return
         }
         state = .readingUsage
-        let fetchStatus = await runner.refresh(tool.provider)
+        let fetchStatus = await runner.refresh(tool.provider, afterSignIn: false)
         UsageLog.note("setup \(tool.rawValue) refresh status=\(statusName(fetchStatus))")
         guard !cancelled else { return }
         state = .resolve(installed: true, loggedIn: true, enabled: true, fetchStatus: fetchStatus)

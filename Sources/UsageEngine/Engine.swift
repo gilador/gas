@@ -276,18 +276,18 @@ public actor Engine {
     // MARK: refresh
 
     @discardableResult
-    private func startRefresh(manual: Bool, asking: Set<ProviderID> = []) -> Task<Void, Never> {
+    private func startRefresh(manual: Bool, asking: Set<ProviderID> = [], signedIn: Set<ProviderID> = []) -> Task<Void, Never> {
         if let inFlight { return inFlight }
-        let task = Task { await self.performRefresh(manual: manual, asking: asking) }
+        let task = Task { await self.performRefresh(manual: manual, asking: asking, signedIn: signedIn) }
         inFlight = task
         emitState()
         return task
     }
 
-    private func performRefresh(manual: Bool, asking: Set<ProviderID>) async {
+    private func performRefresh(manual: Bool, asking: Set<ProviderID>, signedIn: Set<ProviderID>) async {
         let previous = board
         let updated = await UsageRefresher.refresh(board, providers: enabledProviders, now: now,
-                                                   manual: manual, urgent: activeUrgent, asking: asking)
+                                                   manual: manual, urgent: activeUrgent, asking: asking, signedIn: signedIn)
         board = updated
         saveBoard()
         let now = self.now
@@ -738,6 +738,8 @@ public actor Engine {
             await inspect(followInstalled(center: center), center: center)
         case .inspect(let providers):
             await inspect(providers, center: center)
+        case .setUp(let provider) where setupBoard.rows[provider]?.needsFreshSignIn == true:
+            await signIn(provider, center: center)
         case .setUp(let provider):
             await center.setUp(provider)
             await setupEnded(provider, center: center)
@@ -754,14 +756,18 @@ public actor Engine {
         case .cancel(let provider):
             await center.cancel(provider)
         case .signIn(let provider):
-            let result = await center.signIn(provider, refresh: refreshCallback())
-            if result.opened {
-                _ = await result.watch?.value
-            } else {
-                openSetupRequest += 1
-                emitState()
-                await inspect(settings.providers, center: center)
-            }
+            await signIn(provider, center: center)
+        }
+    }
+
+    private func signIn(_ provider: ProviderID, center: SetupCenter) async {
+        let result = await center.signIn(provider, refresh: refreshCallback())
+        if result.opened {
+            if await result.watch?.value == .signedIn { await inspect([provider], center: center) }
+        } else {
+            openSetupRequest += 1
+            emitState()
+            await inspect(settings.providers, center: center)
         }
     }
 
@@ -826,18 +832,18 @@ public actor Engine {
     }
 
     private func refreshCallback() -> SetupCenter.Refresh {
-        { [weak self] provider in await self?.refreshForSetup(provider) ?? nil }
+        { [weak self] provider, afterSignIn in await self?.refreshForSetup(provider, afterSignIn: afterSignIn) ?? nil }
     }
 
-    func refreshForSetup(_ provider: ProviderID) async -> FetchStatus? {
-        await refreshAfterCurrent(asking: [provider])
+    func refreshForSetup(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus? {
+        await refreshAfterCurrent(asking: [provider], signedIn: afterSignIn ? [provider] : [])
         return board.snapshot(for: provider).map { Sanitizer.status($0.status) }
     }
 
     /// A refresh already under way can have started before the provider was turned on.
-    private func refreshAfterCurrent(asking: Set<ProviderID>) async {
+    private func refreshAfterCurrent(asking: Set<ProviderID>, signedIn: Set<ProviderID> = []) async {
         while let inFlight { await inFlight.value }
-        await startRefresh(manual: true, asking: asking).value
+        await startRefresh(manual: true, asking: asking, signedIn: signedIn).value
     }
 
     private func refreshAfterTurningOn(_ provider: ProviderID) {

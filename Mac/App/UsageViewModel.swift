@@ -273,18 +273,18 @@ final class UsageViewModel: ObservableObject {
     }
 
     /// A refresh already under way can have started before the provider was turned on.
-    func refreshAfterCurrent(asking: Set<ProviderID>) async {
+    func refreshAfterCurrent(asking: Set<ProviderID>, signedIn: Set<ProviderID> = []) async {
         while let inFlight { await inFlight.value }
-        await refresh(manual: true, asking: asking)
+        await refresh(manual: true, asking: asking, signedIn: signedIn)
     }
 
-    func refresh(manual: Bool = false, asking: Set<ProviderID> = []) async {
+    func refresh(manual: Bool = false, asking: Set<ProviderID> = [], signedIn: Set<ProviderID> = []) async {
         if let inFlight { return await inFlight.value }
         let task = Task { @MainActor in
             let previous = board
             let enabledProviders = self.enabledProviders
             let updated = await UsageRefresher.refresh(board, providers: enabledProviders,
-                                                       manual: manual, urgent: activeUrgent, asking: asking)
+                                                       manual: manual, urgent: activeUrgent, asking: asking, signedIn: signedIn)
             board = updated
             if UserDefaults.standard.bool(forKey: DesktopPanelView.showAccountKey) {
                 var names: [ProviderID: String] = [:]

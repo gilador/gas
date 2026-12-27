@@ -16,6 +16,7 @@ final class SetupFlowTests: XCTestCase {
         var installCalls = 0
         var loginCalls = 0
         var refreshCalls = 0
+        var refreshesAfterSignIn = 0
         var sleepCalls = 0
         var onSleep: (() -> Void)?
         var onLocate: (() async -> Void)?
@@ -49,8 +50,9 @@ final class SetupFlowTests: XCTestCase {
             sleepCalls += 1
             onSleep?()
         }
-        func refresh(_ provider: ProviderID) async -> FetchStatus? {
+        func refresh(_ provider: ProviderID, afterSignIn: Bool) async -> FetchStatus? {
             refreshCalls += 1
+            refreshesAfterSignIn += afterSignIn ? 1 : 0
             return refreshed
         }
     }
@@ -67,6 +69,19 @@ final class SetupFlowTests: XCTestCase {
         XCTAssertEqual(runner.sleepCalls, 2)
         XCTAssertEqual(runner.refreshCalls, 1)
         XCTAssertTrue(runner.login.terminated)
+    }
+
+    func testOnlyAFinishedSignInSkipsTheDebounce() async {
+        let fresh = FakeRunner()
+        fresh.checks = [.loggedOut, .loggedIn]
+        await SetupFlow(tool: .claude, runner: fresh, pollLimit: 3).setUp()
+        XCTAssertEqual([fresh.refreshCalls, fresh.refreshesAfterSignIn], [1, 1])
+        let earlier = FakeRunner()
+        await SetupFlow(tool: .claude, runner: earlier).setUp()
+        XCTAssertEqual([earlier.refreshCalls, earlier.refreshesAfterSignIn], [1, 0])
+        let again = FakeRunner()
+        await SetupFlow(tool: .claude, runner: again).tryAgain()
+        XCTAssertEqual([again.refreshCalls, again.refreshesAfterSignIn], [1, 0])
     }
 
     func testInstallFailureShowsLastOutputLineAndDoesNotSignIn() async {

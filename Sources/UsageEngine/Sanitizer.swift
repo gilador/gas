@@ -6,11 +6,12 @@ public enum Sanitizer {
     static let knownMessages: Set<String> = [
         "Keychain access error",
         "Token expired — open Claude Code to refresh",
-        "Couldn't renew — open Claude Code",
+        "Couldn't renew — sign in to Claude Code",
         "Unauthorized — open Claude Code to refresh",
         "Network unavailable — retrying",
         "Couldn't read usage data",
         "Unexpected error",
+        SetupState.rejectedSignIn,
         "Fetch failed",
         "Can't read Codex credentials",
         "Token expired — open Codex to refresh",
