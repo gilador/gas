@@ -1,0 +1,26 @@
+[
+ {
+  "journey": "J12",
+  "file": "Windows/Gas/Panel/HolidayDecoration.cs",
+  "find": "window.Art.Show(_model, _kind);",
+  "replace": ""
+ },
+ {
+  "journey": "J07",
+  "file": "Windows/Gas/Settings/SectionNavigator.cs",
+  "find": "Math.Clamp(Top(sections[index]), 0, _scroll.ScrollableHeight)",
+  "replace": "Math.Clamp(Top(sections[index]) - 200, 0, _scroll.ScrollableHeight)"
+ },
+ {
+  "journey": "J09",
+  "file": "Windows/Gas/Popup/PopupView.xaml.cs",
+  "find": "WhatsNewSection.DoneRequested += () => WhatsNewClosed?.Invoke();",
+  "replace": "WhatsNewSection.DoneRequested += () => { };"
+ },
+ {
+  "journey": "J12",
+  "file": "Windows/Gas/Panel/HolidayDecoration.cs",
+  "find": "_window?.Hide();",
+  "replace": ""
+ }
+]
