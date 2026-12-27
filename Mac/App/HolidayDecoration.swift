@@ -87,9 +87,6 @@ struct HolidayDecorationView: View {
             if enabled, let theme = clock.theme {
                 decoration(theme)
                     .opacity(1 - 0.9 * panelTransparency)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityIdentifier("panel.holiday")
-                    .accessibilityHidden(!DemoMode.isOn)
             }
         }
         .frame(width: Self.canvas.width, height: Self.canvas.height, alignment: .topLeading)
@@ -150,6 +147,9 @@ struct HolidayDecorationView: View {
             }
             .frame(width: hat.width, height: hat.height)
             .rotationEffect(Self.tilt, anchor: Self.tiltPivot)
+            .accessibilityElement(children: .ignore)
+            .accessibilityIdentifier("panel.holiday")
+            .accessibilityHidden(!DemoMode.isOn)
             .position(x: hat.midX, y: hat.midY)
             ForEach(Array(Self.sparkles(theme).enumerated()), id: \.offset) { _, spot in
                 sparkle(spot.color, at: spot.center, size: spot.size, phase: spot.phase)
