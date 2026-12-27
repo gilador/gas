@@ -30,7 +30,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force "$env:USERPROFILE\out" | Out-Null
-          foreach ($run in 1..5) {
+          foreach ($run in 1..10) {
             Write-Host "RUN $run"
             pwsh -File scripts/windows/e2e.ps1 -BuildRoot "$env:USERPROFILE\gas-build"
             if ($LASTEXITCODE -ne 0) { $bad = 1; Copy-Item -Recurse "$env:USERPROFILE\gas-build\e2e" "$env:USERPROFILE\out\$run" }
