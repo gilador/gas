@@ -347,7 +347,12 @@ public sealed class TrayApp : IDisposable
     {
         var theme = SystemTheme.Apps;
         if (theme != _theme) ApplyTheme(theme);
-        _popup.View.Show(PopupModel.Build(Session, ThemePalette.For(theme), DateTimeOffset.UtcNow, _whatsNew.SectionOpen));
+        var model = PopupModel.Build(Session, ThemePalette.For(theme), DateTimeOffset.UtcNow, _whatsNew.SectionOpen);
+#if DEBUG
+        if (!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("GAS_DEBUG_DEMO")))
+            model = model with { DemoFetchedAt = Session.State?.Providers.Max(provider => provider.FetchedAt) };
+#endif
+        _popup.View.Show(model);
     }
 
     private void ApplyTheme(ThemeKind theme)
