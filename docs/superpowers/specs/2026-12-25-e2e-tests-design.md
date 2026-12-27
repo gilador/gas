@@ -88,6 +88,7 @@ What the harness must do because of this:
 - Set both alert limits to 100 in the start settings, so no notification covers the tray and the popup
 - Write the start settings to `demo\settings.json` in the state folder: the demo engine does not read the file above it
 - Click the tray icon again after 3 seconds if nothing opened
+- Read a row of the popup only inside a wait: each new state builds the rows again, and for a moment a row has no place and no text
 
 ## Design
 
