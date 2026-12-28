@@ -81,7 +81,7 @@ public enum StateBuilder {
                                                        now: input.now, calendar: input.calendar) }
         let season = SeasonOverride.theme(now: input.now, calendar: input.calendar, override: input.seasonOverride)
         let whatsNew = WhatsNewNotes.state(settings: settings, input: input.whatsNew, season: season)
-        let update = UpdateTexts.state(input.update.phase, installed: input.update.installedVersion)
+        let update = UpdateTexts.state(input.update.phase, installed: input.update.installedVersion, calendar: input.calendar)
         return StateMessage(
             generatedAt: input.now,
             loading: input.board.isEmpty,

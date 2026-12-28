@@ -250,6 +250,7 @@ final class UpdateTests: XCTestCase {
     func testAFailedManualCheckSaysWhyWithAFixedText() async {
         let cases: [(Error, String)] = [
             (ReleaseCheckError.http(403), "Couldn't check: GitHub answered HTTP 403"),
+            (ReleaseCheckError.busy(until: nil), "GitHub is busy, try again later"),
             (ReleaseCheckError.unreadable, "Couldn't check: GitHub's answer could not be read"),
             (URLError(.notConnectedToInternet), "Couldn't check: GitHub could not be reached")
         ]
@@ -262,6 +263,16 @@ final class UpdateTests: XCTestCase {
             XCTAssertEqual(rig.update?.dot, false)
             XCTAssertNil(rig.update?.banner)
         }
+    }
+
+    func testABusyGitHubSaysWhenToTryAgain() async throws {
+        let until = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-25T17:35:43Z"))
+        let rig = rig(.failure(ReleaseCheckError.busy(until: until)))
+        await rig.harness.start()
+        await rig.harness.send(.update(.check))
+        XCTAssertEqual(rig.update?.phase, .checkFailed)
+        XCTAssertEqual(rig.update?.statusText, "GitHub is busy, try again at 5:36pm")
+        XCTAssertEqual(rig.update?.checkEnabled, true)
     }
 
     func testAFailedAutomaticCheckKeepsThePhaseAndWaitsForTheNextPeriod() async {

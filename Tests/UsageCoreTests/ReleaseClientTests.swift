@@ -184,4 +184,58 @@ final class ReleaseClientTests: XCTestCase {
             }
         }
     }
+
+    private let now = Date(timeIntervalSince1970: 1_798_212_600)
+
+    private func failure(_ status: Int, _ headers: [String: String]) async -> ReleaseCheckError? {
+        let spy = SpyHTTPClient(statusCode: status, responseHeaders: headers)
+        do {
+            _ = try await ReleaseClient(httpClient: spy, appVersion: "1.0.23").latest(now: now)
+            return nil
+        } catch {
+            return error as? ReleaseCheckError
+        }
+    }
+
+    func testAUsedUpLimitSaysWhenItResets() async {
+        for status in [403, 429] {
+            let error = await failure(status, ["X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1798212943"])
+            XCTAssertEqual(error, .busy(until: Date(timeIntervalSince1970: 1_798_212_943)), "\(status)")
+        }
+    }
+
+    func testARetryAfterSaysWhenToTryAgain() async {
+        let error = await failure(403, ["Retry-After": "120", "X-RateLimit-Remaining": "41", "X-RateLimit-Reset": "1798215000"])
+        XCTAssertEqual(error, .busy(until: now.addingTimeInterval(120)))
+    }
+
+    func testATimeThatMakesNoSenseIsLeftOut() async {
+        for reset in ["1798212599", "1798219800", "-1", "soon", "99999999999999999999", ""] {
+            let error = await failure(403, ["X-RateLimit-Remaining": "0", "X-RateLimit-Reset": reset])
+            XCTAssertEqual(error, .busy(until: nil), reset)
+        }
+        let long = await failure(429, ["Retry-After": "999999"])
+        XCTAssertEqual(long, .busy(until: nil))
+        let bare = await failure(429, [:])
+        XCTAssertEqual(bare, .busy(until: nil))
+    }
+
+    func testAnotherRefusalIsNotCalledBusy() async {
+        let forbidden = await failure(403, ["X-RateLimit-Remaining": "41", "X-RateLimit-Reset": "1798212943"])
+        XCTAssertEqual(forbidden, .http(403))
+        let missing = await failure(404, ["X-RateLimit-Remaining": "0", "X-RateLimit-Reset": "1798212943"])
+        XCTAssertEqual(missing, .http(404))
+    }
+
+    func testTheBusyTextRoundsUpToTheNextMinute() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        func text(_ seconds: TimeInterval?) -> String {
+            ReleaseCheckError.busyText(until: seconds.map { Date(timeIntervalSince1970: 1_798_156_800 + $0) }, calendar: calendar)
+        }
+        XCTAssertEqual(text(17 * 3600 + 35 * 60 + 43), "GitHub is busy, try again at 5:36pm")
+        XCTAssertEqual(text(17 * 3600 + 36 * 60), "GitHub is busy, try again at 5:36pm")
+        XCTAssertEqual(text(23 * 3600 + 59 * 60 + 1), "GitHub is busy, try again at 12am")
+        XCTAssertEqual(text(nil), "GitHub is busy, try again later")
+    }
 }
