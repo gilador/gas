@@ -278,7 +278,7 @@ struct PreferencesView: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "gas \(version) (\(build))"
+        return BuildOrigin.versionText("gas \(version) (\(build))", isOfficial: BuildOrigin.isOfficial(info: info))
     }
 
     private var updateStatus: String {
@@ -287,7 +287,7 @@ struct PreferencesView: View {
         case .idle: return "Version \(installed)"
         case .checking: return "Checking…"
         case .upToDate: return "Up to date (\(installed))"
-        case .checkFailed(let message): return "Couldn't check: \(message)"
+        case .checkFailed(let message): return message
         case .available(let release): return "gas \(release.version.description) is available"
         case .downloading: return "Downloading…"
         case .failed(_, let message): return "Update failed: \(message)"

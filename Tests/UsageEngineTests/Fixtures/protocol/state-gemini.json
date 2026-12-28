@@ -382,6 +382,11 @@
         "detail" : "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after.",
         "icon" : "login",
         "title" : "Sign in again from gas"
+      },
+      {
+        "detail" : "When GitHub is busy, gas tells you when to try again.",
+        "icon" : "update",
+        "title" : "Clearer update check"
       }
     ],
     "revision" : 8,

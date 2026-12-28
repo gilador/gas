@@ -40,6 +40,14 @@ struct MenuContentView: View {
                         .accessibilityIdentifier("popup.whatsnew")
                     }
                 }
+                .overlay(alignment: .trailing) {
+                    if !BuildOrigin.isOfficial(info: Bundle.main.infoDictionary) {
+                        Text(BuildOrigin.devLabel)
+                            .font(.caption.bold())
+                            .foregroundStyle(.orange)
+                            .accessibilityIdentifier("popup.devbuild")
+                    }
+                }
             if showsWhatsNew {
                 Divider()
                 WhatsNewView(embedded: true) { showsWhatsNew = false }

@@ -18,6 +18,8 @@ enum WhatsNew {
         latest: [
             WhatsNewItem(symbol: "person.crop.circle.badge.checkmark", title: "Sign in again from gas",
                          detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
+            WhatsNewItem(symbol: "arrow.down.circle", title: "Clearer update check",
+                         detail: "When GitHub is busy, gas tells you when to try again."),
         ],
         history: [
             .init(version: "1.0.45", items: [

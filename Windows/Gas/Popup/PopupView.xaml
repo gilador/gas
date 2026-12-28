@@ -1,6 +1,7 @@
 <UserControl x:Class="Gas.Popup.PopupView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:gas="clr-namespace:Gas"
              xmlns:local="clr-namespace:Gas.Popup"
              xmlns:core="clr-namespace:Gas.Core"
              xmlns:whatsNew="clr-namespace:Gas.WhatsNew"
@@ -296,6 +297,9 @@
                 <Button x:Name="WhatsNewButton" AutomationProperties.AutomationId="popup.whatsnew" Content="What's new" Style="{StaticResource LinkButton}"
                         Foreground="{DynamicResource Gas.Accent}" FontSize="11" FontWeight="Bold"
                         VerticalAlignment="Center" Click="OnWhatsNew" />
+                <TextBlock x:Name="DevBuildText" AutomationProperties.AutomationId="popup.devbuild" Text="{x:Static gas:AppVersion.DevLabel}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="11" FontWeight="Bold"
+                           Foreground="{DynamicResource Gas.Warning}" />
             </Grid>
             <Border Style="{StaticResource Divider}" />
             <whatsNew:WhatsNewView x:Name="WhatsNewSection" Embedded="True" Margin="0,2,0,2" />
