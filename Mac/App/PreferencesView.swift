@@ -155,7 +155,10 @@ struct PreferencesView: View {
                     }
                     Slider(value: Binding(get: { criticalThreshold }, set: { criticalThreshold = $0.rounded() }), in: 15...100)
                 }
-                Toggle("Tell me when I get a reset", isOn: $notifyNewReset)
+                Toggle(isOn: $notifyNewReset) {
+                    Text("Tell me when I get a reset")
+                    Text("Supported providers: OpenAI")
+                }
             }
             section(.floatingPanel) {
                 Toggle("Minimized panel", isOn: $panelMinimized)
