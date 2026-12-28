@@ -25,7 +25,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
-            WhatsNewItem(icon: "update", title: "Update checks on busy networks", detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up.")
+            WhatsNewItem(icon: "update", title: "Update checks on busy networks", detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up."),
+            WhatsNewItem(icon: "panel", title: "The panel lands where you drop it", detail: "After a quick drag, the floating panel no longer stops a few pixels short of the pointer.")
         ])
     }
 

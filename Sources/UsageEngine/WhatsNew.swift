@@ -39,7 +39,8 @@ public enum WhatsNewNotes {
 
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(icon: "update", title: "Update checks on busy networks", detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up.")
+            WhatsNewItem(icon: "update", title: "Update checks on busy networks", detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up."),
+            WhatsNewItem(icon: "panel", title: "The panel lands where you drop it", detail: "After a quick drag, the floating panel no longer stops a few pixels short of the pointer.")
         ],
         history: [
             .init(version: "1.0.46", items: [
