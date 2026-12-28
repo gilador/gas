@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-17
-- **Changed by:** ADR 0035, the workflow runs from `dev` and moves `main`
+- **Changed by:** ADR 0035, the workflow runs from `dev` and moves `main`, and its token also has the Workflows permission
 
 ## Context
 

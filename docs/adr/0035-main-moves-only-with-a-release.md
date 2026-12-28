@@ -21,6 +21,7 @@ Spec: `docs/superpowers/specs/2026-12-28-dev-branch-design.md`.
 ## Consequences
 
 - `main` holds exactly what users have. A failed or rejected release leaves it untouched.
+- The push to `main` carries the workflow changes made on `dev`, so the release token has the Workflows permission besides Contents. A leaked token could change workflows too. It stays readable only in a run the owner approved.
 - `dev` can move while a release waits for approval. The approved commit is released.
 - An urgent fix goes through `dev` too, so `dev` must stay releasable.
 - The website is published from `main`, so a change to it goes live with the next release.
