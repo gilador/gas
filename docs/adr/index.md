@@ -40,4 +40,5 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0033](0033-a-build-is-a-dev-build-unless-the-release-stamps-it.md) | A build is a dev build unless the release stamps it | Proposed |
 | [0034](0034-codex-renews-its-own-sign-in.md) | gas lets Codex renew its own sign-in | Proposed |
 | [0035](0035-main-moves-only-with-a-release.md) | `main` moves only with a release | Proposed |
+| [0036](0036-a-cancelled-check-leaves-no-mark.md) | A cancelled check leaves no mark | Proposed |
 | [0037](0037-the-update-check-reads-the-release-page.md) | The update check reads the release page | Proposed |

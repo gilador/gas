@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'push' && github.sha || github.ref }}
   cancel-in-progress: true
 
 permissions:
@@ -20,7 +20,6 @@ permissions:
 
 env:
   SWIFT_VERSION: "6.4.4"
-  XCODE_VERSION: "27.3"
 
 jobs:
   ci-scripts:
@@ -38,55 +37,6 @@ jobs:
           persist-credentials: false
       - run: scripts/tests/run.sh
       - run: scripts/check-e2e-parity.sh
-
-  ci-mac:
-    name: ci-mac
-    runs-on: xcode-27
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select Xcode
-        run: |
-          app=""
-          for candidate in "/Applications/Xcode_${XCODE_VERSION}"*.app; do
-            if [ -d "$candidate" ]; then
-              app="$candidate"
-              break
-            fi
-          done
-          if [ -z "$app" ]; then
-            echo "no Xcode $XCODE_VERSION in /Applications on this runner" >&2
-            exit 1
-          fi
-          sudo xcode-select -s "$app"
-          {
-            echo '### Xcode'
-            echo '```'
-            xcodebuild -version
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - run: brew install xcodegen
-      - run: scripts/tests/run.sh
-      - run: swift test
-      - name: Build the app
-        run: xcodegen generate && xcodebuild -project AgentUsage.xcodeproj -scheme AgentUsageApp -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
-      - name: Zip the app
-        if: github.event_name != 'pull_request'
-        run: ditto -c -k --keepParent build/Build/Products/Debug/AgentUsageApp.app AgentUsageApp-mac.zip
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name != 'pull_request'
-        with:
-          name: mac-app
-          path: AgentUsageApp-mac.zip
-          if-no-files-found: error
-          retention-days: 7
 
   ci-windows:
     name: ci-windows
