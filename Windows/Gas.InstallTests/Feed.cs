@@ -35,8 +35,14 @@ internal sealed class Feed : IDisposable
         }
     }
 
+    /// Releases up to 1.0.46 ask the API, later ones the release page.
     public void WaitForCheckBy(string version) =>
-        Run.WaitUntil($"gas {version} asks for the latest release", 90, () => Requests().Contains($"api.github.com GET /repos/gilador/gas/releases/latest gas/{version}"));
+        Run.WaitUntil($"gas {version} asks for the latest release", 90, () => Requests().Any(request =>
+            request == $"github.com GET /gilador/gas/releases/latest gas/{version}"
+            || request == $"api.github.com GET /repos/gilador/gas/releases/latest gas/{version}"));
+
+    public void WaitForPageCheckBy(string version) =>
+        Run.WaitUntil($"gas {version} asks the release page", 90, () => Requests().Contains($"github.com GET /gilador/gas/releases/latest gas/{version}"));
 
     public void Dispose()
     {

@@ -162,7 +162,7 @@ public struct UpdateServices: Sendable {
         #else
         let launch: @Sendable (URL) -> Bool = { _ in false }
         #endif
-        return UpdateServices(source: ReleaseClient(httpClient: URLSessionHTTPClient(), appVersion: appVersion),
+        return UpdateServices(source: ReleaseClient(httpClient: ReleaseHTTPClient(), appVersion: appVersion),
                               fetch: UpdateFetch.live(), launch: launch)
     }
 

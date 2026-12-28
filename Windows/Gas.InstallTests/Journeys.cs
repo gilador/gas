@@ -33,7 +33,7 @@ public sealed class Journeys
         Run.WaitUntil($"gas {Run.NewVersion} runs", 120, () => InstalledGas.Pids("Gas") is [var now] && now != before);
         CheckReplaced(gas, before);
         Assert.Contains(feed.Requests(), line => line.StartsWith($"release-assets.githubusercontent.com GET /{Run.SetupName(Run.NewVersion)} ", StringComparison.Ordinal));
-        feed.WaitForCheckBy(Run.NewVersion);
+        feed.WaitForPageCheckBy(Run.NewVersion);
         gas.OpenPopup();
         gas.WaitForText("Claude");
         Assert.DoesNotContain(gas.Texts(), text => text.Contains("is available"));

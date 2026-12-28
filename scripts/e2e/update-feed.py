@@ -47,6 +47,8 @@ def make_handler(release, files, log):
         name = path.rsplit("/", 1)[-1]
         if host == "api.github.com" and path == "/repos/gilador/gas/releases/latest":
             return 200, latest, None
+        if host == "github.com" and path == "/gilador/gas/releases/latest":
+            return 302, b"", f"{REPO}/releases/tag/v{release}"
         if host == "github.com" and path == downloads + name and name in files:
             return 302, b"", f"https://release-assets.githubusercontent.com/{name}"
         if host == "release-assets.githubusercontent.com" and path == "/" + name and name in files:
