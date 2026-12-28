@@ -22,6 +22,10 @@
     <Resource Include="..\..\Mac\App\Assets.xcassets\GeminiIcon.imageset\gemini.svg" Link="Assets\gemini.svg" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(GAS_OFFICIAL_RELEASE)' == '1'">
+    <AssemblyMetadata Include="GasOfficialRelease" Value="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Gas.Tests" />
   </ItemGroup>

@@ -27,7 +27,8 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
             WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error."),
             WhatsNewItem(icon: "login", title: "Sign in again from gas", detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
-            WhatsNewItem(icon: "login", title: "OpenAI token renewal", detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers.")
+            WhatsNewItem(icon: "login", title: "OpenAI token renewal", detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
+            WhatsNewItem(icon: "update", title: "Clearer update check", detail: "When GitHub is busy, gas tells you when to try again.")
         ])
     }
 

@@ -12,6 +12,7 @@ final class J02_PopupTests: GasTestCase {
         try gas.launch()
         gas.closePrivacyNotice()
         gas.openPopup()
+        gas.waitUntilShown(Ids.popupDevBuild, inside: Ids.popup)
 
         for provider in GasApp.providers {
             gas.waitUntilShown(Ids.popupProvider(provider), inside: Ids.popup)

@@ -340,6 +340,11 @@
         "detail" : "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers.",
         "icon" : "login",
         "title" : "OpenAI token renewal"
+      },
+      {
+        "detail" : "When GitHub is busy, gas tells you when to try again.",
+        "icon" : "update",
+        "title" : "Clearer update check"
       }
     ],
     "revision" : 8,

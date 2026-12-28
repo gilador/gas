@@ -63,6 +63,7 @@ public partial class PopupView : UserControl
 
     public void Show(PopupModel model)
     {
+        DevBuildText.Visibility = model.DevBuild ? Visibility.Visible : Visibility.Collapsed;
         WhatsNewButton.Visibility = model.WhatsNewRow ? Visibility.Visible : Visibility.Collapsed;
         if (model.WhatsNew is not null && WhatsNewSection.Visibility != Visibility.Visible) WhatsNewSection.CloseEarlier();
         WhatsNewSection.Visibility = model.WhatsNew is null ? Visibility.Collapsed : Visibility.Visible;

@@ -5,7 +5,7 @@ This is the list of what a person does in gas, each journey with a test that cli
 | Id | Journey | Apps | Ids |
 | --- | --- | --- | --- |
 | J01 | First run with everything ready: the privacy notice shows once and closes (Mac only step), no setup window opens by itself, the panel is fully on a screen, Setup opened from the popup through Settings has one row per provider, and after a restart the notice stays closed | Both | `gas.menubar`, `privacy`, `privacy.close`, `panel`, `popup.settings`, `settings`, `settings.setup`, `setup`, `setup.row.<id>` |
-| J02 | The popup shows the four providers in display order, each limit has its demo number and a reset line, and a click on Refresh changes the update time | Both | `gas.menubar`, `popup`, `popup.provider.<id>`, `popup.provider.<id>.limit.<limit>.value`, `popup.provider.<id>.limit.<limit>.reset`, `popup.updated`, `popup.refresh` |
+| J02 | The popup marks a build from source as a dev build, shows the four providers in display order, each limit has its demo number and a reset line, and a click on Refresh changes the update time | Both | `gas.menubar`, `popup`, `popup.provider.<id>`, `popup.provider.<id>.limit.<limit>.value`, `popup.provider.<id>.limit.<limit>.reset`, `popup.updated`, `popup.refresh`, `popup.devbuild` |
 | J03 | Show remaining and time left until reset each change what the popup shows, and back. The pace forecast is not part of it: Windows cannot show one on demo data | Both | `settings.usageDisplay`, `settings.showResetCountdown`, `popup.provider.<id>.limit.<limit>.value`, `popup.provider.<id>.limit.<limit>.reset` |
 | J04 | Turning a provider off removes it from the popup and the panel, and the last one cannot be turned off | Both | `settings.provider.<id>`, `popup.provider.<id>`, `panel.provider.<id>` |
 | J05 | Extended, minimized and horizontal, alone and together, each change the panel, and it stays fully on a screen | Both | `settings.panelExtended`, `settings.panelMinimized`, `settings.panelHorizontal`, `panel` |
@@ -55,6 +55,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `popup.setup`: the Setup button of a provider that needs setup
 - `popup.quit`: the Quit button
 - `popup.whatsnew`: the What's new button, there while something is unseen
+- `popup.devbuild`: the "Dev build" mark, there in every build that is not an official release
 - `popup.update`: the message of the update banner. In a demo run its value is the phase: `available`, `downloading`, `failed`, or `installing`, Windows only
 - `popup.provider.<id>.resets`: the reset badge. In a demo run its value is what it shows: `1`, or `1+` for more than one
 - `popup.provider.<id>.useReset`: the Use reset button

@@ -10,6 +10,7 @@ public static class Ids
     public const string PopupQuit = "popup.quit";
     public const string PopupWhatsNew = "popup.whatsnew";
     public const string PopupUpdate = "popup.update";
+    public const string PopupDevBuild = "popup.devbuild";
     public const string Panel = "panel";
     public const string PanelHoliday = "panel.holiday";
     public const string Settings = "settings";

@@ -8,6 +8,7 @@ enum Ids {
     static let popupQuit = "popup.quit"
     static let popupWhatsNew = "popup.whatsnew"
     static let popupUpdate = "popup.update"
+    static let popupDevBuild = "popup.devbuild"
     static let panel = "panel"
     static let panelHoliday = "panel.holiday"
     static let settings = "settings"

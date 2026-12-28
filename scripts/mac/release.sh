@@ -100,7 +100,7 @@ git commit -q -m "release: gas $VERSION"
 git push -q origin main
 
 # Public builds are always ad-hoc, so no developer name ends up in the signature.
-SIGN_IDENTITY=- scripts/mac/package.sh all >&2
+GAS_OFFICIAL_RELEASE=1 SIGN_IDENTITY=- scripts/mac/package.sh all >&2
 if [ -n "$NOTES_SINCE" ]; then
   PUBLISH=(scripts/mac/publish.sh --notes-since "$NOTES_SINCE" "$VERSION")
 else
