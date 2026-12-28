@@ -60,6 +60,8 @@ new_origin() {
   git push -q origin main
 }
 
+push_dev() { git push -q origin HEAD:refs/heads/dev; }
+
 sha256_of() {
   if command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$1" | cut -d' ' -f1

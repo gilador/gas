@@ -1,5 +1,5 @@
 #!/bin/bash
-# Pushes the version bump to main, publishes the draft release and updates Homebrew.
+# Moves main to the tested dev commit plus the version bump, publishes the draft release and updates Homebrew.
 set -euo pipefail
 
 ORIG_PWD="$PWD"
@@ -130,12 +130,12 @@ if [ "$IS_DRAFT" = true ]; then
     [ -z "$TAG_SHA" ] || [ "$TAG_SHA" = "$CAND" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on the bump"
     BUMP=$CAND
   else
-    [ "$MAIN" = "$COMMIT" ] || fail "$MOVED"
+    git merge-base --is-ancestor "$MAIN" "$COMMIT" || fail "$MOVED"
     [ -z "$TAG_SHA" ] || fail "tag $TAG already exists on origin at ${TAG_SHA:0:7}, not on a bump"
     BUMP=""
   fi
 else
-  [ "$MAIN" != "$COMMIT" ] || fail "$TAG is published but the bump is not on main, ask the owner"
+  ! git merge-base --is-ancestor "$MAIN" "$COMMIT" || fail "$TAG is published but the bump is not on main, ask the owner"
   [ -n "$TAG_SHA" ] || fail "$TAG is published but has no tag on origin"
   is_bump "$TAG_SHA" || fail "$TAG is published at ${TAG_SHA:0:7}, not on the bump"
   BUMP=$TAG_SHA
@@ -153,7 +153,7 @@ if [ -z "$BUMP" ]; then
     fi
     if [ "$NOW" = "$BUMP" ]; then
       :
-    elif [ -n "$NOW" ] && [ "$NOW" != "$COMMIT" ]; then
+    elif [ -n "$NOW" ] && [ "$NOW" != "$MAIN" ]; then
       fail "$MOVED"
     else
       FIRST=$(printf '%s\n' "$PUSH_ERR" | head -1 | sed 's|://[^/@ ]*@|://|g')

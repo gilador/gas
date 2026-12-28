@@ -8,12 +8,7 @@ on:
       - README.md
       - .github/workflows/**
   push:
-    branches: [main]
-    paths-ignore:
-      - site/**
-      - docs/**
-      - README.md
-      - .github/workflows/**
+    branches: [dev]
   workflow_dispatch:
 
 concurrency:
@@ -83,15 +78,15 @@ jobs:
       - name: Build the app
         run: xcodegen generate && xcodebuild -project AgentUsage.xcodeproj -scheme AgentUsageApp -destination 'platform=macOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
       - name: Zip the app
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         run: ditto -c -k --keepParent build/Build/Products/Debug/AgentUsageApp.app AgentUsageApp-mac.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         with:
           name: mac-app
           path: AgentUsageApp-mac.zip
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
 
   ci-windows:
     name: ci-windows
@@ -114,9 +109,9 @@ jobs:
         shell: pwsh
         run: pwsh -File scripts/windows/build.ps1 -BuildRoot $env:GAS_BUILD_ROOT
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: github.event_name == 'workflow_dispatch'
+        if: github.event_name != 'pull_request'
         with:
           name: windows-installer
           path: ${{ env.GAS_BUILD_ROOT }}\dist\gas-*-windows-x64.exe
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
