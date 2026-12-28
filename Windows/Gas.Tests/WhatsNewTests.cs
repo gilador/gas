@@ -32,8 +32,8 @@ public class WhatsNewTests
         Assert.Equal("Codex is found right away", whatsNew.Items[0].Title);
         Assert.Equal("gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.", whatsNew.Items[0].Detail);
         Assert.Equal("Sign in again from gas", whatsNew.Items[1].Title);
-        Assert.Equal("Clearer update check", whatsNew.Items[2].Title);
-        Assert.Equal("When GitHub is busy, gas tells you when to try again.", whatsNew.Items[2].Detail);
+        Assert.Equal("Clearer update check", whatsNew.Items[3].Title);
+        Assert.Equal("When GitHub is busy, gas tells you when to try again.", whatsNew.Items[3].Detail);
         Assert.Equal(["1.0.45", "1.0.43", "1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
         Assert.Equal(["gemini", "fixes", "update"], whatsNew.History[0].Items.Select(item => item.Icon));
         Assert.Equal("Gemini & Antigravity support", whatsNew.History[0].Items[0].Title);
