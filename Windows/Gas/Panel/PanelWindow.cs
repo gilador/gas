@@ -216,6 +216,8 @@ public sealed class PanelWindow : Window
                 Clicked?.Invoke();
                 break;
             case PanelPressEnd.Moved:
+                // The button can come up before the last move arrived.
+                MoveTo(origin);
                 DragEnded?.Invoke(origin);
                 break;
         }
