@@ -33,18 +33,21 @@ public struct WhatsNewInput: Equatable, Sendable {
 
 /// The Windows notes; the Mac app keeps its own list.
 public enum WhatsNewNotes {
-    public static let revision = 8
+    public static let revision = 9
     public static let seenKey = "whatsNewSeenRevision"
     public static let title = "What's new in gas"
 
     public static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error."),
-            WhatsNewItem(icon: "login", title: "Sign in again from gas", detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
-            WhatsNewItem(icon: "login", title: "OpenAI token renewal", detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
-            WhatsNewItem(icon: "update", title: "Clearer update check", detail: "When GitHub is busy, gas tells you when to try again.")
+            WhatsNewItem(icon: "panel", title: "The panel lands where you drop it", detail: "After a quick drag, the floating panel no longer stops a few pixels short of the pointer.")
         ],
         history: [
+            .init(version: "1.0.46", items: [
+                WhatsNewItem(icon: "fixes", title: "Codex is found right away", detail: "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error."),
+                WhatsNewItem(icon: "login", title: "Sign in again from gas", detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
+                WhatsNewItem(icon: "login", title: "OpenAI token renewal", detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
+                WhatsNewItem(icon: "update", title: "Clearer update check", detail: "When GitHub is busy, gas tells you when to try again.")
+            ]),
             .init(version: "1.0.45", items: [
                 WhatsNewItem(icon: "gemini", title: "Gemini & Antigravity support",
                              detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),

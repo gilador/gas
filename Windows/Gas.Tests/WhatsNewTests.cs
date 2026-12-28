@@ -27,21 +27,20 @@ public class WhatsNewTests
         var whatsNew = State("state-healthy.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
         Assert.Equal("What's new in gas", whatsNew.Title);
-        Assert.Equal(8, whatsNew.Revision);
-        Assert.Equal(["fixes", "login", "login", "update"], whatsNew.Items.Select(item => item.Icon));
-        Assert.Equal("Codex is found right away", whatsNew.Items[0].Title);
-        Assert.Equal("gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.", whatsNew.Items[0].Detail);
-        Assert.Equal("Sign in again from gas", whatsNew.Items[1].Title);
-        Assert.Equal("Clearer update check", whatsNew.Items[3].Title);
-        Assert.Equal("When GitHub is busy, gas tells you when to try again.", whatsNew.Items[3].Detail);
-        Assert.Equal(["1.0.45", "1.0.43", "1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
-        Assert.Equal(["gemini", "fixes", "update"], whatsNew.History[0].Items.Select(item => item.Icon));
-        Assert.Equal("Gemini & Antigravity support", whatsNew.History[0].Items[0].Title);
-        Assert.Equal(["resets", "heart"], whatsNew.History[1].Items.Select(item => item.Icon));
-        Assert.Equal("Never miss a reset", whatsNew.History[1].Items[0].Title);
-        Assert.Equal(["fixes"], whatsNew.History[2].Items.Select(item => item.Icon));
-        Assert.Equal("Bug fixes", whatsNew.History[2].Items[0].Title);
-        Assert.Equal(["sidebar", "panel", "login", "update"], whatsNew.History[3].Items.Select(item => item.Icon));
+        Assert.Equal(9, whatsNew.Revision);
+        Assert.Equal(["panel"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal("The panel lands where you drop it", whatsNew.Items[0].Title);
+        Assert.Equal("After a quick drag, the floating panel no longer stops a few pixels short of the pointer.", whatsNew.Items[0].Detail);
+        Assert.Equal(["1.0.46", "1.0.45", "1.0.43", "1.0.42", "1.0.40"], whatsNew.History.Select(release => release.Version));
+        Assert.Equal(["fixes", "login", "login", "update"], whatsNew.History[0].Items.Select(item => item.Icon));
+        Assert.Equal("Codex is found right away", whatsNew.History[0].Items[0].Title);
+        Assert.Equal(["gemini", "fixes", "update"], whatsNew.History[1].Items.Select(item => item.Icon));
+        Assert.Equal("Gemini & Antigravity support", whatsNew.History[1].Items[0].Title);
+        Assert.Equal(["resets", "heart"], whatsNew.History[2].Items.Select(item => item.Icon));
+        Assert.Equal("Never miss a reset", whatsNew.History[2].Items[0].Title);
+        Assert.Equal(["fixes"], whatsNew.History[3].Items.Select(item => item.Icon));
+        Assert.Equal("Bug fixes", whatsNew.History[3].Items[0].Title);
+        Assert.Equal(["sidebar", "panel", "login", "update"], whatsNew.History[4].Items.Select(item => item.Icon));
         Assert.False(State("state-grok.json").WhatsNew.Unseen);
         Assert.False(State("state-setup.json").WhatsNew.Unseen);
     }
@@ -79,15 +78,15 @@ public class WhatsNewTests
         Assert.Equal("What's new in gas", content.Title);
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Title), content.Items.Select(item => item.Title));
         Assert.Equal(state.WhatsNew.Items.Select(item => item.Detail), content.Items.Select(item => item.Detail));
-        Assert.Equal([WhatsNewGlyphs.For("fixes"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("update")], content.Items.Select(item => item.Glyph));
-        Assert.Equal(["1.0.45", "1.0.43", "1.0.42", "1.0.40"], content.History.Select(release => release.Version));
-        Assert.Equal(["Gemini & Antigravity support", "Only the tools you have", "Refresh updates everything"], content.History[0].Items.Select(item => item.Title));
-        Assert.Equal([WhatsNewGlyphs.For("gemini"), WhatsNewGlyphs.For("fixes"), WhatsNewGlyphs.For("update")], content.History[0].Items.Select(item => item.Glyph));
-        Assert.Equal(["Never miss a reset", "Show gas some love"], content.History[1].Items.Select(item => item.Title));
-        Assert.Equal([WhatsNewGlyphs.For("resets"), WhatsNewGlyphs.For("heart")], content.History[1].Items.Select(item => item.Glyph));
-        Assert.Equal(["Bug fixes"], content.History[2].Items.Select(item => item.Title));
-        Assert.Equal(["Settings sidebar", "Minimized panel", "Launch at login", "Updates"], content.History[3].Items.Select(item => item.Title));
-        Assert.Equal([WhatsNewGlyphs.For("sidebar"), WhatsNewGlyphs.For("panel"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("update")], content.History[3].Items.Select(item => item.Glyph));
+        Assert.Equal([WhatsNewGlyphs.For("panel")], content.Items.Select(item => item.Glyph));
+        Assert.Equal(["1.0.46", "1.0.45", "1.0.43", "1.0.42", "1.0.40"], content.History.Select(release => release.Version));
+        Assert.Equal(["Gemini & Antigravity support", "Only the tools you have", "Refresh updates everything"], content.History[1].Items.Select(item => item.Title));
+        Assert.Equal([WhatsNewGlyphs.For("gemini"), WhatsNewGlyphs.For("fixes"), WhatsNewGlyphs.For("update")], content.History[1].Items.Select(item => item.Glyph));
+        Assert.Equal(["Never miss a reset", "Show gas some love"], content.History[2].Items.Select(item => item.Title));
+        Assert.Equal([WhatsNewGlyphs.For("resets"), WhatsNewGlyphs.For("heart")], content.History[2].Items.Select(item => item.Glyph));
+        Assert.Equal(["Bug fixes"], content.History[3].Items.Select(item => item.Title));
+        Assert.Equal(["Settings sidebar", "Minimized panel", "Launch at login", "Updates"], content.History[4].Items.Select(item => item.Title));
+        Assert.Equal([WhatsNewGlyphs.For("sidebar"), WhatsNewGlyphs.For("panel"), WhatsNewGlyphs.For("login"), WhatsNewGlyphs.For("update")], content.History[4].Items.Select(item => item.Glyph));
     }
 
     [Fact]
@@ -133,8 +132,8 @@ public class WhatsNewTests
     {
         var whatsNew = State("state-christmas.json").WhatsNew;
         Assert.True(whatsNew.Unseen);
-        Assert.Equal(8, whatsNew.Revision);
-        Assert.Equal(["holiday-christmas", "fixes", "login", "login", "update"], whatsNew.Items.Select(item => item.Icon));
+        Assert.Equal(9, whatsNew.Revision);
+        Assert.Equal(["holiday-christmas", "panel"], whatsNew.Items.Select(item => item.Icon));
         Assert.Equal("Merry Christmas 🎄", whatsNew.Items[0].Title);
         Assert.Equal("A festive hat sits on the floating panel. Turn it off in Settings → Floating panel.", whatsNew.Items[0].Detail);
     }
@@ -240,7 +239,7 @@ public class WhatsNewTests
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), row);
         Assert.Equal((Visibility.Collapsed, Visibility.Visible), section);
         Assert.Equal((Visibility.Visible, Visibility.Collapsed), usage);
-        Assert.Equal(4, items);
+        Assert.Equal(1, items);
     }
 
     [Fact]
@@ -272,7 +271,7 @@ public class WhatsNewTests
         Assert.True(clicked);
         Assert.True(again);
         Assert.False(reopened);
-        Assert.Equal(4, releases);
+        Assert.Equal(5, releases);
         Assert.True(window);
     }
 

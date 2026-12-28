@@ -161,6 +161,31 @@
       {
         "items" : [
           {
+            "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
+            "icon" : "fixes",
+            "title" : "Codex is found right away"
+          },
+          {
+            "detail" : "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after.",
+            "icon" : "login",
+            "title" : "Sign in again from gas"
+          },
+          {
+            "detail" : "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers.",
+            "icon" : "login",
+            "title" : "OpenAI token renewal"
+          },
+          {
+            "detail" : "When GitHub is busy, gas tells you when to try again.",
+            "icon" : "update",
+            "title" : "Clearer update check"
+          }
+        ],
+        "version" : "1.0.46"
+      },
+      {
+        "items" : [
+          {
             "detail" : "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one.",
             "icon" : "gemini",
             "title" : "Gemini & Antigravity support"
@@ -236,27 +261,12 @@
         "title" : "Merry Christmas 🎄"
       },
       {
-        "detail" : "gas finds Codex right after gas is installed or updated, and Set up no longer stops with an install error.",
-        "icon" : "fixes",
-        "title" : "Codex is found right away"
-      },
-      {
-        "detail" : "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after.",
-        "icon" : "login",
-        "title" : "Sign in again from gas"
-      },
-      {
-        "detail" : "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers.",
-        "icon" : "login",
-        "title" : "OpenAI token renewal"
-      },
-      {
-        "detail" : "When GitHub is busy, gas tells you when to try again.",
-        "icon" : "update",
-        "title" : "Clearer update check"
+        "detail" : "After a quick drag, the floating panel no longer stops a few pixels short of the pointer.",
+        "icon" : "panel",
+        "title" : "The panel lands where you drop it"
       }
     ],
-    "revision" : 8,
+    "revision" : 9,
     "title" : "What's new in gas",
     "unseen" : true
   }
