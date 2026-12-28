@@ -13,7 +13,7 @@ GitHub builds both apps in one workflow, `release.yml`. Nothing is built on this
 export GH_TOKEN="$(gh auth token --user gilador)"
 ```
 
-**Set up once (the owner, in the repo settings):** two environments. `release-build`: branch `dev` only, no reviewer, secret `GAS_POSTHOG_KEY`. `release`: branch `dev` only, the owner as required reviewer with "Prevent self-review" off, secret `RELEASE_TOKEN` (a token of the owner's for `gilador/gas` and `gilador/homebrew-tap`, Contents read and write, nothing else). Never ask for, read or print a secret value. If a run says an environment or secret is missing, tell the owner.
+**Set up once (the owner, in the repo settings):** two environments. `release-build`: must allow the branch `dev`, no reviewer, secret `GAS_POSTHOG_KEY`. `release`: must allow the branch `dev`, the owner as required reviewer with "Prevent self-review" off, secret `RELEASE_TOKEN` (a token of the owner's for `gilador/gas` and `gilador/homebrew-tap`, Contents and Workflows read and write, nothing else). Never ask for, read or print a secret value. If a run says an environment or secret is missing, tell the owner.
 
 1. **Dry run.** Record the newest run id, start the run, and find the new one:
 
