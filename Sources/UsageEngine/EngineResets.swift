@@ -23,16 +23,22 @@ public struct ResetServices: Sendable {
     public static func live(attemptsFile: URL, environment: [String: String], appVersion: String,
                             backend: any SetupBackend) -> ResetServices {
         #if os(Windows)
-        let variables = cliEnvironment(from: environment)
         return ResetServices(attemptsFile: attemptsFile, makeClient: { provider in
-            guard provider == .openai, let executable = await backend.locate(.codex) else { return nil }
-            let channel = WindowsLineChannel(executable: executable, arguments: ["app-server"], environment: variables)
-            return CodexResetClient(channel: channel, now: { Date() }, appVersion: appVersion)
+            guard provider == .openai else { return nil }
+            return await codexClient(environment: environment, appVersion: appVersion, backend: backend)
         })
         #else
         return ResetServices(attemptsFile: attemptsFile, makeClient: { _ in nil })
         #endif
     }
+
+    #if os(Windows)
+    static func codexClient(environment: [String: String], appVersion: String, backend: any SetupBackend) async -> CodexResetClient? {
+        guard let executable = await backend.locate(.codex) else { return nil }
+        let channel = WindowsLineChannel(executable: executable, arguments: ["app-server"], environment: cliEnvironment(from: environment))
+        return CodexResetClient(channel: channel, now: { Date() }, appVersion: appVersion)
+    }
+    #endif
 
     static func cliEnvironment(from environment: [String: String]) -> [String: String] {
         var kept = WindowsEnvironment.keeping(cliNames, from: environment)

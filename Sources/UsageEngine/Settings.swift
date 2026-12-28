@@ -15,6 +15,7 @@ public enum SettingKey {
     public static let panelOriginX = "desktopPanelOriginX"
     public static let panelOriginY = "desktopPanelOriginY"
     public static let renewClaudeToken = "renewClaudeToken"
+    public static let renewOpenAIToken = "renewOpenAIToken"
     public static let checkForUpdates = "checkForUpdates"
     public static let launchAtLogin = "launchAtLogin"
     public static let setupShown = "setupShown"
@@ -108,6 +109,7 @@ public struct SettingsStore {
             SettingKey.panelOriginX: .optionalNumber,
             SettingKey.panelOriginY: .optionalNumber,
             SettingKey.renewClaudeToken: .bool(true),
+            SettingKey.renewOpenAIToken: .bool(true),
             SettingKey.checkForUpdates: .bool(true),
             SettingKey.launchAtLogin: .bool(true),
             SettingKey.setupShown: .bool(false),
@@ -142,6 +144,7 @@ public struct SettingsStore {
     public var showsResetCountdown: Bool { bool(SettingKey.showResetCountdown) }
     public var showsTimeToEmpty: Bool { bool(SettingKey.showTimeToEmpty) }
     public var renewsClaudeToken: Bool { bool(SettingKey.renewClaudeToken) }
+    public var renewsOpenAIToken: Bool { bool(SettingKey.renewOpenAIToken) }
     public var showsHolidayDecoration: Bool { bool(SettingKey.holidayDecoration) }
     public var tellsAboutNewResets: Bool { bool(SettingKey.notifyNewReset) }
 

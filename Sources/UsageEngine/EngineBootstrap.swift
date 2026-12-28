@@ -25,7 +25,9 @@ public enum EngineBootstrap {
         let providers = options.demo
             ? DemoProvider.all(providers: platform.providers)
             : ProviderFactory.live(environment: environment, platform: platform,
-                                   claudeRenewer: claudeRenewer(backend: backend, settingsURL: settingsURL, platform: platform))
+                                   claudeRenewer: claudeRenewer(backend: backend, settingsURL: settingsURL, platform: platform),
+                                   codexRenewer: codexRenewer(backend: backend, settingsURL: settingsURL, platform: platform,
+                                                              environment: environment, appVersion: options.appVersion))
         return Engine(EngineDependencies(
             providers: providers,
             store: options.demo ? nil : SnapshotStore(containerURL: folder),
@@ -74,6 +76,16 @@ public enum EngineBootstrap {
         return ClaudeCodeRenewer(isEnabled: { SettingsStore(fileURL: settingsURL, providers: platform.providers).renewsClaudeToken },
                                  locate: { await backend.locate(.claude) },
                                  run: WindowsSetupBackend.renewRunner)
+        #else
+        return nil
+        #endif
+    }
+
+    static func codexRenewer(backend: any SetupBackend, settingsURL: URL, platform: EnginePlatform,
+                             environment: [String: String], appVersion: String) -> TokenRenewer? {
+        #if os(Windows)
+        return CodexRenewer(isEnabled: { SettingsStore(fileURL: settingsURL, providers: platform.providers).renewsOpenAIToken },
+                            connect: { await ResetServices.codexClient(environment: environment, appVersion: appVersion, backend: backend) })
         #else
         return nil
         #endif

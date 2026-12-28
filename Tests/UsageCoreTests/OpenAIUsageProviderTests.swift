@@ -54,6 +54,50 @@ final class OpenAIUsageProviderTests: XCTestCase {
         XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
     }
 
+    private let expired = CodexAuth(accessToken: "old", accountID: "acct-1", expiresAt: Date().addingTimeInterval(-1))
+    private let couldNotRenew = FetchStatus.stale(reason: "Couldn't renew — sign in to Codex", fix: .signIn)
+
+    private func renewing(_ auths: [Result<CodexAuth, Error>], _ renewer: StubRenewer, _ client: UsageHTTPClient) -> OpenAIUsageProvider {
+        OpenAIUsageProvider(authReader: SequenceCodexAuthReader(auths), httpClient: client, baseURL: base, renewer: renewer)
+    }
+
+    func testExpiredTokenIsRenewedThenFetched() async throws {
+        let spy = SpyHTTPClient(data: try Fixtures.data("openai_usage_response"), statusCode: 200)
+        let renewer = StubRenewer(result: .renewed)
+        let snap = try await renewing([.success(expired), .success(validAuth())], renewer, spy).fetch().snapshot
+        XCTAssertEqual(snap.status, .ok)
+        XCTAssertEqual(renewer.calls, 1)
+        XCTAssertEqual(spy.calls.map { $0.headers["Authorization"] }, ["Bearer tok"])
+    }
+
+    func testARenewedFileCountsEvenWhenCodexGaveNoAnswer() async throws {
+        let spy = SpyHTTPClient(data: try Fixtures.data("openai_usage_response"), statusCode: 200)
+        let snap = try await renewing([.success(expired), .success(validAuth())], StubRenewer(result: .unavailable), spy).fetch().snapshot
+        XCTAssertEqual(snap.status, .ok)
+    }
+
+    func testAnAnswerWithoutANewTokenAsksToSignIn() async throws {
+        let spy = SpyHTTPClient()
+        let outcome = try await renewing([.success(expired)], StubRenewer(result: .renewed), spy).fetch()
+        XCTAssertEqual(outcome.snapshot.status, couldNotRenew)
+        XCTAssertFalse(outcome.requestSent)
+        XCTAssertTrue(spy.calls.isEmpty)
+    }
+
+    func testDisabledRenewerKeepsTheExpiredMessage() async throws {
+        let renewer = StubRenewer(isEnabled: false, result: .renewed)
+        let snap = try await renewing([.success(expired)], renewer, SpyHTTPClient()).fetch().snapshot
+        XCTAssertEqual(snap.status, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
+        XCTAssertEqual(renewer.calls, 0)
+    }
+
+    func testAValidTokenIsNotRenewed() async throws {
+        let renewer = StubRenewer(result: .renewed)
+        let spy = SpyHTTPClient(data: try Fixtures.data("openai_usage_response"), statusCode: 200)
+        _ = try await renewing([.success(validAuth())], renewer, spy).fetch()
+        XCTAssertEqual(renewer.calls, 0)
+    }
+
     func test401MessageNamesCodex() async throws {
         let snap = try await provider(auth: .success(validAuth()), client: SpyHTTPClient(statusCode: 401)).fetch().snapshot
         XCTAssertEqual(snap.status, .stale(reason: "Unauthorized — open Codex to refresh", fix: .signIn))

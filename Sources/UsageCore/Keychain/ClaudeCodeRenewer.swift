@@ -1,19 +1,5 @@
 import Foundation
 
-public enum RenewResult: Sendable, Equatable {
-    /// Claude Code ran its reply, so its token is valid now.
-    case renewed
-    /// Claude Code ran and refused, which means it is not logged in.
-    case failed
-    /// Claude Code was not found, could not start, or took too long.
-    case unavailable
-}
-
-public protocol TokenRenewer: Sendable {
-    var isEnabled: Bool { get }
-    func renew() async -> RenewResult
-}
-
 /// Lets Claude Code renew its own OAuth token with one small headless reply, so gas never writes the Keychain.
 public struct ClaudeCodeRenewer: TokenRenewer {
     public typealias Runner = @Sendable (_ executable: URL, _ arguments: [String]) async -> Int32?
@@ -36,7 +22,7 @@ public struct ClaudeCodeRenewer: TokenRenewer {
     private let locate: @Sendable () async -> URL?
     private let run: Runner
     private let now: @Sendable () -> Date
-    private let attempts = AttemptLog()
+    private let attempts = RenewAttemptLog()
 
     public init(isEnabled: @escaping @Sendable () -> Bool = { true },
                 locate: @escaping @Sendable () async -> URL? = { await CLITool.claude.locate() },
@@ -75,23 +61,5 @@ public struct ClaudeCodeRenewer: TokenRenewer {
 
     public static let runProcess: Runner = { executable, arguments in
         await ProcessRunner.run(executable: executable, arguments: arguments, timeout: 90).exitCode
-    }
-}
-
-private final class AttemptLog: @unchecked Sendable {
-    private let lock = NSLock()
-    private var last: (date: Date, result: RenewResult)?
-
-    /// Nil when a new try may start (and marks it started); otherwise the result of the try within the gap.
-    func begin(at date: Date, gap: TimeInterval) -> RenewResult? {
-        lock.lock(); defer { lock.unlock() }
-        if let last, date.timeIntervalSince(last.date) < gap { return last.result }
-        last = (date, .unavailable)
-        return nil
-    }
-
-    func finish(_ result: RenewResult) {
-        lock.lock(); defer { lock.unlock() }
-        if let date = last?.date { last = (date, result) }
     }
 }

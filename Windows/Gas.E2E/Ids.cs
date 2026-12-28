@@ -14,6 +14,7 @@ public static class Ids
     public const string Panel = "panel";
     public const string PanelHoliday = "panel.holiday";
     public const string Settings = "settings";
+    public const string RenewOpenAIToken = "settings.renewOpenAIToken";
     public const string UsageDisplay = "settings.usageDisplay";
     public const string ShowResetCountdown = "settings.showResetCountdown";
     public const string PanelMinimized = "settings.panelMinimized";

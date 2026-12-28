@@ -47,6 +47,14 @@ private final class TestClock: @unchecked Sendable {
     func advance(_ seconds: TimeInterval) { lock.withLock { date += seconds } }
 }
 
+private final class ConnectCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+
+    var value: Int { lock.withLock { count } }
+    func add() { lock.withLock { count += 1 } }
+}
+
 final class CodexResetClientTests: XCTestCase {
     private static let marker = "MARKER-cli-text"
     private static let account = "account-1"
@@ -105,6 +113,45 @@ final class CodexResetClientTests: XCTestCase {
     func testTimeLimits() {
         XCTAssertEqual(CodexResetClient.detailsTimeLimit, 15)
         XCTAssertEqual(CodexResetClient.consumeTimeLimit, 60)
+    }
+
+    func testRenewSignInAsksForTheLimitsAndNeverConsumes() async {
+        let channel = ScriptedChannel(script())
+        let answered = await client(channel).renewSignIn(timeout: CodexRenewer.timeLimit)
+        let log = await channel.log
+        let closes = await channel.closeCount
+        XCTAssertTrue(answered)
+        XCTAssertEqual(log.filter { $0.hasPrefix("send") }, ["send initialize", "send initialized", "send \(Self.readMethod)"])
+        XCTAssertEqual(closes, 1)
+    }
+
+    func testRenewSignInWithoutAnAnswerIsFalseAndCloses() async {
+        let channel = ScriptedChannel(script(read: [#"{"id":2,"error":{"code":-32603,"message":"\#(Self.marker)"}}"#]))
+        let answered = await client(channel).renewSignIn(timeout: CodexRenewer.timeLimit)
+        let closes = await channel.closeCount
+        XCTAssertFalse(answered)
+        XCTAssertEqual(closes, 1)
+    }
+
+    func testTheRenewerTriesAtMostOncePerHour() async {
+        let connects = ConnectCounter()
+        let renewer = CodexRenewer(connect: { [self] in
+            connects.add()
+            return client(ScriptedChannel(script()))
+        }, now: { [clock] in clock.now })
+        let first = await renewer.renew()
+        clock.advance(30 * 60)
+        let tooSoon = await renewer.renew()
+        XCTAssertEqual([first, tooSoon], [.renewed, .renewed])
+        XCTAssertEqual(connects.value, 1)
+        clock.advance(31 * 60)
+        _ = await renewer.renew()
+        XCTAssertEqual(connects.value, 2)
+    }
+
+    func testTheRenewerWithoutCodexIsUnavailable() async {
+        let result = await CodexRenewer(connect: { nil }).renew()
+        XCTAssertEqual(result, .unavailable)
     }
 
     func testEachOutcomeMaps() async {

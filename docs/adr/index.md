@@ -38,3 +38,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0031](0031-the-update-test-stands-in-for-github.md) | The update test stands in for GitHub | Proposed |
 | [0032](0032-user-journeys-are-tested-in-both-apps-before-a-pull-request.md) | User journeys are tested in both apps before a pull request | Proposed |
 | [0033](0033-a-build-is-a-dev-build-unless-the-release-stamps-it.md) | A build is a dev build unless the release stamps it | Proposed |
+| [0034](0034-codex-renews-its-own-sign-in.md) | gas lets Codex renew its own sign-in | Proposed |

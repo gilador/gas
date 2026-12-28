@@ -144,6 +144,11 @@ public partial class SettingsView : UserControl
         RenewRow.Visibility = renewShown ? Visibility.Visible : Visibility.Collapsed;
         RenewClaudeToken.IsChecked = model.Bool(SettingKeys.RenewClaudeToken, true);
         RenewClaudeToken.IsEnabled = claude?.Enabled == true;
+        var openAI = providers.FirstOrDefault(provider => provider.Id == "openai");
+        var renewOpenAIShown = openAI is not null && model.Has(SettingKeys.RenewOpenAIToken);
+        RenewOpenAIRow.Visibility = renewOpenAIShown ? Visibility.Visible : Visibility.Collapsed;
+        RenewOpenAIToken.IsChecked = model.Bool(SettingKeys.RenewOpenAIToken, true);
+        RenewOpenAIToken.IsEnabled = openAI?.Enabled == true;
     }
 
     private FrameworkElement ProviderIcon(string id, string name)

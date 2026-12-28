@@ -330,6 +330,7 @@ Keys and defaults match the Mac app. Numbers snap to their step.
 | `notifyNewReset` | bool | true | "Tell me when I get a reset" (Settings → Notifications). Off: no `notify` with level `reset`, and a new reset does not glow; the count still shows |
 | `desktopPanelOriginX`, `desktopPanelOriginY` | number or null | null | Saved panel position; null means none |
 | `renewClaudeToken` | bool | true | Renew the Claude token automatically |
+| `renewOpenAIToken` | bool | true | Renew the OpenAI token automatically |
 | `checkForUpdates` | bool | true | "Check for updates automatically" (Settings → General). Off stops the automatic checks only |
 | `launchAtLogin` | bool | true | The UI writes the `Run` key; the engine only keeps the value |
 | `providerEnabled.claude`, `providerEnabled.openai` | bool | true | |
@@ -345,7 +346,7 @@ Grok (`xai`) and Gemini (`gemini`) are offered on Windows as on the Mac and are 
 - Login status: Claude Code and Codex are asked (`auth status`, `login status`), hidden. Grok is never run for it: as on the Mac, its status comes from its sign-in file (`%USERPROFILE%\.grok\auth.json`, or `GROK_HOME\auth.json`), read only. Gemini works the same way, from the token files under `%USERPROFILE%\.gemini`.
 - Setup signs in to Gemini in the console window described next, because `agy` and Gemini CLI sign in there; the other tools sign in hidden and open the browser.
 - Sign-in from the popup: the engine writes a PowerShell script (UTF-8 with BOM) into `<state dir>\sign-in` and starts `powershell.exe -NoProfile -ExecutionPolicy Bypass -File <script>` in a new console window. The window stays open until the user presses Enter or closes it.
-- Token renewal: with `renewClaudeToken` on, the engine runs `claude -p "Reply with OK" --model haiku --tools= …` hidden, at most once an hour, as on the Mac.
+- Token renewal: with `renewClaudeToken` on, the engine runs `claude -p "Reply with OK" --model haiku --tools= …` hidden, at most once an hour, as on the Mac. With `renewOpenAIToken` on, it starts `codex app-server` as for a reset and sends only `account/rateLimits/read`, at most once an hour, when the Codex token has expired (ADR 0034).
 
 ## Using a reset on Windows
 
