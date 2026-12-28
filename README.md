@@ -91,6 +91,8 @@ swift test
 xcodegen generate && xcodebuild -project AgentUsage.xcodeproj -scheme AgentUsageApp -destination 'platform=macOS' build
 ```
 
+A copy you build yourself shows "Dev build" at the top of the popup and next to the version in Settings → About. An official release does not.
+
 To make the `.pkg` and `.dmg`, see [docs/packaging.md](docs/packaging.md).
 
 ## Feature requests and contributing

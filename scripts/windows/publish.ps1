@@ -227,6 +227,7 @@ try {
         Skip 'build.ps1' 'dry run with -UseExistingBuild'
     } else {
         Step 'building with build.ps1 (tests, app, zip, installer)'
+        if (-not $DryRun) { $env:GAS_OFFICIAL_RELEASE = '1' }
         $psExe = Join-Path $PSHOME 'powershell.exe'
         $buildScript = Join-Path $PSScriptRoot 'build.ps1'
         Invoke-Native { & $psExe -NoProfile -ExecutionPolicy Bypass -File $buildScript -BuildRoot $BuildRoot }

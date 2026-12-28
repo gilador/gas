@@ -20,6 +20,7 @@ public sealed record PopupModel
     public bool SettingsAvailable { get; init; }
     public bool PanelToggleAvailable { get; init; }
     public bool PanelToggleOn { get; init; }
+    public bool DevBuild { get; init; } = !AppVersion.IsOfficial;
     public bool WhatsNewRow { get; init; }
     public WhatsNewContent? WhatsNew { get; init; }
     public UpdateBannerView? Update { get; init; }

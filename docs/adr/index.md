@@ -37,3 +37,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0030](0030-a-new-sign-in-refreshes-at-once.md) | A new sign-in refreshes the provider at once | Accepted |
 | [0031](0031-the-update-test-stands-in-for-github.md) | The update test stands in for GitHub | Proposed |
 | [0032](0032-user-journeys-are-tested-in-both-apps-before-a-pull-request.md) | User journeys are tested in both apps before a pull request | Proposed |
+| [0033](0033-a-build-is-a-dev-build-unless-the-release-stamps-it.md) | A build is a dev build unless the release stamps it | Proposed |
