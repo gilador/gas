@@ -16,9 +16,10 @@ make_assets() {
 setup() {
   new_repo 1.0.41 45
   git tag v1.0.41
+  new_origin
   git commit -q --allow-empty -m "fix(panel): a small thing"
   COMMIT=$(git rev-parse HEAD)
-  new_origin
+  push_dev
   ORIGIN=$(git remote get-url origin)
   export ORIGIN
   export GAS_REPO=gilador/gas GAS_BUMP_NAME=gilador GAS_BUMP_EMAIL=noreply@example.com
@@ -316,6 +317,7 @@ test_published_release_with_a_tag_off_the_bump_stops() {
 
 test_published_release_with_main_still_on_the_commit_stops_before_pushing() {
   setup
+  git push -q origin "$COMMIT:refs/heads/main"
   printf 'draft=0\ntarget=\nlatest=true\n' > "$STATE"
   local before
   before=$(origin_main)
@@ -448,4 +450,48 @@ test_a_malformed_sums_line_stops() {
   echo "garbage" >> "$TEST_TMP/SHA256SUMS"
   assert_fails "$PUBLISH" --expect-sums "$TEST_TMP/SHA256SUMS" 1.0.42 46 "$COMMIT"
   assert_contains "$LAST_ERR" "not '<sha256>  <name>'"
+}
+
+test_moves_main_over_every_dev_commit() {
+  setup
+  git commit -q --allow-empty -m "feat(panel): two"
+  git commit -q --allow-empty -m "feat(panel): three"
+  push_dev
+  local tip
+  tip=$(git rev-parse HEAD)
+  "$PUBLISH" 1.0.42 46 "$tip" >/dev/null
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse main^)" "$tip"
+  assert_eq "$(git --git-dir="$ORIGIN" rev-list --count "$(git rev-parse v1.0.41)..main")" "4"
+}
+
+test_dev_moving_does_not_stop_the_release() {
+  setup
+  git commit -q --allow-empty -m "feat(panel): newer"
+  push_dev
+  "$PUBLISH" 1.0.42 46 "$COMMIT" >/dev/null
+  assert_eq "$(git --git-dir="$ORIGIN" rev-parse main^)" "$COMMIT"
+  case "$(origin_main_log)" in *"feat(panel): newer"*) assert_fail "released a commit that was not approved" ;; esac
+}
+
+test_stops_when_main_has_a_commit_dev_lacks() {
+  setup
+  git checkout -q --detach v1.0.41
+  git commit -q --allow-empty -m "fix(panel): straight to main"
+  git push -q origin HEAD:refs/heads/main
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "main moved"
+  assert_eq "$(origin_main)" "$before"
+  case "$(cat "$GH_LOG")" in *"release edit"*) assert_fail "published" ;; esac
+}
+
+test_published_release_with_main_behind_stops() {
+  setup
+  printf 'draft=0\ntarget=\nlatest=true\n' > "$STATE"
+  local before
+  before=$(origin_main)
+  assert_fails "$PUBLISH" 1.0.42 46 "$COMMIT"
+  assert_contains "$LAST_ERR" "bump is not on main"
+  assert_eq "$(origin_main)" "$before"
 }
