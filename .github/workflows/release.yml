@@ -11,7 +11,7 @@ on:
         options: [dry-run, release]
         default: dry-run
       commit:
-        description: Commit to release, the tip of main (release mode)
+        description: Commit to release, the tip of dev (release mode)
         type: string
         default: ''
       version:
@@ -48,7 +48,7 @@ env:
 
 jobs:
   plan:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/dev'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -67,7 +67,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main
+          ref: dev
           fetch-depth: 0
           persist-credentials: false
       - name: Plan the release
@@ -375,3 +375,7 @@ jobs:
         run: |
           url="$(gh release view "v$VERSION" --repo "$GAS_REPO" --json url --jq .url)"
           echo "Release: $url" >> "$GITHUB_STEP_SUMMARY"
+      - name: Bring the version back to dev
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: scripts/sync-dev.sh

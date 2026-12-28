@@ -13,6 +13,8 @@ on:
         description: Release to update from, for example v1.0.44, empty for the latest
         type: string
         default: ''
+  push:
+    branches: [dev]
   pull_request:
     paths:
       - .github/workflows/installers.yml

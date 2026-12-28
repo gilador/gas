@@ -1,5 +1,5 @@
 #!/bin/bash
-# Releases the latest main: version bump, tests, commit and push, tag, ad-hoc build and sign, draft GitHub release.
+# Releases the latest dev: version bump, tests, commit and push to main, tag, ad-hoc build and sign, draft GitHub release.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -36,20 +36,19 @@ PERMISSION=$(gh repo view "$REPO" --json viewerPermission --jq .viewerPermission
 
 [ -z "$(git status --porcelain)" ] || fail "the working tree has uncommitted or untracked files. Commit, stash or remove them first."
 git fetch -q origin
-git checkout -q main
-git pull -q --ff-only origin main
-[ "$(git rev-parse main)" = "$(git rev-parse origin/main)" ] || fail "local main is not equal to origin/main. Push or reset it first."
+git merge-base --is-ancestor origin/main origin/dev || fail "main has commits that dev lacks. Run scripts/sync-dev.sh first."
+git checkout -q --detach origin/dev
 
 git fetch -q --tags origin
 LATEST_TAG=$(gh release view --repo "$REPO" --json tagName --jq .tagName 2>/dev/null || true)
 SINCE="first release"
 if [ -n "$LATEST_TAG" ]; then
   RELEASED=$(git rev-parse "$LATEST_TAG^{commit}" 2>/dev/null) || fail "the latest release tag $LATEST_TAG is not in this repo. Run: git fetch --tags"
-  NEW_COMMITS=$(git rev-list --count "$RELEASED..main")
-  [ "$NEW_COMMITS" -gt 0 ] || fail "main ($(git rev-parse --short main)) has no commits after $LATEST_TAG ($(git rev-parse --short "$RELEASED")); nothing new to release"
+  NEW_COMMITS=$(git rev-list --count "$RELEASED..HEAD")
+  [ "$NEW_COMMITS" -gt 0 ] || fail "dev ($(git rev-parse --short HEAD)) has no commits after $LATEST_TAG ($(git rev-parse --short "$RELEASED")); nothing new to release"
   SINCE="$NEW_COMMITS commit(s) after $LATEST_TAG"
   if [ "$NO_WHATS_NEW" = 0 ]; then
-    scripts/check-whats-new.sh "$RELEASED" main || fail "update Mac/App/WhatsNew.swift (items and revision) in a pull request first. If no feature needs an entry, ask the owner, then add --no-whats-new."
+    scripts/check-whats-new.sh "$RELEASED" HEAD || fail "update Mac/App/WhatsNew.swift (items and revision) in a pull request first. If no feature needs an entry, ask the owner, then add --no-whats-new."
   fi
 fi
 
@@ -74,17 +73,17 @@ if gh release view "v$VERSION" --repo "$REPO" --json tagName >/dev/null 2>&1; th
   fail "a release for v$VERSION already exists on $REPO (it may be a draft). Check it on GitHub before going on."
 fi
 
-NOTES_FROM="${LATEST_TAG:-$(git rev-list --max-parents=0 origin/main | tail -1)}"
+NOTES_FROM="${LATEST_TAG:-$(git rev-list --max-parents=0 HEAD | tail -1)}"
 if [ -n "$NOTES_SINCE" ]; then
   git rev-parse -q --verify "$NOTES_SINCE^{commit}" >/dev/null || fail "--notes-since $NOTES_SINCE is not a tag or commit in this repo. Run: git fetch --tags"
   NOTES_FROM="$NOTES_SINCE"
 fi
 
-echo "release.sh: main $(git rev-parse --short HEAD) ($SINCE): $CURRENT ($BUILD) → $VERSION ($NEXT_BUILD), repo $REPO" >&2
+echo "release.sh: dev $(git rev-parse --short HEAD) ($SINCE): $CURRENT ($BUILD) → $VERSION ($NEXT_BUILD), repo $REPO" >&2
 [ "$BASE" = "$CURRENT" ] || echo "release.sh: counting on from $HIGHEST_TAG ($BASE_BUILD), the highest version tag" >&2
 if [ "$DRY_RUN" = 1 ]; then
-  echo "release.sh: release notes ($NOTES_FROM..main):" >&2
-  scripts/release-notes.sh "$NOTES_FROM" origin/main >&2
+  echo "release.sh: release notes ($NOTES_FROM..dev):" >&2
+  scripts/release-notes.sh "$NOTES_FROM" HEAD >&2
   echo "release.sh: dry run, nothing changed" >&2
   exit 0
 fi
@@ -97,7 +96,7 @@ grep -E "Executed [0-9]+ tests" "$TEST_LOG" | tail -1 >&2
 sed -i '' "s/MARKETING_VERSION: \"$CURRENT\"/MARKETING_VERSION: \"$VERSION\"/; s/CURRENT_PROJECT_VERSION: \"$BUILD\"/CURRENT_PROJECT_VERSION: \"$NEXT_BUILD\"/" project.yml
 git add project.yml
 git commit -q -m "release: gas $VERSION"
-git push -q origin main
+git push -q origin HEAD:refs/heads/main
 
 # Public builds are always ad-hoc, so no developer name ends up in the signature.
 SIGN_IDENTITY=- scripts/mac/package.sh all >&2
@@ -107,3 +106,4 @@ else
   PUBLISH=(scripts/mac/publish.sh "$VERSION")
 fi
 "${PUBLISH[@]}" || fail "the version bump is pushed, but the draft release was not made. Fix it, then run: ${PUBLISH[*]}"
+scripts/sync-dev.sh >&2 || fail "the draft is made, but dev lacks the version bump. Run: scripts/sync-dev.sh"
