@@ -501,6 +501,34 @@ public class PanelTests
         }
     }
 
+    [Fact]
+    public void APanelReleasedBeforeTheLastMoveStillLandsUnderThePointer()
+    {
+        var (moved, dropped) = TrayTests.RunOnSta(() =>
+        {
+            SetThreadDpiAwarenessContext(new IntPtr(-4));
+            var panel = new PanelWindow(glass: false) { Left = -10000, Top = -10000 };
+            var origin = new Point();
+            panel.DragEnded += at => origin = at;
+            try
+            {
+                panel.View.Show(PanelModel.Build(State("state-healthy.json"), ThemePalette.Dark));
+                panel.Show();
+                panel.UpdateLayout();
+                var start = panel.RectPx.TopLeft;
+                panel.Press(new Point(panel.View.ActualWidth / 2, panel.View.ActualHeight / 2), new Point(100, 100));
+                panel.Release(new Point(), new Point(160, 140));
+                return (panel.RectPx.TopLeft - start, origin - start);
+            }
+            finally
+            {
+                panel.Close();
+            }
+        });
+        Assert.Equal(new Vector(60, 40), dropped);
+        Assert.Equal(dropped, moved);
+    }
+
     [System.Runtime.InteropServices.DllImport("user32.dll")]
     private static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
 }
