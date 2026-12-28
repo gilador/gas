@@ -15,7 +15,7 @@ final class SettingsStoreTests: XCTestCase {
             "showDesktopPanel": .bool(true), "panelExtended": .bool(false), "panelMinimized": .bool(false),
             "panelHorizontal": .bool(false),
             "panelTransparency": .number(0.05), "desktopPanelOriginX": .null, "desktopPanelOriginY": .null,
-            "renewClaudeToken": .bool(true), "checkForUpdates": .bool(true), "launchAtLogin": .bool(true),
+            "renewClaudeToken": .bool(true), "renewOpenAIToken": .bool(true), "checkForUpdates": .bool(true), "launchAtLogin": .bool(true),
             "holidayDecoration": .bool(true), "notifyNewReset": .bool(true),
             "setupShown": .bool(false),
             "providerEnabled.claude": .bool(true), "providerEnabled.openai": .bool(true), "providerEnabled.xai": .bool(false),

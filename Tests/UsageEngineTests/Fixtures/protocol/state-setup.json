@@ -133,6 +133,7 @@
     "providerEnabled.openai" : true,
     "providerEnabled.xai" : false,
     "renewClaudeToken" : true,
+    "renewOpenAIToken" : true,
     "setupShown" : false,
     "showDesktopPanel" : true,
     "showResetCountdown" : true,

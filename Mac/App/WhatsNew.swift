@@ -18,6 +18,8 @@ enum WhatsNew {
         latest: [
             WhatsNewItem(symbol: "person.crop.circle.badge.checkmark", title: "Sign in again from gas",
                          detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
+            WhatsNewItem(symbol: "key", title: "OpenAI token renewal",
+                         detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
         ],
         history: [
             .init(version: "1.0.45", items: [

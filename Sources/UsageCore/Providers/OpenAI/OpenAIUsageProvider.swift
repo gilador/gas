@@ -23,21 +23,24 @@ public struct OpenAIUsageProvider: UsageProvider {
     private let baseURL: URL
     private let warningThreshold: Double
     private let criticalThreshold: Double
+    private let renewer: TokenRenewer?
     private let accountNameCache = AccountNameCache()
 
     public init(authReader: CodexAuthReader, httpClient: UsageHTTPClient, baseURL: URL,
-                warningThreshold: Double = 80, criticalThreshold: Double = 95) {
+                warningThreshold: Double = 80, criticalThreshold: Double = 95,
+                renewer: TokenRenewer? = nil) {
         self.authReader = authReader
         self.httpClient = httpClient
         self.baseURL = baseURL
         self.warningThreshold = warningThreshold
         self.criticalThreshold = criticalThreshold
+        self.renewer = renewer
     }
 
     public func fetch() async throws -> FetchOutcome {
         let now = Date()
 
-        let auth: CodexAuth
+        var auth: CodexAuth
         do {
             auth = try authReader.readCodexAuth()
             accountNameCache.set(auth.accountEmail)
@@ -50,7 +53,16 @@ public struct OpenAIUsageProvider: UsageProvider {
         }
 
         if let expiry = auth.expiresAt, expiry <= now {
-            return notSent(now, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
+            guard let renewer, renewer.isEnabled else {
+                return notSent(now, .stale(reason: "Token expired — open Codex to refresh", fix: .signIn))
+            }
+            _ = await renewer.renew()
+            guard let renewed = try? authReader.readCodexAuth(),
+                  (renewed.expiresAt ?? .distantFuture) > Date() else {
+                return notSent(now, .stale(reason: "Couldn't renew — sign in to Codex", fix: .signIn))
+            }
+            auth = renewed
+            accountNameCache.set(auth.accountEmail)
         }
 
         let url = baseURL.appendingPathComponent("backend-api/wham/usage")

@@ -88,7 +88,12 @@ final class ResetActions: ObservableObject {
 
     @Sendable
     private nonisolated static func codexClient(_ provider: ProviderID) async -> (any ResetClient)? {
-        guard !DemoMode.isOn, provider == .openai, let executable = await CLITool.codex.locate() else { return nil }
+        guard provider == .openai else { return nil }
+        return await codexConnection()
+    }
+
+    nonisolated static func codexConnection() async -> CodexResetClient? {
+        guard !DemoMode.isOn, let executable = await CLITool.codex.locate() else { return nil }
         let channel = ProcessLineChannel(executable: executable, arguments: ["app-server"],
                                          environment: CLIEnvironment.forExecutable(
                                              executable, resolved: executable.resolvingSymlinksInPath(),

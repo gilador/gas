@@ -135,6 +135,18 @@ final class SequenceTokenReader: TokenReader, @unchecked Sendable {
     }
 }
 
+final class SequenceCodexAuthReader: CodexAuthReader, @unchecked Sendable {
+    private let lock = NSLock()
+    private var results: [Result<CodexAuth, Error>]
+    init(_ results: [Result<CodexAuth, Error>]) { self.results = results }
+    func readCodexAuth() throws -> CodexAuth {
+        lock.lock()
+        let result = results.count > 1 ? results.removeFirst() : results[0]
+        lock.unlock()
+        return try result.get()
+    }
+}
+
 final class StubRenewer: TokenRenewer, @unchecked Sendable {
     let isEnabled: Bool
     private let result: RenewResult

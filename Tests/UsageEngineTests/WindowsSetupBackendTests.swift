@@ -203,6 +203,20 @@ final class WindowsSetupBackendTests: XCTestCase {
         XCTAssertEqual(result, .unavailable)
         XCTAssertEqual(backend.log, ["locate claude"])
     }
+
+    func testTheCodexRenewerFollowsTheSettingAndFindsCodexThroughTheBackend() async throws {
+        let url = temporaryDirectory().appendingPathComponent("settings.json")
+        let backend = StubSetupBackend()
+        let renewer = try XCTUnwrap(EngineBootstrap.codexRenewer(backend: backend, settingsURL: url, platform: .windows,
+                                                                 environment: [:], appVersion: "1.0"))
+        XCTAssertTrue(renewer.isEnabled)
+        var settings = SettingsStore(fileURL: url, providers: EnginePlatform.windows.providers)
+        settings.set(SettingKey.renewOpenAIToken, .bool(false))
+        XCTAssertFalse(renewer.isEnabled)
+        let result = await renewer.renew()
+        XCTAssertEqual(result, .unavailable)
+        XCTAssertEqual(backend.log, ["locate codex"])
+    }
 }
 private final class EnvironmentRecorder: @unchecked Sendable {
     private let lock = NSLock()

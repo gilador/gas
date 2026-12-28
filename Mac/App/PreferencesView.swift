@@ -36,6 +36,7 @@ struct PreferencesView: View {
     @AppStorage(UpdateModel.autoCheckKey) private var checkForUpdates = true
     @ObservedObject private var updates = UpdateModel.shared
     @AppStorage(ProviderSettings.renewClaudeTokenKey) private var renewClaudeToken = true
+    @AppStorage(ProviderSettings.renewOpenAITokenKey) private var renewOpenAIToken = true
     @AppStorage(TimeToEmptySettings.key) private var showTimeToEmpty = true
     @AppStorage(ResetDisplaySettings.key) private var showResetCountdown = true
     @AppStorage(ResetSettings.key) private var notifyNewReset = true
@@ -129,6 +130,9 @@ struct PreferencesView: View {
                 Toggle("Renew Claude token automatically", isOn: $renewClaudeToken)
                     .disabled(!claudeEnabled)
                     .help("When the token expires or the server rejects it, gas runs Claude Code once in the background (one short Haiku reply) so it renews its token, or finds that it is logged out.")
+                Toggle("Renew OpenAI token automatically", isOn: $renewOpenAIToken)
+                    .disabled(!openaiEnabled)
+                    .help("When the token expires, gas asks Codex for your limits once in the background, so that Codex renews its own token. This spends no prompt.")
                 Button("Set up providers…", action: onSetup)
                     .accessibilityIdentifier("settings.setup")
             }

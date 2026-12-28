@@ -34,6 +34,13 @@ public struct CodexResetClient: Sendable {
             }
     }
 
+    /// Codex renews an expired sign-in before it asks for the limits. True when it answered.
+    public func renewSignIn(timeout: TimeInterval) async -> Bool {
+        let account = await readAccount(before: now().addingTimeInterval(timeout))
+        await channel.close()
+        return account != nil
+    }
+
     public func consume(idempotencyKey: UUID, expectedAccountTag: String, timeout: TimeInterval) async -> ResetOutcome {
         let outcome = await redeem(idempotencyKey: idempotencyKey, expectedAccountTag: expectedAccountTag,
                                    before: now().addingTimeInterval(timeout))

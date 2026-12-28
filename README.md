@@ -22,7 +22,7 @@ A macOS menu bar app that shows how much of your **Claude**, **OpenAI (Codex / C
 - **Reset date or time left:** the reset line shows the time left ("Resets in 5d 21h", the default) or the date ("Resets on Friday at 2am"). Choose in Settings → Display.
 - **What's new:** after an update, a blue "What's new" appears in the menu, with a dot on the panel and the menu bar. It shows a short list of what was added, inside the menu. Settings → About opens it again.
 - **First-time setup:** if Claude Code, Codex CLI, Grok CLI or Antigravity CLI is missing or signed out, a setup window installs it with the official installer and opens the sign-in page, after one click. gas shows only the tools you have installed; the setup window lists all of them. If you already have Gemini CLI, gas uses it for Gemini.
-- **Claude token renewal:** when the Claude Code token expires, gas lets Claude Code renew it (see below).
+- **Claude and OpenAI token renewal:** when the Claude Code or Codex token expires, gas lets that tool renew it (see below).
 - **Copy diagnostics:** Settings → About copies a report with no tokens in it.
 
 ## Requirements
@@ -68,6 +68,7 @@ After that gas updates itself, without the warning. To remove it, uninstall gas 
 - gas refreshes all providers together every 5 minutes. A manual refresh is possible once a minute and updates them all, except one that waits out a rate limit. A provider that is about to run out is refreshed every 2 minutes, so the warning comes in time (Claude and OpenAI only).
 - gas only **reads** the sign-ins. It never changes them.
 - When the Claude token expires, gas runs `claude -p` one time, which is one short Haiku reply, so that Claude Code renews its own token. gas tries this at most once an hour. You can turn it off in Settings → Providers.
+- When the OpenAI token expires, gas starts `codex app-server` one time and asks it for your limits, so that Codex renews its own token. This spends no prompt. gas tries this at most once an hour. You can turn it off in Settings → Providers.
 - The Grok sign-in lasts about 6 hours, and only using the Grok CLI renews it. When it expires, gas keeps the last values and shows "Open Grok CLI to renew its sign-in". gas never runs Grok to read usage. gas shows the Grok CLI's weekly limit, the same number as `/usage` in the Grok CLI. grok.com's Usage & Billing page has a separate weekly meter with its own reset, so the two can differ.
 - The Gemini sign-in expires after about an hour, and only using `agy` or Gemini CLI renews it. When it expires, gas keeps the last values and shows "Open agy to renew its sign-in" (or "Open Gemini CLI to renew its sign-in"). gas never runs `agy` or Gemini CLI to read usage: with `agy` it shows the 5-hour session, weekly, and per-group limits; with Gemini CLI it shows the 24-hour Pro, Flash, and Flash Lite quota pools.
 - After a rate limit (HTTP 429), gas waits for the time the server gives. If Claude Code turns out to be signed out, gas shows "Not logged in. Run /login in Claude Code."

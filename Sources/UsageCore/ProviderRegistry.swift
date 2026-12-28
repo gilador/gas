@@ -14,7 +14,8 @@ public struct ProviderRegistry {
                                    httpClient: UsageHTTPClient,
                                    claudeBaseURL: URL,
                                    openAIBaseURL: URL,
-                                   claudeRenewer: TokenRenewer? = nil) -> ProviderRegistry {
+                                   claudeRenewer: TokenRenewer? = nil,
+                                   codexRenewer: TokenRenewer? = nil) -> ProviderRegistry {
         ProviderRegistry(providers: [
             ClaudeUsageProvider(tokenReader: tokenReader,
                                 httpClient: httpClient,
@@ -22,7 +23,8 @@ public struct ProviderRegistry {
                                 renewer: claudeRenewer),
             OpenAIUsageProvider(authReader: codexAuthReader,
                                 httpClient: httpClient,
-                                baseURL: openAIBaseURL),
+                                baseURL: openAIBaseURL,
+                                renewer: codexRenewer),
             XAIUsageProvider(authReader: grokAuthReader, httpClient: GrokHTTPClient()),
             GeminiUsageProvider(authReader: geminiAuthReader, httpClient: GeminiHTTPClient())
         ])
