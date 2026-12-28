@@ -36,7 +36,7 @@ These run the real installers on throwaway machines, with the previous public re
 | --- | --- | --- |
 | I01 | Fresh install: the right version runs once, its icon is there and the popup opens. On the Mac from the `.pkg` and from the `.dmg`; on Windows gas is also in the Start menu and starts at login | Both |
 | I02 | Install over a running gas: the old one is gone, one new one runs and the settings are kept | Both |
-| I03 | Update from inside gas: the previous release offers the new version, Update installs it, the settings are kept and no update is offered after | Both |
+| I03 | Update from inside gas: the previous release offers the new version, Update installs it, the settings are kept, the new gas asks the release page and no update is offered after | Both |
 | I04 | Bad download: gas says the checksum does not match, nothing is saved or started, and the old version keeps running | Both |
 | I05 | Uninstall: the app, the Start menu entry and the login entry are gone, and the settings stay | Windows only: the Mac has no uninstaller |
 

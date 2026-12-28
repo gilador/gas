@@ -1,0 +1,32 @@
+name: clean-checks
+
+on:
+  workflow_run:
+    workflows: [ci, ci-mac, e2e, installers]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  clean:
+    name: clean-checks
+    if: github.event.workflow_run.conclusion == 'cancelled' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # This job reports on main, so an error here must not turn main red.
+      - run: scripts/clean-checks.sh "$RUN" "$ATTEMPT" "$CONCLUSION"
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GAS_REPO: ${{ github.repository }}
+          RUN: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}

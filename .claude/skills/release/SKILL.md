@@ -32,10 +32,11 @@ export GH_TOKEN="$(gh auth token --user gilador)"
 
    Read `plan.env` and `notes.md` in that folder. Options, all optional: `-f version=1.1.0` picks the version (it counts on from the highest version tag otherwise); `-f notes_since=<tag>` writes the notes from an older tag or commit; `-f no_whats_new=<mac|windows|both>` and `-f only=<mac|windows>` only with the owner's OK.
 
-   If the plan stops with `check … has not run`, the tests of the latest commit of `dev` are still running or were cancelled. Wait for them, or start them, and do the dry run again:
+   If the plan stops with `check … has not run`, the tests of the latest commit of `dev` are still running, were cancelled, or got no Mac from GitHub. Wait for them, or start them, and do the dry run again:
 
    ```bash
    gh workflow run ci.yml --repo gilador/gas --ref dev
+   gh workflow run ci-mac.yml --repo gilador/gas --ref dev
    gh workflow run e2e.yml --repo gilador/gas --ref dev
    ```
 

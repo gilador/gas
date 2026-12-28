@@ -25,6 +25,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertEqual(WhatsNewNotes.seenKey, "whatsNewSeenRevision")
         XCTAssertEqual(WhatsNewNotes.title, "What's new in gas")
         XCTAssertEqual(WhatsNewNotes.notes.latest, [
+            WhatsNewItem(icon: "update", title: "Update checks on busy networks", detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up."),
             WhatsNewItem(icon: "panel", title: "The panel lands where you drop it", detail: "After a quick drag, the floating panel no longer stops a few pixels short of the pointer.")
         ])
     }
@@ -63,7 +64,7 @@ final class WhatsNewTests: XCTestCase {
     func testTheSeasonalItemFollowsTheDateNotTheDecorationSwitch() async {
         let iso = ISO8601DateFormatter()
         for (date, icon) in [("2026-12-17T00:00:00Z", "holiday-christmas"), ("2027-01-01T08:00:00Z", "holiday-newyear"),
-                             ("2026-12-16T23:59:59Z", "panel"), ("2027-01-02T00:00:00Z", "panel")] {
+                             ("2026-12-16T23:59:59Z", "update"), ("2027-01-02T00:00:00Z", "update")] {
             let clock = TestClock(iso.date(from: date)!)
             let claude = ScriptedProvider(.claude) { _ in okOutcome(.claude, at: clock.now, [makeLimit("session", "Session (5h)", 10)]) }
             let harness = EngineHarness(providers: [claude], clock: clock) {

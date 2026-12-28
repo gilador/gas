@@ -46,6 +46,12 @@ test_latest_names_every_file() {
   assert_contains "$json" "https://github.com/gilador/gas/releases/download/v1.0.46/gas-1.0.46.pkg"
 }
 
+test_the_release_page_redirects_to_the_version() {
+  start_feed
+  assert_eq "$(ask -o /dev/null -w '%{http_code} %{redirect_url}' https://github.com/gilador/gas/releases/latest)" \
+    "302 https://github.com/gilador/gas/releases/tag/v1.0.46"
+}
+
 test_a_download_goes_through_one_https_redirect() {
   start_feed
   local out

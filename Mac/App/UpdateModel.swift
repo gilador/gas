@@ -31,7 +31,7 @@ final class UpdateModel: ObservableObject {
     init() {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
         installed = AppVersion(version)
-        client = ReleaseClient(httpClient: URLSessionHTTPClient(), appVersion: version)
+        client = ReleaseClient(httpClient: ReleaseHTTPClient(), appVersion: version)
         let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
         downloader = UpdateDownloader(directory: caches.appendingPathComponent("com.gilad.agentusage/updates", isDirectory: true))
         #if DEBUG
