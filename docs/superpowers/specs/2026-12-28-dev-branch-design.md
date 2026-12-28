@@ -1,6 +1,6 @@
 # A dev branch before main
 
-**Status:** waits for the owner's go. Nothing on GitHub has changed yet
+**Status:** approved by the owner on 2026-12-28. Plan: `docs/superpowers/plans/2026-12-28-dev-branch.md`
 
 ## Why
 
@@ -42,9 +42,9 @@ feature branch → pull request → dev → all tests → release run → your a
 - **Tests:** `ci.yml`, `e2e.yml` and `installers.yml` run on a push to `dev`. `ci.yml` stops running on `main`, where every commit was already tested
 - **Release:** `release.yml` runs from `dev`. `release-plan.sh` plans the newest `dev` commit, requires `main` to be part of it, and requires the Windows end-to-end result too. `publish-release.sh` moves `main` forward to that commit plus the version commit
 - **After a release:** the same job brings the version commit back to `dev`, with a merge if `dev` has moved on. New features can merge to `dev` while a release waits for approval; today that stops the release
-- **The way back:** `scripts/mac/release.sh` and `publish.sh` follow the same path
+- **The way back:** `scripts/mac/release.sh` follows the same path
 - **Rules on GitHub:** `dev` gets the rules `main` has today. On `main`, only an admin can push, which covers the release run
-- **Docs:** `AGENTS.md`, the `release` skill, `docs/packaging.md` and a new ADR that amends 0021. A check on each pull request fails when its target is `main`
+- **Docs:** `AGENTS.md`, the `release` skill, `docs/packaging.md` and a new ADR that amends 0021. A check fails on every pull request that targets `main`
 
 ## What stays
 
@@ -60,11 +60,11 @@ feature branch → pull request → dev → all tests → release run → your a
 
 ## Steps, each with the owner's go
 
-1. **Build:** the workflow, script and doc changes with their script tests, in one pull request. It is the last one that targets `main`
+1. **Build:** the workflow, script and doc changes with their script tests, in one pull request. It is the last one that targets `main`. The check for the target comes right after the switch, as the first pull request into `dev`
 2. **Switch:** create `dev` from `main`, set the two rule sets, and move the open pull requests (today #47, #52, #53) to `dev`. #52 also edits `release.yml`, so one of the two needs a merge
 3. **Owner, in the repo settings:** allow `dev` in the environments `release-build` and `release`. They allow only `main` today, according to the release skill
 4. **Prove it:** a push to `dev` runs every test, then a release dry run, which publishes nothing
 
-## To prove while building
+## Not proven yet
 
-The release token has no Workflows permission. Today it pushes only the version commit. From now on its push to `main` also carries workflow changes that `dev` already has, and GitHub may refuse that. A trial push to a throwaway branch in step 1 settles it. If GitHub refuses, the owner adds that permission to the token.
+The release token has no Workflows permission. Today it pushes only the version commit. From now on its push to `main` also carries workflow changes that `dev` already has, and GitHub may refuse that. It cannot be tried ahead of time: the token is readable only in a release run the owner approved. A refusal is safe, because the push comes before publishing: `main` stays, the draft waits. The owner then adds the permission to the token and the `publish` job runs again.
