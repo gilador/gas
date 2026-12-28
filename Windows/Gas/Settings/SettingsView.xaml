@@ -99,6 +99,20 @@
                                       Click="OnToggle" AutomationProperties.Name="Renew Claude token automatically" />
                         </Grid>
                     </StackPanel>
+                    <StackPanel x:Name="RenewOpenAIRow">
+                        <Border Style="{StaticResource Gas.RowDivider}" />
+                        <Grid Style="{StaticResource Row}">
+                            <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Text="Renew OpenAI token automatically" Style="{StaticResource Gas.RowLabel}" />
+                                <TextBlock Text="When the token expires, gas asks Codex for your limits once in the background, so that Codex renews its own token. This spends no prompt."
+                                           Style="{StaticResource Gas.RowHelp}" />
+                            </StackPanel>
+                            <CheckBox x:Name="RenewOpenAIToken" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="renewOpenAIToken"
+                                      Click="OnToggle" AutomationProperties.AutomationId="settings.renewOpenAIToken"
+                                      AutomationProperties.Name="Renew OpenAI token automatically" />
+                        </Grid>
+                    </StackPanel>
                     <StackPanel x:Name="SetupRow">
                         <Border Style="{StaticResource Gas.RowDivider}" />
                         <Grid Style="{StaticResource Row}">

@@ -35,6 +35,12 @@ enum ProviderSettings {
         defaults.object(forKey: renewClaudeTokenKey) as? Bool ?? true
     }
 
+    static let renewOpenAITokenKey = "renewOpenAIToken"
+
+    static func renewsOpenAIToken(defaults: UserDefaults = .standard) -> Bool {
+        defaults.object(forKey: renewOpenAITokenKey) as? Bool ?? true
+    }
+
     static func enabled(defaults: UserDefaults = .standard) -> [ProviderID] {
         ProviderID.displayOrder.filter { isEnabled($0, defaults: defaults) }
     }

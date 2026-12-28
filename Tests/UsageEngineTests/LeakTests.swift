@@ -215,6 +215,7 @@ final class EngineLeakTests: XCTestCase {
 
     func testTheSanitizerKeepsGasTextAndDropsTheRest() {
         XCTAssertEqual(Sanitizer.message("Unauthorized — open Codex to refresh"), "Unauthorized — open Codex to refresh")
+        XCTAssertEqual(Sanitizer.message("Couldn't renew — sign in to Codex"), "Couldn't renew — sign in to Codex")
         XCTAssertEqual(Sanitizer.message("HTTP 503"), "HTTP 503")
         XCTAssertEqual(Sanitizer.message("HTTP 503 \(serverMarker)"), "Couldn't read usage data")
         XCTAssertEqual(Sanitizer.label("Weekly (Opus)"), "Weekly (Opus)")

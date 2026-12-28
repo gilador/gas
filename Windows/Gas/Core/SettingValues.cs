@@ -42,6 +42,7 @@ public static class SettingKeys
     public const string PanelOriginX = "desktopPanelOriginX";
     public const string PanelOriginY = "desktopPanelOriginY";
     public const string RenewClaudeToken = "renewClaudeToken";
+    public const string RenewOpenAIToken = "renewOpenAIToken";
     public const string LaunchAtLogin = "launchAtLogin";
     public const string CheckForUpdates = "checkForUpdates";
     public const string SetupShown = "setupShown";

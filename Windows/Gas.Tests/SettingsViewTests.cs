@@ -72,7 +72,7 @@ public class SettingsViewTests
         Assert.Equal(new HashSet<string>
         {
             SettingKeys.LaunchAtLogin, SettingKeys.CheckForUpdates, SettingKeys.UsageDisplay, SettingKeys.ShowResetCountdown, SettingKeys.ShowTimeToEmpty,
-            SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.ProviderEnabled("gemini"), SettingKeys.RenewClaudeToken,
+            SettingKeys.ProviderEnabled("claude"), SettingKeys.ProviderEnabled("openai"), SettingKeys.ProviderEnabled("xai"), SettingKeys.ProviderEnabled("gemini"), SettingKeys.RenewClaudeToken, SettingKeys.RenewOpenAIToken,
             SettingKeys.WarningThreshold, SettingKeys.CriticalThreshold, SettingKeys.NotifyNewReset,
             SettingKeys.PanelMinimized, SettingKeys.PanelExtended, SettingKeys.PanelHorizontal, SettingKeys.PanelTransparency, SettingKeys.HolidayDecoration,
         }, keys);
@@ -85,7 +85,7 @@ public class SettingsViewTests
         {
             var (view, _) = Rendered(State(
                 (SettingKeys.LaunchAtLogin, false), (SettingKeys.CheckForUpdates, false), (SettingKeys.UsageDisplay, "used"), (SettingKeys.ShowResetCountdown, false),
-                (SettingKeys.ShowTimeToEmpty, false), (SettingKeys.RenewClaudeToken, false), (SettingKeys.PanelMinimized, true),
+                (SettingKeys.ShowTimeToEmpty, false), (SettingKeys.RenewClaudeToken, false), (SettingKeys.RenewOpenAIToken, false), (SettingKeys.PanelMinimized, true),
                 (SettingKeys.PanelExtended, true), (SettingKeys.PanelHorizontal, true), (SettingKeys.WarningThreshold, 40),
                 (SettingKeys.CriticalThreshold, 90), (SettingKeys.PanelTransparency, 0.25), (SettingKeys.HolidayDecoration, false),
                 (SettingKeys.NotifyNewReset, false)));
@@ -94,14 +94,14 @@ public class SettingsViewTests
                 Toggles: new[]
                 {
                     Checked("Launch at login"), Checked("Check for updates automatically"), Checked("Show remaining"), Checked("Show time left until reset"), Checked("Show pace forecast"),
-                    Checked("Renew Claude token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
+                    Checked("Renew Claude token automatically"), Checked("Renew OpenAI token automatically"), Checked("Minimized panel"), Checked("Double bars"), Checked("Horizontal panel"),
                     Checked("Holiday decoration"), Checked("Claude"), Checked("OpenAI"), Checked("xAI (Grok)"), Checked("Gemini"),
                     Checked("Tell me when I get a reset"),
                 },
                 DoubleBarsEnabled: Named<CheckBox>(view, "Double bars").IsEnabled,
                 Sliders: new[] { Named<Slider>(view, "Warning %").Value, Named<Slider>(view, "Critical %").Value, Named<Slider>(view, "Transparency").Value });
         });
-        Assert.Equal([false, false, false, false, false, false, true, true, true, false, true, true, false, false, false], shown.Toggles);
+        Assert.Equal([false, false, false, false, false, false, false, true, true, true, false, true, true, false, false, false], shown.Toggles);
         Assert.False(shown.DoubleBarsEnabled);
         Assert.Equal([40, 90, 0.75], shown.Sliders);
     }
@@ -218,6 +218,7 @@ public class SettingsViewTests
                 ["xAI (Grok)"] = Of("xAI (Grok)"),
                 ["Gemini"] = Of("Gemini"),
                 ["Renew Claude token automatically"] = Of("Renew Claude token automatically"),
+                ["Renew OpenAI token automatically"] = Of("Renew OpenAI token automatically"),
                 ["Set up providers…"] = Of("Set up providers…"),
                 ["Warning %"] = Of("Warning %"),
                 ["Critical %"] = Of("Critical %"),
@@ -251,6 +252,7 @@ public class SettingsViewTests
             ["xAI (Grok)"] = 2,
             ["Gemini"] = 2,
             ["Renew Claude token automatically"] = 2,
+            ["Renew OpenAI token automatically"] = 2,
             ["Set up providers…"] = 2,
             ["Warning %"] = 3,
             ["Critical %"] = 3,

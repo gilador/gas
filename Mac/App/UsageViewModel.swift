@@ -61,7 +61,9 @@ final class UsageViewModel: ObservableObject {
             httpClient: URLSessionHTTPClient(),
             claudeBaseURL: endpoints.claude,
             openAIBaseURL: endpoints.openAI,
-            claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }))
+            claudeRenewer: ClaudeCodeRenewer(isEnabled: { ProviderSettings.renewsClaudeToken() }),
+            codexRenewer: CodexRenewer(isEnabled: { ProviderSettings.renewsOpenAIToken() },
+                                       connect: { await ResetActions.codexConnection() }))
     }
 
     private func startNetworkMonitoring() {

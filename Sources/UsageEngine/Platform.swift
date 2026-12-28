@@ -71,7 +71,8 @@ public struct EngineOptions: Equatable, Sendable {
 public enum ProviderFactory {
     /// The real providers for this system, in display order, without the ones it does not offer.
     public static func live(environment: [String: String], platform: EnginePlatform = .current,
-                            claudeRenewer: TokenRenewer? = nil) -> [any UsageProvider] {
+                            claudeRenewer: TokenRenewer? = nil,
+                            codexRenewer: TokenRenewer? = nil) -> [any UsageProvider] {
         let endpoints = ServiceEndpoints.resolve(environment: environment)
         #if canImport(Security)
         let tokenReader: TokenReader = SecurityCLITokenReader()
@@ -84,7 +85,8 @@ public enum ProviderFactory {
                                                     httpClient: URLSessionHTTPClient(),
                                                     claudeBaseURL: endpoints.claude,
                                                     openAIBaseURL: endpoints.openAI,
-                                                    claudeRenewer: claudeRenewer)
+                                                    claudeRenewer: claudeRenewer,
+                                                    codexRenewer: codexRenewer)
         return available(registry.providers, platform: platform)
     }
 

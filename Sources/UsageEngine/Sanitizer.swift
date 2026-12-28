@@ -15,6 +15,7 @@ public enum Sanitizer {
         "Fetch failed",
         "Can't read Codex credentials",
         "Token expired — open Codex to refresh",
+        "Couldn't renew — sign in to Codex",
         "Unauthorized — open Codex to refresh",
         "Can't read Grok sign-in",
         "Open Grok CLI to renew its sign-in",
