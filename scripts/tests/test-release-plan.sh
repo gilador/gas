@@ -5,6 +5,7 @@ PLAN="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/release-plan.sh"
 setup() {
   new_repo 1.0.41 45
   git tag v1.0.41
+  new_origin
   printf '    static let revision = 2\n' > Mac/App/WhatsNew.swift
   printf '    public static let revision = 2\n' > Sources/UsageEngine/WhatsNew.swift
   git add -A
@@ -12,10 +13,10 @@ setup() {
   PREV=$(git rev-parse HEAD)
   git commit -q --allow-empty -m "fix(panel): a small thing"
   HEAD_SHA=$(git rev-parse HEAD)
-  new_origin
+  push_dev
   git push -q origin --tags
   export GAS_REPO=gilador/gas GITHUB_ACTOR=gilador
-  export PERM=admin CI_WINDOWS=success DRAFTS=0 LATEST=v1.0.41 LATEST_ERR='' RELEASE_EXISTS='' NO_MAC='' BAD_USER=''
+  export PERM=admin CI_WINDOWS=success E2E=success DRAFTS=0 LATEST=v1.0.41 LATEST_ERR='' RELEASE_EXISTS='' NO_MAC='' BAD_USER=''
   unset GITHUB_TRIGGERING_ACTOR
   OUT="$TEST_TMP/out"
   cat > "$TEST_TMP/handler.sh" <<'H'
@@ -26,7 +27,7 @@ gh_handle() {
       case "$*" in *"/$BAD_USER/"*) echo write ;; *) echo "$PERM" ;; esac ;;
     *"/check-runs"*)
       [ -z "$NO_MAC" ] && printf 'ci-mac\tsuccess\n'
-      printf 'ci-scripts\tsuccess\nci-windows\t%s\n' "$CI_WINDOWS" ;;
+      printf 'ci-scripts\tsuccess\nci-windows\t%s\ne2e-windows\t%s\n' "$CI_WINDOWS" "$E2E" ;;
     *"/releases/latest"*)
       [ "$LATEST_ERR" = 404 ] && not_found
       [ -z "$LATEST_ERR" ] || { echo "gh: boom (HTTP 500)" >&2; exit 1; }
@@ -54,7 +55,7 @@ only="
   assert_contains "$(cat "$OUT/notes.md")" "A shiny thing"
 }
 
-test_release_with_the_commit_of_main() {
+test_release_with_the_commit_of_dev() {
   setup
   "$PLAN" --mode release --commit "${HEAD_SHA:0:9}" --out "$OUT" --only mac >/dev/null
   assert_contains "$(cat "$OUT/plan.env")" "only=mac"
@@ -67,10 +68,10 @@ test_refuses_a_non_admin() {
   assert_contains "$LAST_ERR" "admin"
 }
 
-test_release_refuses_when_main_moved() {
+test_release_refuses_when_dev_moved() {
   setup
   assert_fails "$PLAN" --mode release --commit "$PREV" --out "$OUT"
-  assert_contains "$LAST_ERR" "main"
+  assert_contains "$LAST_ERR" "dev has moved"
 }
 
 test_release_needs_a_commit() {
@@ -127,7 +128,7 @@ test_refuses_a_stale_whats_new() {
   setup
   printf '    static let revision = 1\n' > Mac/App/WhatsNew.swift
   git commit -q -am "fix: back"
-  git push -q origin main
+  push_dev
   assert_fails "$PLAN" --mode dry-run --out "$OUT"
   assert_contains "$LAST_ERR" "What's new"
 }
@@ -220,4 +221,33 @@ test_a_non_admin_who_reran_is_refused() {
   export GITHUB_TRIGGERING_ACTOR=mallory BAD_USER=mallory
   assert_fails "$PLAN" --mode dry-run --out "$OUT"
   assert_contains "$LAST_ERR" "mallory is not an admin"
+}
+
+test_plans_dev_and_not_main() {
+  setup
+  assert_eq "$(git rev-parse origin/main)" "$(git rev-parse v1.0.41)"
+  "$PLAN" --mode dry-run --out "$OUT" >/dev/null
+  assert_contains "$(cat "$OUT/plan.env")" "commit=$HEAD_SHA"
+}
+
+test_refuses_when_main_is_not_in_dev() {
+  setup
+  git checkout -q --detach v1.0.41
+  git commit -q --allow-empty -m "release: gas 1.0.40"
+  git push -q origin HEAD:refs/heads/main
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "sync-dev.sh"
+}
+
+test_refuses_red_windows_journeys() {
+  setup
+  export E2E=failure
+  assert_fails "$PLAN" --mode dry-run --out "$OUT"
+  assert_contains "$LAST_ERR" "e2e-windows"
+}
+
+test_only_mac_ignores_windows_journeys() {
+  setup
+  export E2E=failure
+  "$PLAN" --mode dry-run --only mac --out "$OUT" >/dev/null
 }

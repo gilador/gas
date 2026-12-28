@@ -53,11 +53,13 @@ for WHO in "$ACTOR" "$TRIGGERER"; do
 done
 
 MAIN=$(git rev-parse --verify -q "origin/main^{commit}") || fail "origin/main not found"
+DEV=$(git rev-parse --verify -q "origin/dev^{commit}") || fail "origin/dev not found"
 if [ -n "$COMMIT" ]; then
   FULL=$(git rev-parse --verify -q "$COMMIT^{commit}") || fail "commit $COMMIT not found"
-  [ "$FULL" = "$MAIN" ] || fail "main has moved: $COMMIT is not the tip of origin/main (${MAIN:0:7}), start again from main"
+  [ "$FULL" = "$DEV" ] || fail "dev has moved: $COMMIT is not the tip of origin/dev (${DEV:0:7}), start again from dev"
 fi
-SHA=$MAIN
+git merge-base --is-ancestor "$MAIN" "$DEV" || fail "main has commits that dev lacks, run scripts/sync-dev.sh first"
+SHA=$DEV
 
 LATEST_TAG=""
 if ! ANSWER=$(gh api "repos/$GAS_REPO/releases/latest" --jq .tag_name 2>&1); then
@@ -93,12 +95,12 @@ RUNS=$(gh api --paginate "repos/$GAS_REPO/commits/$SHA/check-runs" --jq '.check_
 REQUIRED="ci-scripts"
 case "$ONLY" in
   mac) REQUIRED="$REQUIRED ci-mac" ;;
-  windows) REQUIRED="$REQUIRED ci-windows" ;;
-  *) REQUIRED="$REQUIRED ci-mac ci-windows" ;;
+  windows) REQUIRED="$REQUIRED ci-windows e2e-windows" ;;
+  *) REQUIRED="$REQUIRED ci-mac ci-windows e2e-windows" ;;
 esac
 for NAME in $REQUIRED; do
   CONCLUSION=$(printf '%s\n' "$RUNS" | awk -F'\t' -v n="$NAME" '$1 == n {print $2; exit}')
-  [ -n "$CONCLUSION" ] || fail "check $NAME has not run on ${SHA:0:7}: wait for it, or start the ci workflow on main if that commit skipped CI"
+  [ -n "$CONCLUSION" ] || fail "check $NAME has not run on ${SHA:0:7}: wait for it, or start the ci or e2e workflow on dev"
   [ "$CONCLUSION" = success ] || fail "check $NAME is $CONCLUSION on ${SHA:0:7}, fix it first"
 done
 
