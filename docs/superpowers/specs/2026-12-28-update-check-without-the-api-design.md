@@ -1,6 +1,6 @@
 # The update check without GitHub's API limit
 
-**Status:** waiting for the owner's OK. The approach was chosen by the owner on 2026-12-28
+**Status:** approved by the owner on 2026-12-28
 
 ## Why
 

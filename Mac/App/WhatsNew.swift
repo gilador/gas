@@ -8,7 +8,7 @@ struct WhatsNewItem {
 }
 
 enum WhatsNew {
-    static let revision = 8
+    static let revision = 9
     static let seenKey = "whatsNewSeenRevision"
 
     @MainActor
@@ -16,14 +16,18 @@ enum WhatsNew {
 
     static let notes = ReleaseNotes<WhatsNewItem>(
         latest: [
-            WhatsNewItem(symbol: "person.crop.circle.badge.checkmark", title: "Sign in again from gas",
-                         detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
-            WhatsNewItem(symbol: "key", title: "OpenAI token renewal",
-                         detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
-            WhatsNewItem(symbol: "arrow.down.circle", title: "Clearer update check",
-                         detail: "When GitHub is busy, gas tells you when to try again."),
+            WhatsNewItem(symbol: "arrow.down.circle", title: "Update checks on busy networks",
+                         detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up."),
         ],
         history: [
+            .init(version: "1.0.46", items: [
+                WhatsNewItem(symbol: "person.crop.circle.badge.checkmark", title: "Sign in again from gas",
+                             detail: "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after."),
+                WhatsNewItem(symbol: "key", title: "OpenAI token renewal",
+                             detail: "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers."),
+                WhatsNewItem(symbol: "arrow.down.circle", title: "Clearer update check",
+                             detail: "When GitHub is busy, gas tells you when to try again."),
+            ]),
             .init(version: "1.0.45", items: [
                 WhatsNewItem(symbol: "sparkles", title: "Gemini & Antigravity support",
                              detail: "Track Gemini usage via Antigravity (agy) or Gemini CLI. gas shows it when you have either one."),

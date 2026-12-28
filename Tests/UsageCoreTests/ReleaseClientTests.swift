@@ -1,5 +1,46 @@
 import XCTest
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
 @testable import UsageCore
+
+/// Answers by address, and refuses every other one with 500.
+private final class ReleaseSite: UsageHTTPClient, @unchecked Sendable {
+    struct Answer {
+        var status = 200
+        var headers: [String: String] = [:]
+        var data = Data()
+        var error: URLError?
+    }
+
+    private let lock = NSLock()
+    private var _calls: [URL] = []
+    private var _agents: Set<String> = []
+    private let answers: [String: Answer]
+
+    init(_ answers: [String: Answer]) { self.answers = answers }
+
+    var calls: [String] { lock.lock(); defer { lock.unlock() }; return _calls.map(\.absoluteString) }
+    var agents: Set<String> { lock.lock(); defer { lock.unlock() }; return _agents }
+
+    private func record(_ url: URL, _ headers: [String: String]) {
+        lock.lock()
+        defer { lock.unlock() }
+        _calls.append(url)
+        _agents.insert(headers["User-Agent"] ?? "")
+    }
+
+    func get(_ url: URL, headers: [String: String]) async throws -> (Data, HTTPURLResponse) {
+        record(url, headers)
+        let answer = answers[url.absoluteString] ?? Answer(status: 500)
+        if let error = answer.error { throw error }
+        return (answer.data, HTTPURLResponse(url: url, statusCode: answer.status, httpVersion: nil, headerFields: answer.headers)!)
+    }
+
+    func post(_ url: URL, headers: [String: String], body: Data) async throws -> (Data, HTTPURLResponse) {
+        throw URLError(.unsupportedURL)
+    }
+}
 
 final class ReleaseClientTests: XCTestCase {
     private func release(_ change: (inout [String: Any]) -> Void = { _ in }) throws -> Data {
@@ -67,9 +108,101 @@ final class ReleaseClientTests: XCTestCase {
         let spy = SpyHTTPClient(data: try Fixtures.data("github_release"), statusCode: 200)
         let info = try await ReleaseClient(httpClient: spy, appVersion: "1.0.23", platform: .macOS).latest()
         XCTAssertEqual(info.version, AppVersion("1.0.24"))
-        XCTAssertEqual(spy.calls.first?.url, ReleaseClient.latestURL)
-        XCTAssertEqual(spy.calls.first?.headers["Accept"], "application/vnd.github+json")
-        XCTAssertEqual(spy.calls.first?.headers["User-Agent"], "gas/1.0.23")
+        XCTAssertEqual(spy.calls.map(\.url), [ReleaseClient.latestPageURL, ReleaseClient.latestURL])
+        XCTAssertEqual(spy.calls.last?.headers["Accept"], "application/vnd.github+json")
+        XCTAssertEqual(spy.calls.map { $0.headers["User-Agent"] }, ["gas/1.0.23", "gas/1.0.23"])
+    }
+
+    private let page = "https://github.com/gilador/gas/releases/latest"
+    private let api = "https://api.github.com/repos/gilador/gas/releases/latest"
+    private let tag = "https://github.com/gilador/gas/releases/tag/v1.0.24"
+    private let asset = ReleaseSite.Answer(status: 302, headers: ["Location": "https://release-assets.githubusercontent.com/x"])
+
+    private func redirect(_ location: String, status: Int = 302) -> ReleaseSite.Answer {
+        .init(status: status, headers: ["Location": location])
+    }
+
+    private func latest(_ site: ReleaseSite, installed: String = "1.0.23", platform: ReleasePlatform = .macOS) async throws -> ReleaseInfo {
+        try await ReleaseClient(httpClient: site, appVersion: installed, platform: platform).latest()
+    }
+
+    func testThePageGivesANewerReleaseWithoutTheAPI() async throws {
+        for platform in [ReleasePlatform.macOS, .windows] {
+            let installer = download + platform.installerName(AppVersion("1.0.24")!)
+            let site = ReleaseSite([page: redirect(tag), installer + ".sha256": asset])
+            let info = try await latest(site, platform: platform)
+            XCTAssertEqual(info, ReleaseInfo(version: AppVersion("1.0.24")!, pageURL: URL(string: tag)!,
+                                             pkgURL: URL(string: installer)!, checksumURL: URL(string: installer + ".sha256")!))
+            XCTAssertEqual(site.calls, [page, installer + ".sha256"])
+            XCTAssertEqual(site.agents, ["gas/1.0.23"])
+        }
+    }
+
+    func testNothingNewerTakesOneRequest() async throws {
+        for installed in ["1.0.24", "1.0.25"] {
+            let site = ReleaseSite([page: redirect(tag)])
+            let info = try await latest(site, installed: installed)
+            XCTAssertEqual(info.version, AppVersion("1.0.24"))
+            XCTAssertEqual(site.calls, [page], installed)
+        }
+    }
+
+    func testANewerReleaseWithoutThisSystemsInstallerIsUnusable() async {
+        let checksum = download + "gas-1.0.24-windows-x64.exe.sha256"
+        let site = ReleaseSite([page: redirect(tag), checksum: .init(status: 404)])
+        do {
+            _ = try await latest(site, platform: .windows)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? ReleaseCheckError, .noUsableRelease)
+        }
+        XCTAssertEqual(site.calls, [page, checksum])
+    }
+
+    func testAnUnexpectedPageAnswerAsksTheAPI() async throws {
+        let answers: [ReleaseSite.Answer] = [
+            .init(status: 200), .init(status: 302), .init(status: 404), .init(status: 429), .init(status: 503),
+            .init(error: URLError(.timedOut)), redirect(tag, status: 200),
+            redirect("https://github.com/gilador/gas/releases"),
+            redirect("http://github.com/gilador/gas/releases/tag/v1.0.99"),
+            redirect("https://github.com/someone/gas/releases/tag/v1.0.99"),
+            redirect("https://github.com.example.com/gilador/gas/releases/tag/v1.0.99"),
+            redirect("https://github.com/gilador/gas/releases/tag/1.0.99"),
+            redirect("https://github.com/gilador/gas/releases/tag/vv1.0.99"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.99-beta"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.099"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.99/../v1.0.98"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.99?x=1"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.99%20"),
+            redirect("https://github.com/gilador/gas/releases/tag/v1.0.99 "),
+            redirect("/gilador/gas/releases/tag/v1.0.99")
+        ]
+        for answer in answers {
+            let site = ReleaseSite([page: answer, api: .init(data: try Fixtures.data("github_release"))])
+            let info = try await latest(site)
+            XCTAssertEqual(info.version, AppVersion("1.0.24"), "\(answer)")
+            XCTAssertEqual(site.calls, [page, api], "\(answer)")
+        }
+    }
+
+    func testAnUnclearInstallerAnswerAsksTheAPI() async throws {
+        let checksum = download + "gas-1.0.24.pkg.sha256"
+        for answer in [ReleaseSite.Answer(status: 429), .init(status: 503), .init(error: URLError(.networkConnectionLost))] {
+            let site = ReleaseSite([page: redirect(tag), checksum: answer, api: .init(data: try Fixtures.data("github_release"))])
+            let info = try await latest(site)
+            XCTAssertEqual(info.version, AppVersion("1.0.24"))
+            XCTAssertEqual(site.calls, [page, checksum, api])
+        }
+    }
+
+    func testWhenBothFailTheAPIsReasonIsKept() async {
+        let site = ReleaseSite([page: .init(status: 503), api: .init(status: 403, headers: ["Retry-After": "120"])])
+        do {
+            _ = try await ReleaseClient(httpClient: site, appVersion: "1.0.23").latest(now: now)
+            XCTFail("expected an error")
+        } catch {
+            XCTAssertEqual(error as? ReleaseCheckError, .busy(until: now.addingTimeInterval(120)))
+        }
     }
 
     private let download = "https://github.com/gilador/gas/releases/download/v1.0.24/"

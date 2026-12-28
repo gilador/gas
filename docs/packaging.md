@@ -73,4 +73,4 @@ The build stops without the PostHog key, the secret `GAS_POSTHOG_KEY` of the env
 
 If the workflow cannot run, the way back is `scripts/mac/release.sh`, then `release-windows.yml` started by hand with `tag=v<version>` and `upload=true`, then `scripts/mac/finish-release.sh <version>`.
 
-gas checks the latest release on GitHub. It installs a release only if the release has both `gas-<version>.pkg` and `gas-<version>.pkg.sha256`.
+gas reads the latest version from the redirect of `https://github.com/gilador/gas/releases/latest`, and asks GitHub's API only when that gives no clear answer (ADR 0037). It installs a release only if the release has both `gas-<version>.pkg` and `gas-<version>.pkg.sha256`.

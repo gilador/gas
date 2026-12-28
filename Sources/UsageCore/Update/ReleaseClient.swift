@@ -81,11 +81,13 @@ public enum ReleasePlatform: Sendable, Equatable {
 
 public struct ReleaseClient: Sendable {
     public static let latestURL = URL(string: "https://api.github.com/repos/gilador/gas/releases/latest")!
+    public static let latestPageURL = URL(string: "https://github.com/gilador/gas/releases/latest")!
     static let pagePrefix = "https://github.com/gilador/gas/"
     public static let downloadPrefix = "https://github.com/gilador/gas/releases/download/"
 
     private let httpClient: UsageHTTPClient
     private let userAgent: String
+    private let installed: AppVersion?
     private let platform: ReleasePlatform
 
     public init(httpClient: UsageHTTPClient, appVersion: String) {
@@ -95,6 +97,7 @@ public struct ReleaseClient: Sendable {
     init(httpClient: UsageHTTPClient, appVersion: String, platform: ReleasePlatform) {
         self.httpClient = httpClient
         self.userAgent = "gas/\(appVersion)"
+        self.installed = AppVersion(appVersion)
         self.platform = platform
     }
 
@@ -102,13 +105,38 @@ public struct ReleaseClient: Sendable {
         try await latest(now: Date())
     }
 
+    /// The page has no hourly limit per network as the API has, so the API is only the backup.
     func latest(now: Date) async throws -> ReleaseInfo {
+        if let release = try await latestFromPage() { return release }
         let (data, response) = try await httpClient.get(Self.latestURL, headers: [
             "Accept": "application/vnd.github+json",
             "User-Agent": userAgent
         ])
         guard response.statusCode == 200 else { throw ReleaseCheckError.refusal(response, now: now) }
         return try Self.parse(data, platform: platform)
+    }
+
+    /// nil when the page gives no clear answer.
+    private func latestFromPage() async throws -> ReleaseInfo? {
+        guard let (_, page) = try? await httpClient.get(Self.latestPageURL, headers: ["User-Agent": userAgent]),
+              let release = Self.release(redirect: page, platform: platform) else { return nil }
+        if let installed, release.version <= installed { return release }
+        guard let (_, checksum) = try? await httpClient.get(release.checksumURL, headers: ["User-Agent": userAgent]) else { return nil }
+        switch checksum.statusCode {
+        case 200, 302: return release
+        case 404: throw ReleaseCheckError.noUsableRelease
+        default: return nil
+        }
+    }
+
+    private static func release(redirect response: HTTPURLResponse, platform: ReleasePlatform) -> ReleaseInfo? {
+        let tagPrefix = pagePrefix + "releases/tag/v"
+        guard response.statusCode == 302, let location = response.value(forHTTPHeaderField: "Location"), location.hasPrefix(tagPrefix),
+              let version = AppVersion(String(location.dropFirst(tagPrefix.count))), location == tagPrefix + version.description else { return nil }
+        let installer = downloadPrefix + "v\(version)/" + platform.installerName(version)
+        guard let page = URL(string: location), let pkg = URL(string: installer),
+              let checksum = URL(string: installer + ".sha256") else { return nil }
+        return ReleaseInfo(version: version, pageURL: page, pkgURL: pkg, checksumURL: checksum)
     }
 
     static func parse(_ data: Data, platform: ReleasePlatform) throws -> ReleaseInfo {

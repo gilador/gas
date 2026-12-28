@@ -113,7 +113,7 @@ old_gas_with_settings() {
 }
 
 click_update() {
-  wait_for 90 "gas asks for the latest release" grep -q "^api.github.com GET /repos/gilador/gas/releases/latest gas/$OLD\$" "$FEED_LOG"
+  wait_for 90 "gas asks for the latest release" grep -Eq "^(api\.github\.com GET /repos|github\.com GET)/gilador/gas/releases/latest gas/$OLD\$" "$FEED_LOG"
   gas_ui open-popup
   gas_ui wait-text "gas $NEW is available"
   gas_ui click Update "gas $NEW is available"
@@ -159,7 +159,7 @@ journey_I03() {
   install_pkg "$file"
   check_running "$NEW"
   check_settings
-  wait_for 90 "the new gas asks for the latest release" grep -q "^api.github.com GET /repos/gilador/gas/releases/latest gas/$NEW\$" "$FEED_LOG"
+  wait_for 90 "the new gas asks for the latest release" grep -q "^github.com GET /gilador/gas/releases/latest gas/$NEW\$" "$FEED_LOG"
   gas_ui open-popup
   gas_ui wait-text Claude
   local text
