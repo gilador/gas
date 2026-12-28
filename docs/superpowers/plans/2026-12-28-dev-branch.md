@@ -17,7 +17,7 @@
 - The Windows installer tests and both Mac suites never block a release; the owner decides
 - No comments in code, except one short line for a non-obvious why
 - Run script tests with `scripts/tests/run.sh [filter]`; watch each new test fail first
-- Tasks 1 to 5 are one pull request to `main`. They touch no app code, so no end-to-end suite applies; the pull request says so
+- Tasks 1 to 5 are one pull request to `dev`, with the target check of Task 6 in it: the owner chose on 2026-12-28 to create `dev` first, so `main` is not touched. They touch no app code, so no end-to-end suite applies; the pull request says so
 - Tasks 6 and 7 change GitHub itself and start only after the owner's go
 
 ## Review Focus

@@ -31,7 +31,9 @@ These rules apply to everyone who works on this repo, people and coding agents (
 ## Commits and pull requests
 
 - Commit messages and PR titles use `type(scope): summary`, for example `feat(settings): About section with a GitHub link` or `fix(panel): the floating panel can be dragged again`. Types: `feat`, `fix`, `docs`, `build`, `chore`, `refactor`, `test`, `release`.
-- PRs are squash-merged, so the PR title becomes the commit on `main`. Give it the same form.
+- Branch from `origin/dev` and open every pull request to `dev`. GitHub suggests `main`, so set the base yourself. `main` moves only when a release is published (ADR 0035).
+- Keep `dev` releasable: a feature that fails there is fixed or reverted.
+- PRs are squash-merged, so the PR title becomes the commit on `dev`. Give it the same form.
 
 ## Security
 
@@ -50,8 +52,8 @@ Releases are public: every installed gas offers a new release as an update. Only
 - The PostHog key is the secret `GAS_POSTHOG_KEY` of the GitHub environment `release-build`. The build stops without it.
 - A release must contain at least one new commit after the latest release. The plan stops when there is none.
 - The plan stops when there are new features but the What's new revision of the Mac or the Windows app is the same. Use `no_whats_new` only with the owner's OK.
-- The workflow releases `origin/main` only. Never release from another branch or with local changes.
-- Steps: dry run → tell the owner the version and the commit and wait for a yes → release run builds both apps and makes a draft with the 5 files → the owner approves → the workflow pushes the version bump, tags it, publishes the release as the latest and updates Homebrew → check that the GitHub API reports the new version as the latest with 5 assets.
-- The installer tests (ADR 0031) report before each approval: the `installers` job for Windows, `scripts/mac/install-tests-vm.sh` on the owner's Mac. The owner decides on a red or missing one.
+- The workflow releases the tip of `origin/dev` only, after its tests passed there, and moves `main` to it. Never release from another branch or with local changes, and never push to `main` by hand.
+- Steps: dry run → tell the owner the version and the commit and wait for a yes → release run builds both apps and makes a draft with the 5 files → the owner approves → the workflow moves `main` to the released commit and its version bump, tags it, publishes the release as the latest, updates Homebrew and brings the bump back to `dev` → check that the GitHub API reports the new version as the latest with 5 assets.
+- The Mac end-to-end suite (`scripts/mac/e2e.sh`, on the owner's Mac, after asking) and the installer tests (ADR 0031) report before each approval. The installer tests are the `installers` job for Windows and `scripts/mac/install-tests-vm.sh` on the owner's Mac. The owner decides on a red or missing one.
 - `only: mac` or `only: windows` releases one app. Use it only with the owner's OK. A Windows-only release is never the latest and skips Homebrew.
 - Never publish a release by hand, and never delete or re-tag a published release, without the repo owner's OK.

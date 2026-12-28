@@ -22,7 +22,7 @@ They live in `scripts/mac/`.
 | `make-dmg.sh` | Wraps the app in a DMG. Builds it first, or reuses a built app path given as `$1`. |
 | `make-pkg.sh` | Wraps the app in a `.pkg` installer. Builds it first, or reuses a built app path given as `$1`. |
 | `package.sh` | The one entry point above: checks prerequisites, resolves signing, calls the scripts above. |
-| `release.sh` | Releases the latest `main` as a draft GitHub release with the Mac files. See below. |
+| `release.sh` | Releases the latest `dev` as a draft GitHub release with the Mac files. See below. |
 | `publish.sh` | Tags the pushed version bump and creates the draft release with the Mac files. `release.sh` runs it. |
 | `finish-release.sh` | Publishes the draft once it has the Mac and Windows files, then runs `update-tap.sh`. |
 | `update-tap.sh` | Points the Homebrew cask in `gilador/homebrew-tap` at a published release's `.dmg`. `finish-release.sh` runs it. |
@@ -58,11 +58,11 @@ A Developer ID certificate + notarization (paid Apple Developer Program) removes
 
 ## Release
 
-Releases on GitHub are immutable once published, and every release carries both apps, so a release is a draft until it has the Mac and the Windows files (ADR 0020). One GitHub workflow, `release.yml`, builds both apps and publishes. In Claude Code, the `release` skill runs these steps for you.
+Releases on GitHub are immutable once published, and every release carries both apps, so a release is a draft until it has the Mac and the Windows files (ADR 0020). One GitHub workflow, `release.yml`, builds both apps from the tip of `dev` and publishes. Nothing else moves `main` (ADR 0035). In Claude Code, the `release` skill runs these steps for you.
 
-1. Dry run: `gh workflow run release.yml -f mode=dry-run`. It checks everything and shows the new version, the commit and the release notes (the run's summary, and the `release-plan` artifact). It changes nothing. The new version counts on from the highest version tag (1.0.25 → 1.0.26), or is `-f version=…`. `-f notes_since=<tag>` writes the notes from that tag instead of from the latest release.
-2. Release: `gh workflow run release.yml -f mode=release -f commit=<commit from the dry run>`. It builds and tests the Mac app on a Mac runner and the Windows app on a Windows runner, checks the 5 files and makes a draft release. Then it waits.
-3. Approval: the owner approves the run in GitHub (Actions, the run, Review deployments), or in chat through the skill. Then the workflow pushes the version bump to `main`, tags it `v<version>`, publishes the release as the latest, and points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg`.
+1. Dry run: `gh workflow run release.yml --ref dev -f mode=dry-run`. It checks everything and shows the new version, the commit and the release notes (the run's summary, and the `release-plan` artifact). It changes nothing. The new version counts on from the highest version tag (1.0.25 → 1.0.26), or is `-f version=…`. `-f notes_since=<tag>` writes the notes from that tag instead of from the latest release.
+2. Release: `gh workflow run release.yml --ref dev -f mode=release -f commit=<commit from the dry run>`. It builds and tests the Mac app on a Mac runner and the Windows app on a Windows runner, checks the 5 files and makes a draft release. Then it waits.
+3. Approval: the owner approves the run in GitHub (Actions, the run, Review deployments), or in chat through the skill. Then the workflow moves `main` to the released commit and its version bump, tags it `v<version>`, publishes the release as the latest, and points the Homebrew cask in `gilador/homebrew-tap` at the new `.dmg`. Last, `scripts/sync-dev.sh` brings the version bump back to `dev`.
 4. Check: the latest release is the new version with 5 assets, and the cask has the new version and checksum.
 
 The build stops without the PostHog key, the secret `GAS_POSTHOG_KEY` of the environment `release-build`. The environment `release` (the owner is its required reviewer) holds `RELEASE_TOKEN`, used only to publish. `only` (mac or windows) and `no_whats_new` are only for the owner's OK.

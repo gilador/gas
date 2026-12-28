@@ -60,7 +60,7 @@ feature branch → pull request → dev → all tests → release run → your a
 
 ## Steps, each with the owner's go
 
-1. **Build:** the workflow, script and doc changes with their script tests, in one pull request. It is the last one that targets `main`. The check for the target comes right after the switch, as the first pull request into `dev`
+1. **Build:** the workflow, script and doc changes with their script tests, in one pull request to a new `dev`, so `main` is not touched
 2. **Switch:** create `dev` from `main`, set the two rule sets, and move the open pull requests (today #47, #52, #53) to `dev`. #52 also edits `release.yml`, so one of the two needs a merge
 3. **Owner, in the repo settings:** allow `dev` in the environments `release-build` and `release`. They allow only `main` today, according to the release skill
 4. **Prove it:** a push to `dev` runs every test, then a release dry run, which publishes nothing
