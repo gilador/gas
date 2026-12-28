@@ -94,7 +94,7 @@ final class WhatsNewTests: XCTestCase {
         await first.send(.whatsNewSeen)
         XCTAssertEqual(first.sink.lastState?.whatsNew.unseen, false)
         XCTAssertEqual(first.sink.lastState?.tray.dot, false)
-        XCTAssertEqual(storedRevision(folder), .number(8))
+        XCTAssertEqual(storedRevision(folder), .number(9))
 
         let second = harness(folder: folder)
         await second.start()
@@ -102,7 +102,7 @@ final class WhatsNewTests: XCTestCase {
     }
 
     func testOnlyAnOlderRevisionShowsTheNotesAgain() async {
-        for (stored, unseen) in [(7.0, true), (8.0, false), (9.0, false)] {
+        for (stored, unseen) in [(8.0, true), (9.0, false), (10.0, false)] {
             let harness = harness {
                 $0.set(SettingKey.setupShown, .bool(true))
                 $0.markWhatsNewSeen(Int(stored))
@@ -116,14 +116,14 @@ final class WhatsNewTests: XCTestCase {
         let folder = temporaryDirectory()
         let harness = harness(folder: folder, configure: existingInstall)
         await harness.start()
-        await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(8)))
+        await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(9)))
         XCTAssertEqual(harness.sink.lastState?.whatsNew.unseen, true)
         XCTAssertNil(harness.sink.lastState?.settings[WhatsNewNotes.seenKey])
         XCTAssertNil(storedRevision(folder))
 
         await harness.send(.whatsNewSeen)
         await harness.send(.setSetting(key: WhatsNewNotes.seenKey, value: .number(1)))
-        XCTAssertEqual(storedRevision(folder), .number(8))
+        XCTAssertEqual(storedRevision(folder), .number(9))
         XCTAssertEqual(harness.sink.lastState?.whatsNew.unseen, false)
     }
 
@@ -135,7 +135,7 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertNil(storedRevision(folder))
 
         await first.send(.setSetting(key: SettingKey.setupShown, value: .bool(true)))
-        XCTAssertEqual(storedRevision(folder), .number(8))
+        XCTAssertEqual(storedRevision(folder), .number(9))
         XCTAssertEqual(first.sink.lastState?.whatsNew.unseen, false)
 
         let second = harness(folder: folder)
