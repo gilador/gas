@@ -39,3 +39,11 @@ echo "analytics key: present" >&2
 FOUND=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST" 2>/dev/null) || FOUND=""
 [ "$FOUND" = "$VERSION" ] || fail "app version is '$FOUND', expected '$VERSION'"
 echo "version: $VERSION" >&2
+
+WANTED=dev
+[ "${GAS_OFFICIAL_RELEASE:-}" != 1 ] || WANTED=official
+OFFICIAL=$(/usr/libexec/PlistBuddy -c 'Print :GASOfficialRelease' "$PLIST" 2>/dev/null) || OFFICIAL=""
+KIND=dev
+[ "$OFFICIAL" != true ] || KIND=official
+[ "$KIND" = "$WANTED" ] || fail "this is a $KIND build, expected $WANTED"
+echo "build: $KIND" >&2

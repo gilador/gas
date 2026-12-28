@@ -26,7 +26,7 @@ public partial class SettingsView : UserControl
         WireSlider(WarningSlider, value => _model?.Warning.Update(value), value => _model?.Warning.Complete(value));
         WireSlider(CriticalSlider, value => _model?.Critical.Update(value), value => _model?.Critical.Complete(value));
         WireSlider(OpacitySlider, value => _model?.Transparency.Update(1 - value), value => _model?.Transparency.Complete(1 - value));
-        VersionText.Text = $"gas {AppVersion.Current}";
+        VersionText.Text = AppVersion.VersionText($"gas {AppVersion.Current}", AppVersion.IsOfficial);
     }
 
     public event Action? SetupRequested;

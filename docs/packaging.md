@@ -29,6 +29,10 @@ They live in `scripts/mac/`.
 
 Run `build-release.sh`, `make-dmg.sh`, or `make-pkg.sh` directly if you only need that one step.
 
+## Dev build or official release
+
+gas shows "Dev build" in the popup and in Settings → About unless the build carries the release stamp. Only the release steps below set `GAS_OFFICIAL_RELEASE=1`, which adds it. Do not set it for a test copy (ADR 0033).
+
 ## Signing setup
 
 The identity is picked in this order: `--identity` flag, `SIGN_IDENTITY` env var, `scripts/sign-identity.local`

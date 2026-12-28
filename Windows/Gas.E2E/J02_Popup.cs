@@ -15,6 +15,7 @@ public class J02_Popup : GasTestCase
     {
         gas.Launch();
         gas.OpenPopup();
+        gas.WaitUntilShown(Ids.PopupDevBuild, Ids.Popup);
 
         foreach (var provider in GasApp.Providers) gas.WaitUntilShown(Ids.PopupProvider(provider), Ids.Popup);
         // Each new state builds the rows again, and until then a row has no place and no text.

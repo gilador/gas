@@ -436,6 +436,16 @@ public sealed class TrayApp : IDisposable
 
 public static class AppVersion
 {
+    public const string DevLabel = "Dev build";
+
+    /// Only a release build carries the stamp, so any other build shows itself as a dev build.
+    public static bool IsOfficial { get; } = typeof(AppVersion).Assembly
+        .GetCustomAttributes(typeof(System.Reflection.AssemblyMetadataAttribute), false)
+        .OfType<System.Reflection.AssemblyMetadataAttribute>()
+        .Any(data => data is { Key: "GasOfficialRelease", Value: "true" });
+
+    public static string VersionText(string version, bool isOfficial) => isOfficial ? version : $"{version} · {DevLabel}";
+
     public static string Current
     {
         get

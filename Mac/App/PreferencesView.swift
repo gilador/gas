@@ -278,7 +278,7 @@ struct PreferencesView: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "?"
         let build = info?["CFBundleVersion"] as? String ?? "?"
-        return "gas \(version) (\(build))"
+        return BuildOrigin.versionText("gas \(version) (\(build))", isOfficial: BuildOrigin.isOfficial(info: info))
     }
 
     private var updateStatus: String {
