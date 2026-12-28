@@ -18,6 +18,7 @@ This is the list of what a person does in gas, each journey with a test that cli
 | J12 | The holiday decoration shows on a forced date and goes away with its setting | Both | `panel.holiday`, `settings.holidayDecoration` |
 | J13 | Issue #1: while the critical dialog is open, a refresh still finishes | Mac only: Windows shows a notification and no dialog | `dialog`, `popup.refresh`, `popup.updated` |
 | J14 | Issue #17: a larger menu bar size makes the menu bar item wider | Mac only: Windows sizes tray icons itself | `settings.menuBarFontSize`, `gas.menubar` |
+| J15 | Renew OpenAI token automatically starts on, stays off after a restart, and cannot be switched while OpenAI is off. The renewal itself is not part of it: a demo run reads no sign-in and starts no Codex | Both | `settings.renewOpenAIToken`, `settings.provider.openai` |
 
 ## Adding a journey
 
@@ -63,7 +64,7 @@ An id is the same string in both apps and never holds account text. `<id>` is th
 - `settings`: the Settings window
 - `settings.setup`: the button in Settings that opens Setup
 - `settings.sidebar.<section>`, `settings.section.<section>`: a sidebar item and the header of its section. `<section>` is `general`, `display`, `providers`, `notifications`, `floatingPanel`, `about`, or `privacy`, Mac only
-- `settings.<setting>`: a control, named after the setting it changes: `usageDisplay`, `showResetCountdown`, `showTimeToEmpty`, `panelMinimized`, `panelExtended`, `panelHorizontal`, `holidayDecoration`, and `menuBarFontSize`, Mac only
+- `settings.<setting>`: a control, named after the setting it changes: `usageDisplay`, `showResetCountdown`, `showTimeToEmpty`, `panelMinimized`, `panelExtended`, `panelHorizontal`, `holidayDecoration`, `renewOpenAIToken`, and `menuBarFontSize`, Mac only
 - `settings.provider.<id>`: the switch of a provider
 - `dialog`: the dialog card
 - `dialog.message`: its text

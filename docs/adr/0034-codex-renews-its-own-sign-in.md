@@ -1,4 +1,4 @@
-# 0033. gas lets Codex renew its own sign-in
+# 0034. gas lets Codex renew its own sign-in
 
 - **Status:** Proposed
 - **Date:** 2026-12-28

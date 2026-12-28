@@ -2,7 +2,7 @@
 
 ## Goal
 
-When the Codex token expires, gas gets Codex to renew it, as it does with Claude Code, on the Mac and on Windows. The reasons and the test behind it are in [ADR 0033](../../adr/0033-codex-renews-its-own-sign-in.md).
+When the Codex token expires, gas gets Codex to renew it, as it does with Claude Code, on the Mac and on Windows. The reasons and the test behind it are in [ADR 0034](../../adr/0034-codex-renews-its-own-sign-in.md).
 
 ## Behavior
 

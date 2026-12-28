@@ -248,6 +248,11 @@
         "detail" : "Switched accounts? When gas can't renew a sign-in, a Sign in button opens the page you need, and your usage updates right after.",
         "icon" : "login",
         "title" : "Sign in again from gas"
+      },
+      {
+        "detail" : "When the OpenAI token expires, gas lets Codex renew it. Turn it off in Settings → Providers.",
+        "icon" : "login",
+        "title" : "OpenAI token renewal"
       }
     ],
     "revision" : 8,

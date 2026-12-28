@@ -12,6 +12,7 @@ enum Ids {
     static let panelHoliday = "panel.holiday"
     static let settings = "settings"
     static let settingsSetup = "settings.setup"
+    static let renewOpenAIToken = "settings.renewOpenAIToken"
     static let usageDisplay = "settings.usageDisplay"
     static let showResetCountdown = "settings.showResetCountdown"
     static let panelMinimized = "settings.panelMinimized"

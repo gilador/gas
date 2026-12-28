@@ -109,7 +109,8 @@
                                            Style="{StaticResource Gas.RowHelp}" />
                             </StackPanel>
                             <CheckBox x:Name="RenewOpenAIToken" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="renewOpenAIToken"
-                                      Click="OnToggle" AutomationProperties.Name="Renew OpenAI token automatically" />
+                                      Click="OnToggle" AutomationProperties.AutomationId="settings.renewOpenAIToken"
+                                      AutomationProperties.Name="Renew OpenAI token automatically" />
                         </Grid>
                     </StackPanel>
                     <StackPanel x:Name="SetupRow">

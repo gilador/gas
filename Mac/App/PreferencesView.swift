@@ -133,6 +133,7 @@ struct PreferencesView: View {
                 Toggle("Renew OpenAI token automatically", isOn: $renewOpenAIToken)
                     .disabled(!openaiEnabled)
                     .help("When the token expires, gas asks Codex for your limits once in the background, so that Codex renews its own token. This spends no prompt.")
+                    .accessibilityIdentifier("settings.renewOpenAIToken")
                 Button("Set up providers…", action: onSetup)
                     .accessibilityIdentifier("settings.setup")
             }
