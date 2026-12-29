@@ -124,6 +124,18 @@ public class SettingsViewTests
     }
 
     [Fact]
+    public void TheResetNoticeListsItsProviders()
+    {
+        var texts = TrayTests.RunOnSta(() =>
+        {
+            var (view, _) = Rendered(State());
+            var row = (Grid)Named<CheckBox>(view, "Tell me when I get a reset").Parent;
+            return All<TextBlock>(row).Select(text => text.Text).ToList();
+        });
+        Assert.Equal(["Tell me when I get a reset", "Supported providers: OpenAI"], texts);
+    }
+
+    [Fact]
     public void EveryButtonStillDoesItsJob()
     {
         var fired = TrayTests.RunOnSta(() =>

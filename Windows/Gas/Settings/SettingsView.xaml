@@ -151,7 +151,10 @@
                     <Border Style="{StaticResource Gas.RowDivider}" />
                     <Grid Style="{StaticResource Row}">
                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                        <TextBlock Text="Tell me when I get a reset" Style="{StaticResource Gas.RowLabel}" />
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Tell me when I get a reset" Style="{StaticResource Gas.RowLabel}" />
+                            <TextBlock Text="Supported providers: OpenAI" Style="{StaticResource Gas.RowHelp}" />
+                        </StackPanel>
                         <CheckBox x:Name="NotifyNewReset" Grid.Column="1" Style="{StaticResource Gas.Toggle}" Tag="notifyNewReset"
                                   Click="OnToggle" AutomationProperties.Name="Tell me when I get a reset" />
                     </Grid>

@@ -18,6 +18,8 @@ enum WhatsNew {
         latest: [
             WhatsNewItem(symbol: "arrow.down.circle", title: "Update checks on busy networks",
                          detail: "Many people on one network? gas can still check for updates when GitHub's hourly limit is used up."),
+            WhatsNewItem(symbol: "arrow.triangle.2.circlepath", title: "Who gives resets",
+                         detail: "Settings → Notifications lists the providers that can tell you about a new reset. Today that is OpenAI."),
         ],
         history: [
             .init(version: "1.0.46", items: [
