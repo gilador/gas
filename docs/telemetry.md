@@ -1,6 +1,6 @@
 # What gas sends
 
-Release builds of gas send anonymous usage data to PostHog. This page lists all of it. The code that builds the payload is `Sources/UsageCore/Analytics/AnalyticsEvent.swift`, and a test checks that nothing outside the lists below is sent.
+Release builds of gas send anonymous usage data to PostHog, and the website counts visits. This page lists all of it. The code that builds what the apps send is `Sources/UsageCore/Analytics/AnalyticsEvent.swift`, and a test checks that nothing outside the lists below is sent.
 
 Builds from source send nothing, because they have no PostHog key. Debug builds, tests and the widget never send.
 
@@ -65,6 +65,26 @@ Counts cover the time since the last successful send. gas only counts while the 
 
 `gas_details` has the same shape, with the properties from its table.
 
+## The website
+
+The home page of `gas.gor84.com` sends two events. The code is `site/assets/visits.js`. The other pages send nothing, and neither does a copy of the site on another address.
+
+| Event | When | Its own properties |
+|---|---|---|
+| `$pageview` | the page opens | none |
+| `gas_site_download_clicked` | a click on a download link or on a Homebrew copy button | `os`: `mac` or `windows`; `method`: `release` or `homebrew`; `placement`: `hero` or `install` |
+
+| Property of both events | Value |
+|---|---|
+| `app`, `surface` | `"gas"`, `"site"` |
+| `$current_url`, `$host`, `$pathname` | the page address, with only the `utm_` tags of its query |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | the campaign tags in the address, if any |
+| `$referrer`, `$referring_domain` | the site the visitor came from, without the page, or `$direct` |
+| `distinct_id`, `$session_id` | one random ID, made when the page opens and kept only in its memory |
+| `$process_person_profile`, `$geoip_disable` | `false`, `true` |
+
+The ID changes on every page load, so PostHog's visitor count is the number of page loads, not of people. A browser with Do Not Track or Global Privacy Control sends nothing, and known robots are left out.
+
 ## What is never sent
 
 Names, emails, hostnames, usernames, file paths, IP addresses (see below), account, org or plan IDs, usage numbers or limits, server text, tokens. No sessions, screen recording, autocapture or crash reports.
@@ -82,6 +102,6 @@ Changes apply at the next check. Turning analytics off clears the counters.
 - Region: EU (`https://eu.i.posthog.com/batch/`, fixed in code, normal certificate checks).
 - "Discard client IP data" is on for the whole project, so IP addresses are not stored.
 - No person profiles are created.
-- The project is shared with another app. gas events are tagged `app: "gas"` and named with a `gas_` prefix.
+- The project is shared with another app. gas events are tagged `app: "gas"` and named with a `gas_` prefix, except the website's `$pageview`.
 
 See also `docs/adr/0010-anonymous-analytics.md`.

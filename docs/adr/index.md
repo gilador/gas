@@ -42,3 +42,4 @@ To add one, copy [`template.md`](template.md) to `NNNN-short-title.md` with the 
 | [0035](0035-main-moves-only-with-a-release.md) | `main` moves only with a release | Proposed |
 | [0036](0036-a-cancelled-check-leaves-no-mark.md) | A cancelled check leaves no mark | Proposed |
 | [0037](0037-the-update-check-reads-the-release-page.md) | The update check reads the release page | Proposed |
+| [0038](0038-the-website-counts-visits-without-cookies.md) | The website counts visits without cookies | Proposed |
