@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=JetBrains+Mono:wght@400;500&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap">
 <link rel="stylesheet" href="assets/site.css">
 <script src="assets/site.js" defer></script>
+<script src="assets/visits.js" defer></script>
 </head>
 <body>
 
@@ -48,15 +49,15 @@
 <a href="#how">and more on the way</a>
 </div>
 <div class="downloads">
-<a class="btn btn-primary" href="https://github.com/gilador/gas/releases/latest">
+<a class="btn btn-primary" data-download="mac" href="https://github.com/gilador/gas/releases/latest">
 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg>
 Download for Mac</a>
-<a class="btn btn-secondary" href="https://github.com/gilador/gas/releases/latest">Download for Windows</a>
+<a class="btn btn-secondary" data-download="windows" href="https://github.com/gilador/gas/releases/latest">Download for Windows</a>
 </div>
 <div class="command">
 <span class="prompt" aria-hidden="true">$</span>
 <code>brew install <span class="nowrap">--cask</span> gilador/tap/gas</code>
-<button class="copy" type="button">Copy</button>
+<button class="copy" type="button" data-download="mac">Copy</button>
 </div>
 <div class="meta">
 <a href="https://github.com/gilador/gas"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>Free and open source</a>
@@ -239,6 +240,7 @@ Download for Mac</a>
 <div class="promise">
 <h3>Telemetry you can read and turn off</h3>
 <p class="small">Release builds send an anonymous daily check-in: the gas version, the OS version and a random install ID. Feature use is sent only if you opt in. <a href="https://github.com/gilador/gas/blob/main/docs/telemetry.md">Every property is listed</a>, and builds from source send nothing</p>
+<p class="small">This website counts visits and download clicks, with no cookies. Do Not Track turns that off. <a href="privacy/#this-website">See what it sends</a></p>
 </div>
 </div>
 </div>
@@ -261,13 +263,13 @@ Download for Mac</a>
 <div class="command">
 <span class="prompt" aria-hidden="true">$</span>
 <code>brew install <span class="nowrap">--cask</span> gilador/tap/gas</code>
-<button class="copy" type="button">Copy</button>
+<button class="copy" type="button" data-download="mac">Copy</button>
 </div>
 </div>
 <div class="method">
 <h3>Or by hand</h3>
 <ol class="steps">
-<li>Download the latest <code>gas-&lt;version&gt;.pkg</code> from <a href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it</li>
+<li>Download the latest <code>gas-&lt;version&gt;.pkg</code> from <a data-download="mac" href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it</li>
 <li>gas is not signed with an Apple Developer ID, so macOS blocks it the first time. Click Done, open System Settings → Privacy &amp; Security, and click Open Anyway</li>
 <li>That is all. After that gas updates itself</li>
 </ol>
@@ -277,7 +279,7 @@ Download for Mac</a>
 
 <div id="install-windows" class="card os-panel os-windows">
 <ol class="steps">
-<li>Download the latest <code>gas-&lt;version&gt;-windows-x64.exe</code> from <a href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it. It installs for your user only and needs no admin rights</li>
+<li>Download the latest <code>gas-&lt;version&gt;-windows-x64.exe</code> from <a data-download="windows" href="https://github.com/gilador/gas/releases/latest">Releases</a> and open it. It installs for your user only and needs no admin rights</li>
 <li>gas is not signed, so Windows warns the first time: Windows protected your PC. Click More info, then Run anyway</li>
 <li>That is all. After that gas updates itself, without the warning</li>
 </ol>

@@ -78,7 +78,7 @@ After that gas updates itself, without the warning. To remove it, uninstall gas 
 - Tokens are never logged, shown, or sent anywhere except the provider's own usage endpoint.
 - gas state stays on your Mac, in `~/Library/Application Support/Gas`.
 - Release builds send an anonymous daily check-in (gas version, macOS version, a random install ID) and, only if you opt in, which features you use and which error types you hit. Never your usage numbers, accounts, tokens or anything that identifies you. Turn either off in Settings → Privacy. Every property is listed in [docs/telemetry.md](docs/telemetry.md). Builds from source send nothing.
-- The site has a plain-language [privacy page](https://gas.gor84.com/privacy/) and [terms](https://gas.gor84.com/terms/).
+- The site has a plain-language [privacy page](https://gas.gor84.com/privacy/) and [terms](https://gas.gor84.com/terms/). It counts visits and download clicks without cookies.
 
 ## Build from source
 
