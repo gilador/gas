@@ -7,8 +7,8 @@ public enum SeasonalTheme: String, Codable, Sendable {
     public static func current(on date: Date, calendar: Calendar) -> SeasonalTheme? {
         let day = calendar.dateComponents([.month, .day], from: date)
         switch (day.month, day.day) {
+        case (12, 31), (1, 1): return .newYear
         case (12, let d?) where d >= 17: return .christmas
-        case (1, 1): return .newYear
         default: return nil
         }
     }
