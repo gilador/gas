@@ -42,7 +42,9 @@ final class HolidayTests: XCTestCase {
             ("2026-12-16T23:59:59Z", nil),
             ("2026-12-17T00:00:00Z", .christmas),
             ("2026-12-24T12:00:00Z", .christmas),
-            ("2026-12-31T23:59:59Z", .christmas),
+            ("2026-12-30T23:59:59Z", .christmas),
+            ("2026-12-31T00:00:00Z", .newYear),
+            ("2026-12-31T23:59:59Z", .newYear),
             ("2027-01-01T00:00:00Z", .newYear),
             ("2027-01-01T23:59:59Z", .newYear),
             ("2027-01-02T00:00:00Z", nil),
@@ -59,7 +61,7 @@ final class HolidayTests: XCTestCase {
         var newYork = Calendar(identifier: .gregorian)
         newYork.timeZone = TimeZone(identifier: "America/New_York")!
         XCTAssertEqual(state(at: utc("2026-12-16T23:00:00Z"), calendar: jerusalem).panel.seasonalTheme, .christmas)
-        XCTAssertEqual(state(at: utc("2027-01-01T03:00:00Z"), calendar: newYork).panel.seasonalTheme, .christmas)
+        XCTAssertEqual(state(at: utc("2026-12-31T03:00:00Z"), calendar: newYork).panel.seasonalTheme, .christmas)
         XCTAssertEqual(state(at: utc("2027-01-02T03:00:00Z"), calendar: newYork).panel.seasonalTheme, .newYear)
     }
 
@@ -93,14 +95,14 @@ final class HolidayTests: XCTestCase {
         XCTAssertEqual(harness.sink.lastState?.panel.seasonalTheme, .christmas)
         XCTAssertEqual(harness.sink.lastState?.whatsNew.items.first?.icon, "holiday-christmas")
 
-        await harness.advance(15 * 86_400 - 30)
+        await harness.advance(14 * 86_400 - 30)
         XCTAssertEqual(harness.sink.lastState?.panel.seasonalTheme, .christmas)
         let lastDay = harness.sink.states.count
         await harness.advance(30)
         XCTAssertEqual(harness.sink.states.count, lastDay + 1)
         XCTAssertEqual(harness.sink.lastState?.panel.seasonalTheme, .newYear)
 
-        await harness.advance(86_400 - 20)
+        await harness.advance(2 * 86_400 - 20)
         let newYearsDay = harness.sink.states.count
         await harness.advance(20)
         XCTAssertEqual(harness.sink.states.count, newYearsDay + 1)

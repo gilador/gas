@@ -28,13 +28,19 @@ final class SeasonalThemeTests: XCTestCase {
         XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 25, 12, in: cal), calendar: cal), .christmas)
     }
 
-    func testChristmasLastMomentOnDecember31() {
+    func testChristmasLastMomentOnDecember30() {
         let cal = calendar("Europe/Berlin")
-        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 31, 23, 59, 59, in: cal), calendar: cal), .christmas)
+        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 30, 23, 59, 59, in: cal), calendar: cal), .christmas)
     }
 
-    func testNewYearStartsAtMidnightOnJanuary1() {
+    func testNewYearStartsAtMidnightOnDecember31() {
         let cal = calendar("Europe/Berlin")
+        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 31, in: cal), calendar: cal), .newYear)
+    }
+
+    func testNewYearStaysOnThroughMidnightOnJanuary1() {
+        let cal = calendar("Europe/Berlin")
+        XCTAssertEqual(SeasonalTheme.current(on: date(2026, 12, 31, 23, 59, 59, in: cal), calendar: cal), .newYear)
         XCTAssertEqual(SeasonalTheme.current(on: date(2027, 1, 1, in: cal), calendar: cal), .newYear)
     }
 
@@ -64,7 +70,7 @@ final class SeasonalThemeTests: XCTestCase {
     func testFollowsTheLocalDateNotUTC() {
         let tokyo = calendar("Asia/Tokyo")
         let losAngeles = calendar("America/Los_Angeles")
-        let instant = date(2026, 12, 31, 16, in: calendar("UTC"))
+        let instant = date(2026, 12, 30, 16, in: calendar("UTC"))
         XCTAssertEqual(SeasonalTheme.current(on: instant, calendar: tokyo), .newYear)
         XCTAssertEqual(SeasonalTheme.current(on: instant, calendar: losAngeles), .christmas)
         let early = date(2026, 12, 16, 20, in: calendar("UTC"))
