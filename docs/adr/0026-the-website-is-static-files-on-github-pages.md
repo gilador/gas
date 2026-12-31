@@ -12,7 +12,7 @@ gas needs a page that says what it is, with a privacy page and terms the apps ca
 - The website lives in `site/` as plain static files, with no build step.
 - GitHub Pages serves it at `https://gas.gor84.com/`, a subdomain of the owner's domain, set as the custom domain in the repo's Pages settings and deployed by the `pages` workflow. The address GitHub gives, `https://gilador.github.io/gas/`, redirects there.
 - `/privacy/` and `/terms/` are fixed addresses, and their section ids are fixed, because the apps will link straight to a section.
-- The site sets no cookies and runs no analytics. Its fonts load from Google Fonts.
+- The site sets no cookies and runs no analytics. [ADR 0038](0038-the-website-counts-visits-without-cookies.md) replaces the "no analytics" part. Its fonts load from Google Fonts.
 - Headings and standalone lines in the site copy have no closing period.
 
 ## Consequences
